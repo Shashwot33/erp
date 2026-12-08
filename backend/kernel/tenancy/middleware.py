@@ -40,7 +40,7 @@ class TenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        if request.path_info in {"/api/v1/health/", "/api/v1/schema/", "/api/v1/docs/"}:
+        if request.path_info in {"/api/v1/health/", "/api/v1/schema/", "/api/v1/docs/", "/metrics/"}:
             return self.get_response(request)
         tenant = resolve_tenant(request)
         if tenant is None:

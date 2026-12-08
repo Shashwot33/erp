@@ -14,3 +14,5 @@ django-storages[s3]>=1.14,<2
 weasyprint>=66,<70
 openpyxl>=3.1,<4
 jsonschema>=4,<5
+prometheus-client>=0.22,<1
+sentry-sdk[django]>=2.40,<3

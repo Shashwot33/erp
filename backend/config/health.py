@@ -19,6 +19,7 @@ class HealthSerializer(serializers.Serializer[dict[str, str]]):
 
 
 class HealthView(APIView):
+    permission_code = "ops.health"
     authentication_classes = []
     permission_classes = [AllowAny]
 
