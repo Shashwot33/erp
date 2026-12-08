@@ -1,0 +1,82 @@
+name: sansar-erp
+
+x-django: &django
+  image: sansar-erp-backend:dev
+  build:
+    context: .
+    dockerfile: infra/backend.Dockerfile
+  env_file: .env
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.dev
+  volumes:
+    - ./backend:/app/backend
+    - ./pyproject.toml:/app/pyproject.toml:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sansar} -d ${POSTGRES_DB:-sansar}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    <<: *django
+    command:
+      - sh
+      - -ec
+      - python backend/manage.py migrate --noinput && python backend/manage.py runserver 0.0.0.0:8000
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  worker:
+    <<: *django
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2", "--uid=nobody"]
+  beat:
+    <<: *django
+    command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    ports: ["127.0.0.1:5173:5173"]
+    volumes:
+      - ./frontend/apps/admin/src:/app/frontend/apps/admin/src
+      - ./frontend/packages/ui/src:/app/frontend/packages/ui/src
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(response => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
+    env_file: .env
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes:
+      - minio_data:/data
+
+volumes:
+  postgres_data:
+  minio_data:

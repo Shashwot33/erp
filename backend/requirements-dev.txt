@@ -1,0 +1,11 @@
+-r requirements.txt
+ruff>=0.11,<1
+mypy>=1.15,<2
+django-stubs[compatible-mypy]>=5.2,<6
+djangorestframework-stubs>=3.16,<4
+import-linter>=2.3,<3
+pre-commit>=4.2,<5
+pytest>=8.3,<10
+pytest-django>=4.10,<5
+factory-boy>=3.3,<4
+PyYAML>=6,<7
