@@ -29,6 +29,15 @@ class Tenant(models.Model):
     settings = models.JSONField(default=dict, blank=True)
     fiscal_calendar = models.CharField(max_length=2, choices=Calendar, default=Calendar.BS)
     academic_calendar = models.CharField(max_length=2, choices=Calendar, default=Calendar.BS)
+    pan_vat_no = models.CharField(max_length=30, blank=True)
+    address = models.TextField(blank=True)
+    logo = models.ForeignKey(
+        "files.FileAsset", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    campus_wifi_ips = models.JSONField(default=list, blank=True)
+    campus_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    campus_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    geofence_radius_m = models.PositiveIntegerField(default=150)
 
 
 class TenantQuerySet[T: models.Model](models.QuerySet[T]):
