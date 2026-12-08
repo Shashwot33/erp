@@ -1,7 +1,7 @@
 from django.db import models
-
 from kernel.files.models import FileAsset
 from kernel.tenancy.models import BaseModel
+
 from packs.school.academics.models import AcademicYear, Section, Subject
 
 

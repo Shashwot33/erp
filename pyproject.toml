@@ -16,7 +16,7 @@ module = ["kernel.*", "shared.*"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["celery", "drf_spectacular.*", "pyotp", "rest_framework_simplejwt.*", "nepali_datetime", "jsonschema.*"]
+module = ["celery", "celery.*", "drf_spectacular.*", "pyotp", "rest_framework_simplejwt.*", "nepali_datetime", "jsonschema.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

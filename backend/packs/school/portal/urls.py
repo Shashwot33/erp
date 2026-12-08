@@ -4,19 +4,49 @@ from packs.school.portal import views
 
 urlpatterns = [
     path("children/", views.Children.as_view(), name="portal-children"),
-    path("children/<uuid:student_id>/dashboard/", views.Dashboard.as_view(), name="portal-dashboard"),
-    path("children/<uuid:student_id>/bills/", views.ChildBills.as_view(), name="portal-child-bills"),
-    path("children/<uuid:student_id>/bills/<uuid:bill_id>/checkout/", views.ChildCheckout.as_view(), name="portal-checkout"),
-    path("children/<uuid:student_id>/payments/", views.ChildPayments.as_view(), name="portal-payments"),
-    path("children/<uuid:student_id>/payments/<uuid:payment_id>/receipt/", views.Receipt.as_view(), name="portal-receipt"),
-    path("children/<uuid:student_id>/results/", views.ChildResults.as_view(), name="portal-results"),
-    path("children/<uuid:student_id>/results/<uuid:result_id>/pdf/", views.ReportCard.as_view(), name="portal-report-pdf"),
-    path("children/<uuid:student_id>/notices/", views.ChildNotices.as_view(), name="portal-notices"),
-    path("children/<uuid:student_id>/homework/", views.ChildHomework.as_view(), name="portal-homework"),
+    path(
+        "children/<uuid:student_id>/dashboard/", views.Dashboard.as_view(), name="portal-dashboard"
+    ),
+    path(
+        "children/<uuid:student_id>/bills/", views.ChildBills.as_view(), name="portal-child-bills"
+    ),
+    path(
+        "children/<uuid:student_id>/bills/<uuid:bill_id>/checkout/",
+        views.ChildCheckout.as_view(),
+        name="portal-checkout",
+    ),
+    path(
+        "children/<uuid:student_id>/payments/",
+        views.ChildPayments.as_view(),
+        name="portal-payments",
+    ),
+    path(
+        "children/<uuid:student_id>/payments/<uuid:payment_id>/receipt/",
+        views.Receipt.as_view(),
+        name="portal-receipt",
+    ),
+    path(
+        "children/<uuid:student_id>/results/", views.ChildResults.as_view(), name="portal-results"
+    ),
+    path(
+        "children/<uuid:student_id>/results/<uuid:result_id>/pdf/",
+        views.ReportCard.as_view(),
+        name="portal-report-pdf",
+    ),
+    path(
+        "children/<uuid:student_id>/notices/", views.ChildNotices.as_view(), name="portal-notices"
+    ),
+    path(
+        "children/<uuid:student_id>/homework/",
+        views.ChildHomework.as_view(),
+        name="portal-homework",
+    ),
     path("children/<uuid:student_id>/leave/", views.ApplyLeave.as_view(), name="portal-leave"),
     path("children/<uuid:student_id>/teachers/", views.Teachers.as_view(), name="portal-teachers"),
     path("threads/", views.Threads.as_view(), name="portal-threads"),
-    path("threads/<uuid:thread_id>/messages/", views.ThreadMessages.as_view(), name="portal-messages"),
+    path(
+        "threads/<uuid:thread_id>/messages/", views.ThreadMessages.as_view(), name="portal-messages"
+    ),
     path("push/", views.Push.as_view(), name="portal-push"),
     path("teacher/timetable/", views.TeacherTimetable.as_view(), name="portal-timetable"),
     path("teacher/notices/", views.PublishNotice.as_view(), name="portal-post-notice"),

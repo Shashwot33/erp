@@ -4,18 +4,21 @@ from uuid import UUID
 from django.core.files.storage import storages
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers
-from rest_framework.request import Request
-from rest_framework.response import Response
-from rest_framework.views import APIView
-
-from kernel.accounts.models import User
+from kernel.accounts.models import Membership, User
 from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.views import data_for
 from kernel.audit.services import record
 from kernel.files.models import FileAsset
 from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from shared.finance.documents import read_document
+from shared.finance.serializers import PaymentOutput
+from shared.finance.tasks import generate_finance_pdf
+
 from packs.school.academics.models import TeacherAssignment
 from packs.school.academics.views import IdOutput
 from packs.school.attendance.services import file_leave
@@ -26,12 +29,11 @@ from packs.school.exams.views import ResultOutput
 from packs.school.fees.selectors import due_bills
 from packs.school.fees.services import start_checkout
 from packs.school.fees.views import BillOutput, CheckoutInput, CheckoutOutput
+from packs.school.homework.models import Homework
+from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
 from packs.school.students.views import StudentOutput
-from shared.finance.documents import read_document
-from shared.finance.serializers import PaymentOutput
-from shared.finance.tasks import generate_finance_pdf
 
 
 class FamilyView(APIView):
@@ -81,7 +83,9 @@ class ChildCheckout(FamilyView):
         start = start_checkout(
             cast(User, request.user), bill_id, data_for(CheckoutInput, request)["method_id"]
         )
-        return Response({"id": start.pk, "amount": start.amount, "reference": start.reference}, status=201)
+        return Response(
+            {"id": start.pk, "amount": start.amount, "reference": start.reference}, status=201
+        )
 
 
 class ChildPayments(FamilyView):
@@ -118,9 +122,15 @@ class Receipt(FamilyView):
         if url:
             return Response({"url": url})
         user, tenant = cast(User, request.user), tenant_id()
-        transaction.on_commit(lambda: generate_finance_pdf.delay(
-            str(tenant), str(user.pk), "receipt", str(payment.pk), language,
-        ))
+        transaction.on_commit(
+            lambda: generate_finance_pdf.delay(
+                str(tenant),
+                str(user.pk),
+                "receipt",
+                str(payment.pk),
+                language,
+            )
+        )
         return Response(status=202)
 
 
@@ -136,47 +146,60 @@ class ReportCard(FamilyView):
             raise NotFound()
         kind = "report-card"
         file = FileAsset.objects.filter(
-            key=result_asset_key(result, template, kind), is_void=False,
+            key=result_asset_key(result, template, kind),
+            is_void=False,
             scan_status=FileAsset.ScanStatus.CLEAN,
         ).first()
         if file:
             record("read_sensitive", "files.fileasset", file.pk)
             return Response({"url": storages["downloads"].url(file.key)})
         user, tenant = cast(User, request.user), tenant_id()
-        transaction.on_commit(lambda: generate_marksheet.delay(
-            str(tenant), str(user.pk), str(result.pk), str(template.pk), kind,
-        ))
+        transaction.on_commit(
+            lambda: generate_marksheet.delay(
+                str(tenant),
+                str(user.pk),
+                str(result.pk),
+                str(template.pk),
+                kind,
+            )
+        )
         return Response(status=202)
 
 
-class NoticeOutput(InputSerializer):
-    id = serializers.UUIDField()
-    title = serializers.CharField()
-    body = serializers.CharField()
-    published_on = serializers.DateField()
+class NoticeOutput(serializers.ModelSerializer[Notice]):
+    class Meta:
+        model = Notice
+        fields = ("id", "title", "body", "published_on")
 
 
 class ChildNotices(FamilyView):
     @extend_schema(responses=NoticeOutput(many=True))
     def get(self, request: Request, student_id: UUID) -> Response:
         enrollment = selectors.current_enrollment(self.selected(request, student_id))
-        return Response(NoticeOutput(selectors.notices_for(enrollment)[:100], many=True).data if enrollment else [])
+        return Response(
+            NoticeOutput(selectors.notices_for(enrollment)[:100], many=True).data
+            if enrollment
+            else []
+        )
 
 
-class HomeworkOutput(InputSerializer):
-    id = serializers.UUIDField()
-    title = serializers.CharField()
-    instructions = serializers.CharField()
-    due_on = serializers.DateField()
+class HomeworkOutput(serializers.ModelSerializer[Homework]):
     subject = serializers.CharField(source="subject.name")
-    file_id = serializers.UUIDField(allow_null=True)
+
+    class Meta:
+        model = Homework
+        fields = ("id", "title", "instructions", "due_on", "subject", "file_id")
 
 
 class ChildHomework(FamilyView):
     @extend_schema(responses=HomeworkOutput(many=True))
     def get(self, request: Request, student_id: UUID) -> Response:
         enrollment = selectors.current_enrollment(self.selected(request, student_id))
-        return Response(HomeworkOutput(selectors.homework_for(enrollment)[:100], many=True).data if enrollment else [])
+        return Response(
+            HomeworkOutput(selectors.homework_for(enrollment)[:100], many=True).data
+            if enrollment
+            else []
+        )
 
 
 class PortalLeaveInput(InputSerializer):
@@ -194,15 +217,17 @@ class ApplyLeave(FamilyView):
 
             raise NotFound()
         row = file_leave(
-            user=cast(User, request.user), enrollment_id=enrollment.pk,
+            user=cast(User, request.user),
+            enrollment_id=enrollment.pk,
             **data_for(PortalLeaveInput, request),
         )
         return Response({"id": row.pk}, status=201)
 
 
-class TeacherOutput(InputSerializer):
-    user_id = serializers.UUIDField()
-    display_name = serializers.CharField()
+class TeacherOutput(serializers.ModelSerializer[Membership]):
+    class Meta:
+        model = Membership
+        fields = ("user_id", "display_name")
 
 
 class Teachers(FamilyView):
@@ -240,7 +265,7 @@ class Threads(APIView):
         return Response(ThreadOutput(thread).data, status=201)
 
 
-class MessageInput(InputSerializer):
+class ThreadMessageInput(InputSerializer):
     body = serializers.CharField(max_length=5000)
 
 
@@ -261,10 +286,12 @@ class ThreadMessages(APIView):
         messages = thread.messages.filter(is_void=False).order_by("-created_at")[:100]
         return Response(PortalMessageOutput(list(reversed(messages)), many=True).data)
 
-    @extend_schema(request=MessageInput, responses={201: IdOutput})
+    @extend_schema(request=ThreadMessageInput, responses={201: IdOutput})
     def post(self, request: Request, thread_id: UUID) -> Response:
         message = services.reply(
-            cast(User, request.user), thread_id, data_for(MessageInput, request)["body"],
+            cast(User, request.user),
+            thread_id,
+            data_for(ThreadMessageInput, request)["body"],
         )
         return Response({"id": message.pk}, status=201)
 
@@ -337,13 +364,22 @@ class TeacherTimetable(APIView):
 
     @extend_schema(responses=TimetableRow(many=True))
     def get(self, request: Request) -> Response:
-        rows = TeacherAssignment.objects.filter(
-            teacher=cast(User, request.user), is_void=False, academic_year__active=True
-        ).select_related("section__classroom", "subject").order_by("section__name", "subject__name")
-        return Response([
-            {"academic_year_id": item.academic_year_id, "section_id": item.section_id,
-             "subject_id": item.subject_id,
-             "section_name": f"{item.section.classroom.name} · {item.section.name}",
-             "subject_name": item.subject.name}
-            for item in rows
-        ])
+        rows = (
+            TeacherAssignment.objects.filter(
+                teacher=cast(User, request.user), is_void=False, academic_year__active=True
+            )
+            .select_related("section__classroom", "subject")
+            .order_by("section__name", "subject__name")
+        )
+        return Response(
+            [
+                {
+                    "academic_year_id": item.academic_year_id,
+                    "section_id": item.section_id,
+                    "subject_id": item.subject_id,
+                    "section_name": f"{item.section.classroom.name} · {item.section.name}",
+                    "subject_name": item.subject.name,
+                }
+                for item in rows
+            ]
+        )

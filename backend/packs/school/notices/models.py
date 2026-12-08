@@ -1,6 +1,6 @@
 from django.db import models
-
 from kernel.tenancy.models import BaseModel
+
 from packs.school.academics.models import AcademicYear, Section
 
 
