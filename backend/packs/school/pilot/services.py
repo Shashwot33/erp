@@ -25,7 +25,7 @@ from packs.school.pilot.models import OpeningBalance
 from packs.school.students.models import StudentProfile
 from packs.school.students.services import link_guardian, register_student
 
-OPTIONAL_MODULES = ("attendance", "fees", "exams", "portal")
+OPTIONAL_MODULES = ("attendance", "fees", "exams", "portal", "assistant")
 
 
 @transaction.atomic

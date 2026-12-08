@@ -1,3 +1,4 @@
+import { AssistantChat, type AssistantAnswer } from "@sansar/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { control } from "./controls";
 import { People } from "./People";
 import { PilotConsole } from "./PilotConsole";
-import { School } from "./School";
+import { School, schoolPages, type SchoolPage } from "./School";
 import { SignIn } from "./SignIn";
 import { useSession } from "./useSession";
 
@@ -15,7 +16,8 @@ export default function App() {
   const title = t("product");
   const connection = useSession();
   const [queryClient] = useState(() => new QueryClient());
-  const [screen, setScreen] = useState<"people" | "school" | "pilotTools">("school");
+  const [screen, setScreen] = useState<"people" | "school" | "pilotTools" | "assistant">("school");
+  const [schoolPage, setSchoolPage] = useState<SchoolPage>("students");
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -29,7 +31,7 @@ export default function App() {
           <p className="text-xl font-semibold tracking-tight">{title}</p>
           {connection.session && (
             <nav aria-label={t("workspace")} className="mt-5 flex gap-3 md:flex-col">
-              {(["school", "people", "pilotTools"] as const).map((item) => (
+              {(["school", "people", "pilotTools", "assistant"] as const).map((item) => (
                 <button key={item} type="button" className="rounded-md px-3 py-2 text-left text-sm aria-pressed:bg-white/20" aria-pressed={screen === item} onClick={() => setScreen(item)}>
                   {t(item)}
                 </button>
@@ -65,7 +67,23 @@ export default function App() {
             {connection.session
               ? screen === "people" ? <People request={connection.request} />
                 : screen === "pilotTools" ? <PilotConsole request={connection.request} download={connection.download} />
-                  : <School request={connection.request} download={connection.download} />
+                  : screen === "assistant" ? (
+                    <AssistantChat
+                      labels={{
+                        title: t("assistant"), intro: t("assistantIntro"), question: t("assistantQuestion"),
+                        send: t("assistantSend"), thinking: t("assistantThinking"), clear: t("assistantClear"),
+                        failed: t("requestFailed"), open: t("assistantOpen"),
+                      }}
+                      suggestions={["attendance", "collection", "exam"].map((topic) => t(`assistantPrompt_${topic}`))}
+                      ask={(question) => connection.request<AssistantAnswer>("assistant/ask/", { question, surface: "workspace" })}
+                      describe={(answer) => t(`assistantAnswer_${answer.topic}`, { defaultValue: t("assistantAnswer_unresolved") })}
+                      open={(destination) => {
+                        if (destination === "pilotTools") setScreen("pilotTools");
+                        const page = schoolPages.find((item) => item === destination);
+                        if (page) { setSchoolPage(page); setScreen("school"); }
+                      }}
+                    />
+                  ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} />
               : <SignIn onSignIn={(session) => { queryClient.clear(); connection.update(session); }} />}
           </main>
         </div>

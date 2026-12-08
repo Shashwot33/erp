@@ -123,26 +123,36 @@ def threads_for(user: User) -> QuerySet[Thread]:
     )
 
 
+def outstanding_balance(student: StudentProfile) -> int:
+    return sum(bill.invoice.total - invoice_paid(bill.invoice) for bill in due_bills(student.pk))
+
+
+def month_attendance(enrollment: Enrollment | None) -> dict[str, int]:
+    if enrollment is None:
+        return {}
+    today = timezone.localdate()
+    return {
+        row["status"]: row["total"]
+        for row in AttendanceRecord.objects.filter(
+            enrollment=enrollment,
+            day__year=today.year,
+            day__month=today.month,
+            period="",
+            is_void=False,
+        )
+        .values("status")
+        .annotate(total=Count("pk"))
+    }
+
+
 def dashboard(student: StudentProfile) -> dict[str, Any]:
     enrollment = current_enrollment(student)
     today = timezone.localdate()
-    due = sum(bill.invoice.total - invoice_paid(bill.invoice) for bill in due_bills(student.pk))
-    counts: dict[str, int] = {}
+    due = outstanding_balance(student)
+    counts = month_attendance(enrollment)
     notices: list[dict[str, Any]] = []
     exams: list[dict[str, Any]] = []
     if enrollment:
-        counts = {
-            row["status"]: row["total"]
-            for row in AttendanceRecord.objects.filter(
-                enrollment=enrollment,
-                day__year=today.year,
-                day__month=today.month,
-                period="",
-                is_void=False,
-            )
-            .values("status")
-            .annotate(total=Count("pk"))
-        }
         notices = [
             dict(row)
             for row in notices_for(enrollment).values("id", "title", "body", "published_on")[:5]

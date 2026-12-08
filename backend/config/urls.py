@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from kernel.audit.views import AuditList
 from kernel.i18n.views import DateConvert
 from kernel.tenancy.views import TenantProfile
+from packs.school.assistant.views import Assistant
 
 from config.health import HealthView
 from config.observability import Metrics
@@ -25,6 +26,7 @@ urlpatterns = [
     path("api/v1/school/", include("packs.school.operations_urls")),
     path("api/v1/school/exams/", include("packs.school.exams.urls")),
     path("api/v1/school/portal/", include("packs.school.portal.urls")),
+    path("api/v1/assistant/ask/", Assistant.as_view(), name="assistant-ask"),
     path("api/v1/pilot/", include("packs.school.pilot.urls")),
 ]
 

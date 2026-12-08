@@ -33,7 +33,7 @@ export function PilotConsole({ request, download }: { request: RequestApi; downl
       const bands: unknown = JSON.parse(String(input.bands));
       const body = {
         ...school,
-        features: ["attendance", "fees", "exams", "portal"].filter((feature) => input[feature]),
+        features: ["attendance", "fees", "exams", "portal", "assistant"].filter((feature) => input[feature]),
         academic_year: {
           name: input.year_name, starts_on: input.starts_on, ends_on: input.ends_on,
           calendar: input.calendar, active: true,
@@ -116,7 +116,7 @@ export function PilotConsole({ request, download }: { request: RequestApi; downl
         <label className="grid gap-2">{t("endsOn")}<input className={control} name="ends_on" type="date" required /></label>
         <label className="grid gap-2">{t("calendar")}<select className={control} name="calendar"><option>BS</option><option>AD</option></select></label>
         <fieldset className="flex flex-wrap gap-3"><legend>{t("features")}</legend>
-          {(["attendance", "fees", "exams", "portal"] as const).map((item) => (
+          {(["attendance", "fees", "exams", "portal", "assistant"] as const).map((item) => (
             <label className="flex items-center gap-2" key={item}><input type="checkbox" name={item} defaultChecked />{t(item)}</label>
           ))}
         </fieldset>

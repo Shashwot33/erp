@@ -21,6 +21,10 @@ test.beforeEach(async ({ page }) => {
     if (path.endsWith("/dashboard/")) return route.fulfill({
       json: { balance: 12500000, attendance: { present: 19 }, notices: [], exams: [] },
     });
+    if (path.endsWith("/assistant/ask/")) {
+      expect(route.request().postDataJSON()).toMatchObject({ student_id: student.id, surface: "family" });
+      return route.fulfill({ json: { topic: "balance", destination: "fees", balance_paisa: "12500000", attendance: null } });
+    }
     if (path.endsWith("/bills/")) return route.fulfill({
       json: [{ id: "bill", number: "INV-1", due: 12500000, due_on: "2026-12-15" }],
     });
@@ -51,6 +55,15 @@ test("shows published results", async ({ page }) => {
   await page.getByRole("navigation").getByRole("button", { name: "Results" }).click();
   await expect(page.getByRole("heading", { name: "First term" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Download report card" })).toBeVisible();
+});
+
+test("asks about family fees and opens the matching workflow", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "AI Assistant" }).click();
+  await page.getByRole("button", { name: "How much is due in fees?" }).click();
+  await expect(page.getByRole("log")).toContainText("Rs. 1,25,000.00");
+  await page.getByRole("button", { name: "Open in portal" }).click();
+  await expect(page.getByText(/INV-1.*Rs\. 1,25,000\.00/)).toBeVisible();
 });
 
 test.describe("offline shell", () => {

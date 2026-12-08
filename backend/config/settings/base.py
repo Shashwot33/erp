@@ -207,5 +207,6 @@ SPECTACULAR_SETTINGS = {
 }
 
 TENANT_FEATURE_ROUTES = {
-    code: f"/api/v1/school/{code}/" for code in ("attendance", "fees", "exams", "portal")
+    **{code: f"/api/v1/school/{code}/" for code in ("attendance", "fees", "exams", "portal")},
+    "assistant": "/api/v1/assistant/",
 }

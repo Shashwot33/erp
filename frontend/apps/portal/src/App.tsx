@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NepaliDigits } from "@sansar/ui";
+import { AssistantChat, NepaliDigits, type AssistantAnswer } from "@sansar/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +8,7 @@ import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
 
 const base = "school/portal/";
-const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages"] as const;
+const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages", "assistant"] as const;
 type Tab = typeof tabs[number];
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
@@ -239,7 +239,8 @@ function Messages({ path, student, account, request }: { path: string; student: 
 }
 
 function Dashboard({ account, request }: { account: Account; request: RequestApi }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const numbers = new Intl.NumberFormat(i18n.language === "ne" ? "ne-NP" : "en-IN");
   const [selected, setSelected] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
   const children = useRead<Student[]>(account, request, `${base}children/`);
@@ -278,6 +279,37 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
       {(tab === "notices" || tab === "homework") && <Notices path={path} account={account} request={request} type={tab} />}
       {tab === "leave" && <Leave key={child.id} path={path} request={request} />}
       {tab === "messages" && <Messages key={child.id} path={path} student={child.id} account={account} request={request} />}
+      {tab === "assistant" && (
+        <AssistantChat
+          key={child.id}
+          labels={{
+            title: t("assistant"), intro: t("assistantIntro"), question: t("assistantQuestion"),
+            send: t("assistantSend"), thinking: t("assistantThinking"), clear: t("assistantClear"),
+            failed: t("requestFailed"), open: t("assistantOpen"),
+          }}
+          suggestions={["balance", "attendance", "results"].map((topic) => t(`assistantPrompt_${topic}`))}
+          ask={(question) => request<AssistantAnswer>("assistant/ask/", { question, surface: "family", student_id: child.id })}
+          describe={(answer) => {
+            if (answer.balance_paisa !== null) {
+              const paisa = BigInt(answer.balance_paisa);
+              const absolute = paisa < 0n ? -paisa : paisa;
+              const fraction = absolute % 100n;
+              const decimals = new Intl.NumberFormat(i18n.language === "ne" ? "ne-NP" : "en-IN", { minimumIntegerDigits: 2 });
+              return t("assistantLiveBalance", { amount: `Rs. ${paisa < 0n ? "-" : ""}${numbers.format(absolute / 100n)}.${decimals.format(fraction)}` });
+            }
+            if (answer.attendance) {
+              return t("assistantLiveAttendance", Object.fromEntries(
+                ["present", "absent", "late", "leave"].map((status) => [status, numbers.format(answer.attendance?.[status] ?? 0)]),
+              ));
+            }
+            return t(`assistantAnswer_${answer.topic}`, { defaultValue: t("assistantAnswer_unresolved") });
+          }}
+          open={(destination) => {
+            const next = tabs.find((item) => item === destination);
+            if (next) setTab(next);
+          }}
+        />
+      )}
       {import.meta.env.VITE_WEB_PUSH_KEY && "serviceWorker" in navigator && "PushManager" in window && (
         <button className="spaced" type="button" disabled={subscribe.isPending || subscribe.isSuccess} onClick={() => subscribe.mutate()}>{t(subscribe.isSuccess ? "notificationsEnabled" : "enableNotifications")}</button>
       )}
