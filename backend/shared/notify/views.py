@@ -1,0 +1,77 @@
+from typing import cast
+
+from django.db.models import QuerySet
+from drf_spectacular.utils import extend_schema
+from kernel.accounts.models import User
+from kernel.accounts.serializers import InputSerializer
+from kernel.accounts.views import data_for
+from kernel.rbac.permissions import RequiresPermission
+from rest_framework import generics, serializers
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from shared.notify.models import Message, Template
+from shared.notify.services import add_sms_credit, enqueue
+
+
+class MessageInput(InputSerializer):
+    template = serializers.UUIDField()
+    key = serializers.CharField(max_length=128)
+    destination = serializers.CharField(max_length=254)
+    values = serializers.DictField(child=serializers.CharField(max_length=2000))
+    user_id = serializers.UUIDField(required=False)
+
+
+class MessageOutput(serializers.ModelSerializer[Message]):
+    class Meta:
+        model = Message
+        fields = ("id", "subject", "body", "status", "sent_at")
+
+
+class SendMessage(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "notify.send"
+
+    @extend_schema(request=MessageInput, responses={202: MessageOutput})
+    def post(self, request: Request) -> Response:
+        data = data_for(MessageInput, request)
+        template = Template.objects.get(pk=data.pop("template"), is_void=False)
+        message = enqueue(template, **data)
+        return Response(MessageOutput(message).data, status=202)
+
+
+class CreditInput(InputSerializer):
+    amount = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    reason = serializers.CharField(max_length=150)
+
+
+class CreditOutput(InputSerializer):
+    balance = serializers.IntegerField()
+
+
+class Credit(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "notify.credit"
+
+    @extend_schema(request=CreditInput, responses=CreditOutput)
+    def post(self, request: Request) -> Response:
+        credit = add_sms_credit(**data_for(CreditInput, request))
+        return Response({"balance": credit.balance})
+
+
+class InAppInbox(generics.ListAPIView[Message]):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+    serializer_class = MessageOutput
+
+    def get_queryset(self) -> QuerySet[Message]:
+        if getattr(self, "swagger_fake_view", False):
+            return Message.objects.none()
+        return Message.objects.filter(
+            user=cast(User, self.request.user),
+            template__channel="in_app",
+            status="sent",
+            is_void=False,
+        ).order_by("-sent_at", "id")

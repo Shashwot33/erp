@@ -1,3 +1,3 @@
-# Notify
+# Notifications
 
-This Django app is reserved for notify implementation in a later phase.
+Tenant-owned templates and delivery status for SMS, email, push, and in-app notifications. SMS credit and usage are recorded separately.
