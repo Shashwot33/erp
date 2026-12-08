@@ -1,6 +1,7 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from kernel.audit.views import AuditList
+from kernel.i18n.views import DateConvert
 
 from config.health import HealthView
 
@@ -11,4 +12,7 @@ urlpatterns = [
     path("api/v1/audit/", AuditList.as_view(), name="audit-list"),
     path("api/v1/", include("kernel.accounts.urls")),
     path("api/v1/", include("kernel.rbac.urls")),
+    path("api/v1/", include("kernel.people.urls")),
+    path("api/v1/", include("kernel.files.urls")),
+    path("api/v1/utils/date-convert/", DateConvert.as_view(), name="date-convert"),
 ]

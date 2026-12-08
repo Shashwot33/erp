@@ -1,3 +1,3 @@
-# I18n
+# Internationalization
 
-This Django app is reserved for i18n implementation in a later phase.
+Calendar conversion, Nepali digit formatting, number-to-words, and NPR amounts stored in integer paisa.

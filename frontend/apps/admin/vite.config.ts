@@ -8,5 +8,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
-  server: { strictPort: true },
+  server: {
+    strictPort: true,
+    proxy: { "/api": process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000" },
+  },
 });

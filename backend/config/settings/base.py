@@ -95,6 +95,31 @@ LANGUAGES = [("en", "English"), ("ne", "Nepali")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+FILE_FAKE_SCANNER_ENABLED = False
+file_endpoint = env("FILE_S3_ENDPOINT", default=None)
+file_storage = {
+    "bucket_name": env("FILE_S3_BUCKET", default="sansar-files"),
+    "access_key": env("FILE_S3_ACCESS_KEY", default=None),
+    "secret_key": env("FILE_S3_SECRET_KEY", default=None),
+    "region_name": env("FILE_S3_REGION", default="us-east-1"),
+    "endpoint_url": file_endpoint,
+    "addressing_style": "path",
+    "file_overwrite": False,
+    "querystring_expire": 180,
+    "object_parameters": {"ContentDisposition": "attachment"},
+}
+download_storage = {
+    **file_storage,
+    "endpoint_url": env("FILE_S3_PUBLIC_ENDPOINT", default=file_endpoint),
+}
+STORAGES = {
+    "default": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": file_storage},
+    "downloads": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": download_storage,
+    },
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 EMAIL_HOST = env("DJANGO_EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("DJANGO_EMAIL_PORT", default=25)
@@ -122,4 +147,5 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "ENUM_NAME_OVERRIDES": {"CalendarEnum": ["AD", "BS"]},
 }

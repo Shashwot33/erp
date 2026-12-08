@@ -6,7 +6,7 @@ from django.utils.translation import gettext as _
 
 from kernel.accounts.models import Membership, User
 from kernel.rbac.models import Role, UserRole
-from kernel.rbac.registry import permissions, policies
+from kernel.rbac.registry import permissions, policies, role_defaults
 
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "owner": ("Owner", ("users.read", "users.write", "roles.read", "roles.write", "audit.read")),
@@ -22,10 +22,16 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
 @transaction.atomic
 def seed_default_roles() -> None:
     for code, (name, grants) in DEFAULT_ROLES.items():
-        Role.objects.get_or_create(
+        defaults = dict.fromkeys(set(grants) | role_defaults.get(code, set()), None)
+        role, created = Role.objects.select_for_update().get_or_create(
             code=code,
-            defaults={"name": name, "grants": dict.fromkeys(grants, None), "is_system": True},
+            defaults={"name": name, "grants": defaults, "is_system": True},
         )
+        if not created and role.is_system and not role.is_void:
+            merged = defaults | role.grants
+            if merged != role.grants:
+                role.grants = merged
+                role.save()
 
 
 def has_permission(

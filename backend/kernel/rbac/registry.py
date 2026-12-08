@@ -5,10 +5,13 @@ from kernel.accounts.models import User
 PermissionPolicy = Callable[[User, object], bool]
 permissions: set[str] = set()
 policies: dict[str, PermissionPolicy] = {}
+role_defaults: dict[str, set[str]] = {}
 
 
-def register_permissions(*codes: str) -> None:
+def register_permissions(*codes: str, default_roles: tuple[str, ...] = ()) -> None:
     permissions.update(codes)
+    for role in default_roles:
+        role_defaults.setdefault(role, set()).update(codes)
 
 
 def register_policy(code: str, policy: PermissionPolicy) -> None:

@@ -1,6 +1,6 @@
 # Sansar ERP
 
-Sansar ERP is a modular platform for schools in Nepal. This repository contains the tenant and account kernel and an English and Nepali admin login placeholder. The [kernel guide](docs/kernel.md) covers first-owner setup, API usage, and how to keep an existing scaffold database. The [architecture decisions](docs/adr) describe the dependency direction and tenant isolation.
+Sansar ERP is a modular platform for schools in Nepal. The English and Nepali admin app supports sign-in and the people registry. The [kernel guide](docs/kernel.md) covers first-owner setup, API usage, and how to keep an existing scaffold database. The [architecture decisions](docs/adr) cover tenant isolation, calendars, and file storage.
 
 ## Run locally
 

@@ -10,6 +10,8 @@ docker compose exec backend python backend/manage.py provision_tenant_owner pilo
 
 Enter the owner password at the prompt. The command creates the tenant, seeds the seven default roles, and assigns Owner to the first membership. For an existing tenant, run `docker compose exec backend python backend/manage.py seed_roles pilot` to create missing default roles.
 
+Run the same role-seeding command after enabling a new module on an existing tenant. It adds new built-in grants to the system roles. The owner can then sign into the admin app with the tenant slug to search, add, or edit a person.
+
 A Prompt 1 database already has migrations recorded for Django's original user model. Use a fresh database for the kernel. To keep existing local data, create a second database and change only the database path in your local `.env`, then restart Compose.
 
 ```sh

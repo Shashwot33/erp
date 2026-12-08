@@ -17,6 +17,8 @@ x-django: &django
       condition: service_healthy
     redis:
       condition: service_healthy
+    minio:
+      condition: service_started
 
 services:
   postgres:
@@ -44,6 +46,7 @@ services:
       - >-
         DJANGO_DB_RUNTIME_ROLE= python backend/manage.py migrate --noinput &&
         DJANGO_DB_RUNTIME_ROLE= python backend/manage.py provision_dev_db_role &&
+        python backend/manage.py provision_dev_storage &&
         python backend/manage.py runserver 0.0.0.0:8000
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
@@ -61,6 +64,8 @@ services:
     build:
       context: .
       dockerfile: infra/frontend.Dockerfile
+    environment:
+      API_PROXY_TARGET: http://backend:8000
     ports: ["127.0.0.1:5173:5173"]
     volumes:
       - ./frontend/apps/admin/src:/app/frontend/apps/admin/src
