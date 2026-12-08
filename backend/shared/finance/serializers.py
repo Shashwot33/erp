@@ -53,6 +53,7 @@ class LineInput(InputSerializer):
     quantity = serializers.IntegerField(default=1, min_value=1, max_value=1000000)
     unit_price = serializers.IntegerField(required=False, min_value=0, max_value=2**63 - 1)
     discount_rule_id = serializers.UUIDField(required=False)
+    approval_id = serializers.UUIDField(required=False)
 
 
 class InvoiceInput(InputSerializer):

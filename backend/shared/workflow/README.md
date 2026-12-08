@@ -1,3 +1,3 @@
 # Workflow
 
-This Django app is reserved for workflow implementation in a later phase.
+Configure role or user approval steps through the workflow definitions endpoint. Approvers receive an inbox task with a deadline.

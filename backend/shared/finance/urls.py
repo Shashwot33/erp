@@ -5,6 +5,11 @@ from shared.finance import views
 urlpatterns = [
     path("accounts/", views.Accounts.as_view(), name="finance-accounts"),
     path("charges/", views.Charges.as_view(), name="finance-charges"),
+    path(
+        "discounts/<uuid:rule_id>/request-approval/",
+        views.DiscountApproval.as_view(),
+        name="finance-discount-approval",
+    ),
     path("fiscal-years/", views.FiscalYears.as_view(), name="finance-fiscal-years"),
     path("invoices/", views.Invoices.as_view(), name="finance-invoices"),
     path("invoices/<uuid:invoice_id>/", views.InvoiceDetail.as_view(), name="finance-invoice"),

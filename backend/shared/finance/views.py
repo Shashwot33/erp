@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 
 from shared.finance import selectors, services
 from shared.finance.documents import read_document
-from shared.finance.models import Account, ChargeItem, Invoice, Payment
+from shared.finance.models import Account, ChargeItem, DiscountRule, Invoice, Payment
 from shared.finance.serializers import (
     AccountOutput,
     AllocationInput,
@@ -37,6 +37,7 @@ from shared.finance.serializers import (
     ReportOutput,
 )
 from shared.finance.tasks import generate_finance_pdf
+from shared.workflow.services import WorkflowApproval, start_workflow
 
 
 class Accounts(generics.ListAPIView[Account]):
@@ -72,7 +73,7 @@ class Invoices(generics.ListCreateAPIView[Invoice]):
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         data = data_for(InvoiceInput, request)
         lines = [services.LineInput(**line) for line in data.pop("lines")]
-        invoice = services.draft_invoice(**data, lines=lines)
+        invoice = services.draft_invoice(**data, lines=lines, approval_hook=WorkflowApproval())
         return Response(InvoiceOutput(invoice).data, status=status.HTTP_201_CREATED)
 
 
@@ -199,6 +200,22 @@ class LedgerReport(FinanceReports):
 
 class PdfInput(InputSerializer):
     language = serializers.ChoiceField(choices=["en", "ne"], default="en")
+
+
+class ApprovalOutput(InputSerializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+
+
+class DiscountApproval(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.write"
+
+    @extend_schema(request=None, responses={202: ApprovalOutput})
+    def post(self, request: Request, rule_id: UUID) -> Response:
+        rule = DiscountRule.objects.get(pk=rule_id, is_void=False, requires_approval=True)
+        instance = start_workflow("discount-approval", rule, cast(User, request.user))
+        return Response({"id": instance.pk, "status": instance.status}, status=202)
 
 
 class PdfOutput(InputSerializer):
