@@ -1,3 +1,3 @@
-# Hr
+# HR
 
-This Django app is reserved for hr implementation in a later phase.
+Employee and contract records, leave routed through shared workflow, attendance logs, shifts, and monthly payroll posted to the shared ledger.
