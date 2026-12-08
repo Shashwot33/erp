@@ -10,8 +10,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from packs.school.academics.models import AcademicYear, Section
-from packs.school.academics.services import assign_teacher, create_class, create_year
+from packs.school.academics.models import AcademicYear, Section, Subject
+from packs.school.academics.services import (
+    assign_teacher,
+    configure_subject,
+    create_class,
+    create_year,
+)
 
 
 class YearInput(InputSerializer):
@@ -96,3 +101,29 @@ class Assignments(APIView):
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         result = assign_teacher(**data_for(AssignmentInput, request))
         return Response({"id": result.pk}, status=201)
+
+
+class SubjectInput(InputSerializer):
+    classroom_id = serializers.UUIDField()
+    name = serializers.CharField(max_length=100)
+    code = serializers.SlugField(max_length=50)
+
+
+class SubjectOutput(serializers.ModelSerializer[Subject]):
+    class Meta:
+        model = Subject
+        fields = ("id", "name", "code")
+
+
+class Subjects(generics.ListCreateAPIView[Subject]):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.academics.manage"
+    serializer_class = SubjectOutput
+
+    def get_queryset(self) -> QuerySet[Subject]:
+        return Subject.objects.filter(is_void=False).order_by("code", "id")
+
+    @extend_schema(request=SubjectInput, responses={201: SubjectOutput})
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        subject = configure_subject(**data_for(SubjectInput, request))
+        return Response(SubjectOutput(subject).data, status=201)

@@ -1,0 +1,24 @@
+{% load i18n %}
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ title }}</title>
+<style>
+  body { font-family: "Noto Sans Devanagari", sans-serif; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8pt; border: 1px solid #ccc; text-align: left; }
+</style></head>
+<body>
+{% if logo_url %}<img src="{{ logo_url }}" width="80" alt="">{% endif %}
+<h1>{{ title }}</h1>
+<dl><dt>{% translate "Student" %}</dt><dd>{{ student }} ({{ number }})</dd>
+<dt>{% translate "Exam" %}</dt><dd>{{ exam }}</dd></dl>
+{% if columns %}
+<table>
+<thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for column in row %}<td>{{ column }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if remarks %}<p>{{ remarks }}</p>{% endif %}
+{% for signature in signatures %}<p>{{ signature }}</p>{% endfor %}
+</body>
+</html>

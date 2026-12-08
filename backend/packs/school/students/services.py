@@ -123,6 +123,7 @@ def promote(
 @transaction.atomic
 def rollback_promotion(batch_id: UUID) -> PromotionBatch:
     from packs.school.attendance.models import AttendanceRecord
+    from packs.school.exams.models import MarkEntry
 
     batch = PromotionBatch.objects.select_for_update().get(pk=batch_id, is_void=False)
     if batch.rolled_back:
@@ -133,6 +134,7 @@ def rollback_promotion(batch_id: UUID) -> PromotionBatch:
             enrollment.is_void
             or enrollment.version != item.initial_version
             or AttendanceRecord.objects.filter(enrollment=enrollment, is_void=False).exists()
+            or MarkEntry.objects.filter(enrollment=enrollment, is_void=False).exists()
         ):
             raise ValidationError(_("An enrollment changed after promotion."))
         enrollment.is_void = True

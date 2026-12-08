@@ -7,6 +7,7 @@ from packs.school.students import views as students
 urlpatterns = [
     path("academic-years/", academics.Years.as_view(), name="school-years"),
     path("sections/", academics.Sections.as_view(), name="school-sections"),
+    path("subjects/", academics.Subjects.as_view(), name="school-subjects"),
     path("teacher-assignments/", academics.Assignments.as_view(), name="school-assignments"),
     path("inquiries/", admissions.Inquiries.as_view(), name="school-inquiries"),
     path("application-forms/", admissions.Forms.as_view(), name="school-application-forms"),

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { action, control } from "./controls";
+import { ExamsBoard } from "./Exams";
 import { AttendanceBoard, CollectionCounter } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
 
@@ -214,12 +215,12 @@ function Students({ request }: { request: RequestApi }) {
 
 export function School({ request }: { request: RequestApi }) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees">("students");
+  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams">("students");
   const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {(["students", "admissions", "academicSetup", "attendance", "fees"] as const).map((item) => (
+        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams"] as const).map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
@@ -228,6 +229,7 @@ export function School({ request }: { request: RequestApi }) {
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
       {page === "attendance" && <AttendanceBoard request={request} />}
       {page === "fees" && <CollectionCounter request={request} />}
+      {page === "exams" && <ExamsBoard request={request} />}
     </div>
   );
 }

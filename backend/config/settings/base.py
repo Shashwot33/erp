@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "packs.school.students",
     "packs.school.attendance",
     "packs.school.fees",
+    "packs.school.exams",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

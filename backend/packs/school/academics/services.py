@@ -14,6 +14,7 @@ from packs.school.academics.models import (
     ClassSubject,
     Program,
     Section,
+    Subject,
     TeacherAssignment,
 )
 
@@ -69,3 +70,13 @@ def assign_teacher(
         is_void=False,
     )
     return assignment
+
+
+@transaction.atomic
+def configure_subject(classroom_id: UUID, name: str, code: str) -> Subject:
+    classroom = Class.objects.select_for_update().get(pk=classroom_id, is_void=False)
+    subject, _created = Subject.objects.get_or_create(
+        code=code, is_void=False, defaults={"name": name}
+    )
+    ClassSubject.objects.get_or_create(classroom=classroom, subject=subject)
+    return subject
