@@ -8,7 +8,7 @@ from django.http.request import split_domain_port
 from django.utils.translation import gettext as _
 
 from kernel.tenancy.context import tenant_scope
-from kernel.tenancy.models import Tenant
+from kernel.tenancy.models import FeatureFlag, Tenant
 
 
 def resolve_tenant(request: HttpRequest) -> Tenant | None:
@@ -40,7 +40,12 @@ class TenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        if request.path_info in {"/api/v1/health/", "/api/v1/schema/", "/api/v1/docs/", "/metrics/"}:
+        if request.path_info in {
+            "/api/v1/health/",
+            "/api/v1/schema/",
+            "/api/v1/docs/",
+            "/metrics/",
+        }:
             return self.get_response(request)
         tenant = resolve_tenant(request)
         if tenant is None:
@@ -52,6 +57,11 @@ class TenantMiddleware:
             ip=remote_ip(request),
             user_agent=request.headers.get("User-Agent", ""),
         ):
+            for code, prefix in settings.TENANT_FEATURE_ROUTES.items():
+                if request.path_info.startswith(prefix):
+                    if FeatureFlag.objects.filter(code=code, enabled=False, is_void=False).exists():
+                        return JsonResponse({"detail": _("Module unavailable.")}, status=404)
+                    break
             response = self.get_response(request)
             if request.path_info.startswith("/api/v1/"):
                 response["Cache-Control"] = "no-store"

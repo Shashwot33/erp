@@ -16,7 +16,16 @@ from openpyxl import load_workbook  # type: ignore[import-untyped]
 from packs.school.pilot import services
 
 COLUMNS = {
-    "students": ("first_name", "last_name", "dob", "number", "year_id", "section_id", "email", "phone"),
+    "students": (
+        "first_name",
+        "last_name",
+        "dob",
+        "number",
+        "year_id",
+        "section_id",
+        "email",
+        "phone",
+    ),
     "guardians": ("first_name", "last_name", "student_number", "email", "phone", "primary"),
     "staff": ("first_name", "last_name", "employee_code"),
     "opening_balances": ("student_number", "reference", "paisa", "date", "equity_account"),
@@ -62,7 +71,8 @@ def clean(columns: tuple[str, ...], cells: tuple[Any, ...]) -> dict[str, str]:
         raise ValidationError(_("The column count does not match the template."))
     row = {
         column: (
-            value.date().isoformat() if isinstance(value, datetime) and column in {"dob", "date"}
+            value.date().isoformat()
+            if isinstance(value, datetime) and column in {"dob", "date"}
             else str(value if value is not None else "").strip()
         )
         for column, value in zip(columns, cells, strict=True)
@@ -73,7 +83,9 @@ def clean(columns: tuple[str, ...], cells: tuple[Any, ...]) -> dict[str, str]:
         validate_email(row["email"])
     if row.get("phone") and not re.fullmatch(r"\+[1-9][0-9]{7,14}", row["phone"]):
         raise ValidationError(_("Use an international phone number beginning with +."))
-    if any(len(row.get(key, "")) > 100 for key in ("first_name", "last_name", "number", "reference")):
+    if any(
+        len(row.get(key, "")) > 100 for key in ("first_name", "last_name", "number", "reference")
+    ):
         raise ValidationError(_("A name or identifier is too long."))
     if "primary" in row and row["primary"].lower() not in {"", "true", "false"}:
         raise ValidationError(_("Use true or false in the primary guardian column."))
@@ -104,7 +116,9 @@ def run_import(file: UploadedFile, *, kind: str, dry_run: bool) -> dict[str, Any
         except ValidationError as exc:
             errors.append({"row": number, "messages": exc.messages})
         except (ValueError, ObjectDoesNotExist, IntegrityError):
-            errors.append({"row": number, "messages": [_("Invalid, unknown, or duplicate record.")]})
+            errors.append(
+                {"row": number, "messages": [_("Invalid, unknown, or duplicate record.")]}
+            )
     commit = not dry_run and not errors
     if not commit:
         transaction.set_rollback(True)

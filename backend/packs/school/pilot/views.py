@@ -2,20 +2,20 @@ from typing import cast
 
 from django.http import HttpResponseBase
 from drf_spectacular.utils import extend_schema
+from kernel.accounts.models import User
+from kernel.accounts.serializers import InputSerializer
+from kernel.accounts.views import data_for
+from kernel.rbac.permissions import RequiresPermission
 from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from shared.reports.exports import csv_response, xlsx_response
 
-from kernel.accounts.models import User
-from kernel.accounts.serializers import InputSerializer
-from kernel.accounts.views import data_for
-from kernel.rbac.permissions import RequiresPermission
 from packs.school.academics.views import IdOutput, YearInput
 from packs.school.exams.views import PolicyInput
 from packs.school.pilot import imports, services
-from shared.reports.exports import csv_response, xlsx_response
 
 
 class FeeHeadInput(InputSerializer):
@@ -27,7 +27,9 @@ class OnboardInput(InputSerializer):
     name = serializers.CharField(max_length=150)
     slug = serializers.RegexField(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=50)
     plan = serializers.SlugField(max_length=50)
-    features = serializers.ListField(child=serializers.ChoiceField(choices=services.OPTIONAL_MODULES))
+    features = serializers.ListField(
+        child=serializers.ChoiceField(choices=services.OPTIONAL_MODULES)
+    )
     owner_email = serializers.EmailField()
     owner_password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
     owner_name = serializers.CharField(max_length=150)
@@ -73,12 +75,20 @@ class ImportTemplate(APIView):
     permission_classes = [RequiresPermission]
     permission_code = "pilot.import"
 
-    @extend_schema(responses={(200, "text/csv"): {"type": "string", "format": "binary"}})
+    @extend_schema(
+        responses={
+            (200, "text/csv"): {"type": "string", "format": "binary"},
+            (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): {
+                "type": "string",
+                "format": "binary",
+            },
+        }
+    )
     def get(self, request: Request, kind: str) -> HttpResponseBase:
         from rest_framework.exceptions import NotFound
 
         if kind not in imports.COLUMNS:
             raise NotFound()
-        if request.query_params.get("format") == "xlsx":
+        if request.query_params.get("file_type") == "xlsx":
             return xlsx_response(kind, imports.COLUMNS[kind], [])
         return csv_response(kind, imports.COLUMNS[kind], [])

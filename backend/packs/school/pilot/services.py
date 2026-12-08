@@ -6,7 +6,6 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
-
 from kernel.accounts.models import Membership, User
 from kernel.accounts.services import create_member
 from kernel.people.models import PersonContact, PersonRole
@@ -15,15 +14,16 @@ from kernel.rbac.models import Role
 from kernel.rbac.services import assign_role, seed_default_roles
 from kernel.tenancy.context import scope, tenant_scope
 from kernel.tenancy.models import FeatureFlag, Tenant, TenantSetting
+from shared.finance.models import Account, ChargeItem
+from shared.finance.services import Posting, checked_paisa, control_account, post_journal
+from shared.hr.models import Employee
+from shared.notify.services import add_sms_credit
+
 from packs.school.academics.services import create_year
 from packs.school.exams.setup import configure_policy
 from packs.school.pilot.models import OpeningBalance
 from packs.school.students.models import StudentProfile
 from packs.school.students.services import link_guardian, register_student
-from shared.finance.models import Account, ChargeItem
-from shared.finance.services import Posting, checked_paisa, control_account, post_journal
-from shared.hr.models import Employee
-from shared.notify.services import add_sms_credit
 
 OPTIONAL_MODULES = ("attendance", "fees", "exams", "portal")
 
@@ -31,9 +31,13 @@ OPTIONAL_MODULES = ("attendance", "fees", "exams", "portal")
 @transaction.atomic
 def onboard(actor: User, data: dict[str, Any]) -> Tenant:
     active = scope.get()
-    if not settings.ONBOARDING_CONTROL_TENANT or not active or not Tenant.objects.select_for_update().filter(
-        pk=active.tenant_id, slug=settings.ONBOARDING_CONTROL_TENANT
-    ).exists():
+    if (
+        not settings.ONBOARDING_CONTROL_TENANT
+        or not active
+        or not Tenant.objects.select_for_update()
+        .filter(pk=active.tenant_id, slug=settings.ONBOARDING_CONTROL_TENANT)
+        .exists()
+    ):
         raise PermissionDenied
     if Tenant.objects.filter(slug=data["slug"]).exists():
         raise ValidationError(_("The tenant slug is already in use."))
@@ -42,17 +46,23 @@ def onboard(actor: User, data: dict[str, Any]) -> Tenant:
         setup.actor_id = actor.pk
         seed_default_roles()
         owner = create_member(
-            email=data["owner_email"], phone=None, password=data["owner_password"],
+            email=data["owner_email"],
+            phone=None,
+            password=data["owner_password"],
             display_name=data["owner_name"],
         )
         assign_role(owner.pk, Role.objects.get(code="owner").pk)
         for code in OPTIONAL_MODULES:
             FeatureFlag.objects.create(code=code, enabled=code in data["features"])
         create_year(**data["academic_year"])
-        income = Account.objects.create(code="fee-income", name="Fee income", kind=Account.Kind.INCOME)
+        income = Account.objects.create(
+            code="fee-income", name="Fee income", kind=Account.Kind.INCOME
+        )
         for item in data["fee_heads"]:
             ChargeItem.objects.create(
-                name=item["name"], default_price=checked_paisa(item["amount"]), income_account=income,
+                name=item["name"],
+                default_price=checked_paisa(item["amount"]),
+                income_account=income,
             )
         for code, name, kind in (
             ("receivable", "Accounts receivable", Account.Kind.ASSET),
@@ -84,13 +94,21 @@ def ensure_contact_account(display_name: str, email: str, phone: str, role: str)
 
 def import_student(row: dict[str, str]) -> None:
     student = register_student(
-        {"first_name": row["first_name"], "last_name": row["last_name"],
-         "dob": date.fromisoformat(row["dob"]) if row["dob"] else None},
-        year_id=UUID(row["year_id"]), section_id=UUID(row["section_id"]), number=row["number"],
+        {
+            "first_name": row["first_name"],
+            "last_name": row["last_name"],
+            "dob": date.fromisoformat(row["dob"]) if row["dob"] else None,
+        },
+        year_id=UUID(row["year_id"]),
+        section_id=UUID(row["section_id"]),
+        number=row["number"],
     )
     if row["phone"] or row["email"]:
         account = ensure_contact_account(
-            f"{row['first_name']} {row['last_name']}", row["email"].lower(), row["phone"], "student",
+            f"{row['first_name']} {row['last_name']}",
+            row["email"].lower(),
+            row["phone"],
+            "student",
         )
         student.account = account.user
         student.save()
@@ -134,9 +152,15 @@ def import_opening(row: dict[str, str]) -> None:
             raise ValidationError(_("This opening reference already has different details."))
         return
     receivable = control_account("receivable", Account.Kind.ASSET)
-    equity = Account.objects.get(code=row["equity_account"], kind=Account.Kind.EQUITY, is_void=False)
+    equity = Account.objects.get(
+        code=row["equity_account"], kind=Account.Kind.EQUITY, is_void=False
+    )
     entry = post_journal(
         [Posting(receivable.pk, debit=amount), Posting(equity.pk, credit=amount)],
-        source="opening-fee", reference=uuid5(student.tenant_id, key), day=day,
+        source="opening-fee",
+        reference=uuid5(student.tenant_id, key),
+        day=day,
     )
-    OpeningBalance.objects.create(student=student, reference=key, amount=amount, date=day, entry=entry)
+    OpeningBalance.objects.create(
+        student=student, reference=key, amount=amount, date=day, entry=entry
+    )

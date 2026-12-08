@@ -1,9 +1,8 @@
 from celery import shared_task
+from config.backup import backup_database
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
-
-from config.backup import backup_database
 
 
 @shared_task  # type: ignore[untyped-decorator]

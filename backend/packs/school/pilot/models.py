@@ -1,8 +1,8 @@
 from django.db import models
-
 from kernel.tenancy.models import BaseModel
-from packs.school.students.models import StudentProfile
 from shared.finance.models import JournalEntry
+
+from packs.school.students.models import StudentProfile
 
 
 class OpeningBalance(BaseModel):
@@ -14,5 +14,7 @@ class OpeningBalance(BaseModel):
 
     class Meta(BaseModel.Meta):
         constraints = [
-            models.UniqueConstraint(fields=["tenant", "reference"], name="pilot_opening_balance_key")
+            models.UniqueConstraint(
+                fields=["tenant", "reference"], name="pilot_opening_balance_key"
+            )
         ]

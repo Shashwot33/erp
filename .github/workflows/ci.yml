@@ -43,6 +43,8 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0
       - run: pip install -r backend/requirements-dev.txt
+      - run: pip install pip-audit
+      - run: pip-audit -r backend/requirements.txt
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy backend
@@ -64,8 +66,17 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm --user "$(id -u):$(id -g)" -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --gitleaks-ignore-path /repo/.gitleaksignore --redact --no-banner

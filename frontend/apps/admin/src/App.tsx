@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { control } from "./controls";
 import { People } from "./People";
+import { PilotConsole } from "./PilotConsole";
 import { School } from "./School";
 import { SignIn } from "./SignIn";
 import { useSession } from "./useSession";
@@ -14,7 +15,7 @@ export default function App() {
   const title = t("product");
   const connection = useSession();
   const [queryClient] = useState(() => new QueryClient());
-  const [screen, setScreen] = useState<"people" | "school">("school");
+  const [screen, setScreen] = useState<"people" | "school" | "pilotTools">("school");
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -24,11 +25,11 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen bg-muted md:grid md:grid-cols-[16rem_1fr]">
-        <aside className="bg-primary px-6 py-5 text-primary-foreground md:py-9">
+        <aside className="bg-[#0F172A] px-6 py-5 text-slate-50 md:py-9">
           <p className="text-xl font-semibold tracking-tight">{title}</p>
           {connection.session && (
             <nav aria-label={t("workspace")} className="mt-5 flex gap-3 md:flex-col">
-              {(["school", "people"] as const).map((item) => (
+              {(["school", "people", "pilotTools"] as const).map((item) => (
                 <button key={item} type="button" className="rounded-md px-3 py-2 text-left text-sm aria-pressed:bg-white/20" aria-pressed={screen === item} onClick={() => setScreen(item)}>
                   {t(item)}
                 </button>
@@ -62,7 +63,9 @@ export default function App() {
           </header>
           <main className="mx-auto max-w-5xl px-5 py-10">
             {connection.session
-              ? screen === "people" ? <People request={connection.request} /> : <School request={connection.request} download={connection.download} />
+              ? screen === "people" ? <People request={connection.request} />
+                : screen === "pilotTools" ? <PilotConsole request={connection.request} download={connection.download} />
+                  : <School request={connection.request} download={connection.download} />
               : <SignIn onSignIn={(session) => { queryClient.clear(); connection.update(session); }} />}
           </main>
         </div>

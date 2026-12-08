@@ -10,8 +10,13 @@ from psycopg import connect
 from psycopg.conninfo import conninfo_to_dict
 
 PG_VARS = {
-    "host": "PGHOST", "port": "PGPORT", "dbname": "PGDATABASE", "user": "PGUSER",
-    "password": "PGPASSWORD", "sslmode": "PGSSLMODE", "sslrootcert": "PGSSLROOTCERT",
+    "host": "PGHOST",
+    "port": "PGPORT",
+    "dbname": "PGDATABASE",
+    "user": "PGUSER",
+    "password": "PGPASSWORD",
+    "sslmode": "PGSSLMODE",
+    "sslrootcert": "PGSSLROOTCERT",
 }
 
 
@@ -20,7 +25,9 @@ def run_postgres(command: list[str], dsn: str) -> None:
     if not config.get("dbname"):
         raise CommandError("Specify an explicit PostgreSQL database.")
     child_env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
-    child_env.update({env: config[key] for key, env in PG_VARS.items() if key in config})
+    child_env.update(
+        {env: str(value) for key, env in PG_VARS.items() if (value := config.get(key)) is not None}
+    )
     child_env["PGCONNECT_TIMEOUT"] = "10"
     try:
         subprocess.run(command, env=child_env, check=True, timeout=3600, stdout=subprocess.DEVNULL)
@@ -39,7 +46,9 @@ def backup_database() -> Path:
     os.close(fd)
     partial = archive.with_suffix(".partial")
     try:
-        run_postgres(["pg_dump", "--format=custom", "-f", str(partial)], settings.BACKUP_DATABASE_URL)
+        run_postgres(
+            ["pg_dump", "--format=custom", "-f", str(partial)], settings.BACKUP_DATABASE_URL
+        )
         run_postgres(["pg_restore", "--list", str(partial)], settings.BACKUP_DATABASE_URL)
         partial.rename(archive)
     finally:
@@ -50,7 +59,9 @@ def backup_database() -> Path:
 def restore_database(archive: Path, target: str) -> None:
     if not archive.is_file() or not target:
         raise CommandError("Provide an existing archive and RESTORE_DATABASE_URL.")
-    expected = conninfo_to_dict(settings.BACKUP_DATABASE_URL) if settings.BACKUP_DATABASE_URL else {}
+    expected = (
+        conninfo_to_dict(settings.BACKUP_DATABASE_URL) if settings.BACKUP_DATABASE_URL else {}
+    )
     candidate = conninfo_to_dict(target)
     dbname = candidate.get("dbname")
     if not dbname or dbname in {expected.get("dbname"), settings.DATABASES["default"]["NAME"]}:
@@ -63,7 +74,16 @@ def restore_database(archive: Path, target: str) -> None:
         )
         if cursor.fetchone():
             raise CommandError("The restore database already contains application objects.")
-    run_postgres([
-        "pg_restore", "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges",
-        "-d", dbname, str(archive),
-    ], target)
+    run_postgres(
+        [
+            "pg_restore",
+            "--single-transaction",
+            "--exit-on-error",
+            "--no-owner",
+            "--no-privileges",
+            "-d",
+            str(dbname),
+            str(archive),
+        ],
+        target,
+    )

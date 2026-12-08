@@ -18,7 +18,7 @@ ENABLE_INTERACTIVE_DOCS = False
 if dsn := env("SENTRY_DSN", default=""):
     import sentry_sdk
 
-    from config.observability import sentry_event
+    from config.telemetry import sentry_event
 
     sentry_sdk.init(
         dsn=dsn, send_default_pii=False, include_local_variables=False, before_send=sentry_event

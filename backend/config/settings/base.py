@@ -104,7 +104,9 @@ LOGGING = {
     "handlers": {"request_console": {"class": "logging.StreamHandler"}},
     "loggers": {
         "shikshaos.requests": {
-            "handlers": ["request_console"], "level": "INFO", "propagate": False,
+            "handlers": ["request_console"],
+            "level": "INFO",
+            "propagate": False,
         },
     },
 }
@@ -202,4 +204,8 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "ENUM_NAME_OVERRIDES": {"CalendarEnum": ["AD", "BS"]},
+}
+
+TENANT_FEATURE_ROUTES = {
+    code: f"/api/v1/school/{code}/" for code in ("attendance", "fees", "exams", "portal")
 }
