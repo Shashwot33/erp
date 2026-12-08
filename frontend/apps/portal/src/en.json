@@ -72,5 +72,15 @@
   "assistantAnswer_leave": "Open Leave to submit a leave request for the selected student.",
   "assistantAnswer_messages": "Open Messages to view conversations and contact a teacher.",
   "assistantLiveBalance": "Outstanding fees for the selected student are {{amount}}.",
-  "assistantLiveAttendance": "This month, the selected student has {{present}} present, {{absent}} absent, {{late}} late, and {{leave}} leave marks."
+  "assistantLiveAttendance": "This month, the selected student has {{present}} present, {{absent}} absent, {{late}} late, and {{leave}} leave marks.",
+  "demoTitle": "Demo school",
+  "demoRole": "Demo role",
+  "demoEnter": "Enter demo",
+  "demoPending": "Opening demo…",
+  "demoFailed": "Could not open the demo school. Check that demo mode is enabled and the school is seeded.",
+  "demoRole_parent": "Parent",
+  "demoRole_student": "Student",
+  "demoRole_teacher": "Teacher",
+  "demoRole_admin": "Admin",
+  "demoRole_super_admin": "Super Admin"
 }

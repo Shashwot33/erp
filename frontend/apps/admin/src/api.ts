@@ -1,5 +1,5 @@
 export type Tokens = { access: string; refresh: string };
-export type Session = Tokens & { tenant: string };
+export type Session = Tokens & { tenant: string; demoRole?: "teacher" | "admin" | "super_admin" };
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {

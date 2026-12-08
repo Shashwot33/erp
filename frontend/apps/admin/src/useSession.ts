@@ -24,7 +24,7 @@ export function useSession() {
       if (!refreshing.current) {
         refreshing.current = api<Tokens>("auth/refresh/", active.tenant, undefined, { refresh: active.refresh })
           .then((tokens) => {
-            const next = { ...tokens, tenant: active.tenant };
+            const next = { ...active, ...tokens };
             if (current.current !== active) throw new ApiError(401);
             update(next);
             return next;
@@ -54,7 +54,7 @@ export function useSession() {
       if (!refreshing.current) {
         refreshing.current = api<Tokens>("auth/refresh/", active.tenant, undefined, { refresh: active.refresh })
           .then((tokens) => {
-            const next = { ...tokens, tenant: active.tenant };
+            const next = { ...active, ...tokens };
             if (current.current !== active) throw new ApiError(401);
             update(next);
             return next;

@@ -1,8 +1,9 @@
-import { AssistantChat, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, DemoRolePicker, type AssistantAnswer } from "@sansar/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { api, type Tokens } from "./api";
 import { control } from "./controls";
 import { People } from "./People";
 import { PilotConsole } from "./PilotConsole";
@@ -19,6 +20,17 @@ export default function App() {
   const [screen, setScreen] = useState<"people" | "school" | "pilotTools" | "assistant">("school");
   const [schoolPage, setSchoolPage] = useState<SchoolPage>("students");
 
+  const demoEnabled = import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const demoRole = connection.session?.demoRole;
+  const pages = demoRole === "teacher"
+    ? (["attendance", "exams", "teacherTools"] as const)
+    : schoolPages;
+  const navigation = demoRole === "teacher"
+    ? (["school", "assistant"] as const)
+    : demoRole === "admin"
+      ? (["school", "people", "assistant"] as const)
+      : (["school", "people", "pilotTools", "assistant"] as const);
+
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = title;
@@ -31,7 +43,7 @@ export default function App() {
           <p className="text-xl font-semibold tracking-tight">{title}</p>
           {connection.session && (
             <nav aria-label={t("workspace")} className="mt-5 flex gap-3 md:flex-col">
-              {(["school", "people", "pilotTools", "assistant"] as const).map((item) => (
+              {navigation.map((item) => (
                 <button key={item} type="button" className="rounded-md px-3 py-2 text-left text-sm aria-pressed:bg-white/20" aria-pressed={screen === item} onClick={() => setScreen(item)}>
                   {t(item)}
                 </button>
@@ -78,13 +90,41 @@ export default function App() {
                       ask={(question) => connection.request<AssistantAnswer>("assistant/ask/", { question, surface: "workspace" })}
                       describe={(answer) => t(`assistantAnswer_${answer.topic}`, { defaultValue: t("assistantAnswer_unresolved") })}
                       open={(destination) => {
-                        if (destination === "pilotTools") setScreen("pilotTools");
-                        const page = schoolPages.find((item) => item === destination);
+                        if (destination === "pilotTools" && navigation.some((item) => item === "pilotTools")) setScreen("pilotTools");
+                        const page = pages.find((item) => item === destination);
                         if (page) { setSchoolPage(page); setScreen("school"); }
                       }}
                     />
-                  ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} />
-              : <SignIn onSignIn={(session) => { queryClient.clear(); connection.update(session); }} />}
+                  ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} pages={pages} />
+              : <div className="grid gap-5">
+                {demoEnabled && (
+                  <DemoRolePicker
+                    roles={["parent", "student", "teacher", "admin", "super_admin"] as const}
+                    title={t("demoTitle")} label={t("demoRole")} submitLabel={t("demoEnter")}
+                    pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
+                    describe={(role) => t(`demoRole_${role}`)}
+                    enter={async (role) => {
+                      if (role === "parent" || role === "student") {
+                        const portal = new URL(import.meta.env.VITE_DEMO_PORTAL_URL || "http://localhost:5174");
+                        portal.hash = `demo-${role}`;
+                        window.location.assign(portal);
+                        return;
+                      }
+                      const tokens = await api<Tokens>("demo/switch-role/", "demo-school", undefined, { role });
+                      queryClient.clear();
+                      setScreen("school");
+                      setSchoolPage(role === "teacher" ? "teacherTools" : "students");
+                      connection.update({ ...tokens, tenant: "demo-school", demoRole: role });
+                    }}
+                  />
+                )}
+                <SignIn onSignIn={(session) => {
+                  queryClient.clear();
+                  setScreen("school");
+                  setSchoolPage("students");
+                  connection.update(session);
+                }} />
+              </div>}
           </main>
         </div>
       </div>

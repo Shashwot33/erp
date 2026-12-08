@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AssistantChat, NepaliDigits, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, DemoRolePicker, NepaliDigits, type AssistantAnswer } from "@sansar/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cachedRead, type Account } from "./api";
+import { cachedRead, rpc, type Account, type Tokens } from "./api";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
+
+type FamilyRole = "parent" | "student";
+
+async function startDemo(role: FamilyRole): Promise<Account> {
+  const tenant = "demo-school";
+  const tokens = await rpc<Tokens>("demo/switch-role/", tenant, undefined, { role });
+  return { ...tokens, tenant, namespace: crypto.randomUUID(), demoRole: role };
+}
 
 const base = "school/portal/";
 const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages", "assistant"] as const;
@@ -269,7 +277,7 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
         {children.data?.data.map((item) => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}
       </select></label>
       <nav aria-label={t("portal")}>
-        {tabs.map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
+        {tabs.filter((item) => account.demoRole !== "student" || item !== "messages").map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
       </nav>
       {(children.data?.offline || summary.data?.offline) && <p role="status" className="notice">{t("offline")}</p>}
       {tab === "overview" && summary.data && <Overview summary={summary.data.data} request={request} go={setTab} />}
@@ -322,6 +330,17 @@ export function App() {
   const { t, i18n } = useTranslation();
   const session = useSession();
   const client = useQueryClient();
+  const demoEnabled = import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
+  const update = session.update;
+  useEffect(() => {
+    if (!demoEnabled) return;
+    const role = window.location.hash.slice(6);
+    if (!window.location.hash.startsWith("#demo-") || (role !== "parent" && role !== "student")) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    void startDemo(role).then((account) => { client.clear(); update(account); })
+      .catch(() => setDemoRedirectFailed(true));
+  }, [client, demoEnabled, update]);
   const language = i18n.resolvedLanguage === "ne" ? "ne" : "en";
   useEffect(() => { document.documentElement.lang = language; document.title = t("portal"); }, [language, t]);
   return (
@@ -337,7 +356,23 @@ export function App() {
       <main>
         {session.account
           ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} />
-          : <Login onLogin={(account) => { client.clear(); session.update(account); }} />}
+          : <>
+            {demoEnabled && (
+              <DemoRolePicker
+                roles={["parent", "student"] as const} title={t("demoTitle")}
+                label={t("demoRole")} submitLabel={t("demoEnter")}
+                pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
+                describe={(role) => t(`demoRole_${role}`)}
+                enter={async (role) => {
+                  const account = await startDemo(role);
+                  client.clear();
+                  update(account);
+                }}
+              />
+            )}
+            {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
+            <Login onLogin={(account) => { client.clear(); session.update(account); }} />
+          </>}
       </main>
     </>
   );

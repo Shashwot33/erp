@@ -10,3 +10,5 @@
 | Providers | Obtain official merchant sandbox credentials, signing and webhook specifications, test endpoints, and provider acknowledgements before enabling live services. |
 
 No official Nepal payroll rates are shipped. The progressive slab test uses synthetic thresholds of 10,000 and 20,000 paisa, with illustrative 0%, 10% and 20% rates and a 25,000-paisa wage ceiling. These values are test fixtures.
+
+- The synthetic demo school uses a single example grade band and example tuition. Confirm actual grading and fees with the school before entering pilot data.

@@ -212,5 +212,15 @@
   "assistantAnswer_students": "Open Students and search for a student to see their profile and enrollment.",
   "assistantAnswer_admissions": "Open Admissions to review applications and their progress.",
   "assistantAnswer_finance": "Open Finance to review invoices, payments and ledger reports.",
-  "assistantAnswer_imports": "Open Pilot Tools to download a template, preview an import and review row errors."
+  "assistantAnswer_imports": "Open Pilot Tools to download a template, preview an import and review row errors.",
+  "demoTitle": "Demo school",
+  "demoRole": "Demo role",
+  "demoEnter": "Enter demo",
+  "demoPending": "Opening demo…",
+  "demoFailed": "Could not open the demo school. Check that demo mode is enabled and the school is seeded.",
+  "demoRole_parent": "Parent",
+  "demoRole_student": "Student",
+  "demoRole_teacher": "Teacher",
+  "demoRole_admin": "Admin",
+  "demoRole_super_admin": "Super Admin"
 }

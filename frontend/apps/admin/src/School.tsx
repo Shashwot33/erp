@@ -223,9 +223,11 @@ export function School({
   download,
   page,
   setPage,
+  pages = schoolPages,
 }: {
   request: RequestApi;
   page: SchoolPage;
+  pages?: readonly SchoolPage[];
   setPage: (page: SchoolPage) => void;
   download?: (path: string, data: unknown, method?: string) => Promise<Blob>;
 }) {
@@ -234,7 +236,7 @@ export function School({
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {schoolPages.map((item) => (
+        {pages.map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>

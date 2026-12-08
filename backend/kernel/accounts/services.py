@@ -23,6 +23,7 @@ from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from kernel.accounts.demo import eligible
 from kernel.accounts.models import Challenge, DeviceSession, Membership, RateLimit, User
 from kernel.accounts.selectors import active_sessions, find_member, member_for_user
 from kernel.accounts.sms import sms_adapter
@@ -121,12 +122,16 @@ def verify_totp(user: User, secret: str, code: str) -> bool:
     return False
 
 
-def token_pair(user: User, session: DeviceSession, *, totp_at: int = 0) -> TokenPair:
+def token_pair(
+    user: User, session: DeviceSession, *, totp_at: int = 0, demo: bool = False
+) -> TokenPair:
     token = RefreshToken.for_user(user)
     token["tenant"] = str(session.tenant_id)
     token["sid"] = str(session.pk)
     token["credential"] = credential_stamp(user)
     token["totp_at"] = totp_at
+    if demo:
+        token["demo"] = True
     session.refresh_jti = cast(str, token["jti"])
     session.expires_at = datetime.fromtimestamp(cast(int, token["exp"]), UTC)
     session.save()
@@ -134,11 +139,15 @@ def token_pair(user: User, session: DeviceSession, *, totp_at: int = 0) -> Token
 
 
 @transaction.atomic
-def new_session(user: User, label: str, *, verified_totp: bool = False) -> TokenPair:
+def new_session(
+    user: User, label: str, *, verified_totp: bool = False, demo: bool = False
+) -> TokenPair:
     active = scope.get()
     if active is None:
         raise AuthenticationFailed(_(AUTH_FAILURE))
-    if requires_totp(user) and not verified_totp:
+    if demo and not eligible(user):
+        raise AuthenticationFailed(_(AUTH_FAILURE))
+    if not demo and requires_totp(user) and not verified_totp:
         raise AuthenticationFailed(
             _("Sign in with your password to set up two-factor authentication.")
         )
@@ -154,9 +163,10 @@ def new_session(user: User, label: str, *, verified_totp: bool = False) -> Token
     pair = token_pair(
         user,
         session,
-        totp_at=int(timezone.now().timestamp()) if verified_totp else 0,
+        totp_at=int(timezone.now().timestamp()) if verified_totp and not demo else 0,
+        demo=demo,
     )
-    record("sign_in", "accounts.devicesession", session.pk)
+    record("demo_sign_in" if demo else "sign_in", "accounts.devicesession", session.pk)
     return pair
 
 
@@ -318,18 +328,21 @@ def rotate(refresh: str) -> TokenPair:
         raise AuthenticationFailed(_(AUTH_FAILURE))
     user = session.user
     totp_at = token.get("totp_at", 0)
+    demo = token.get("demo") is True
     if (
         not user.is_active
         or member_for_user(user) is None
         or token.get("credential") != credential_stamp(user)
+        or (demo and not eligible(user))
         or (
-            requires_totp(user)
+            not demo
+            and requires_totp(user)
             and (not user.totp_secret or type(totp_at) is not int or totp_at <= 0)
         )
     ):
         raise AuthenticationFailed(_(AUTH_FAILURE))
     set_actor(user)
-    return token_pair(user, session, totp_at=totp_at if type(totp_at) is int else 0)
+    return token_pair(user, session, totp_at=totp_at if type(totp_at) is int else 0, demo=demo)
 
 
 @transaction.atomic

@@ -72,5 +72,15 @@
   "assistantAnswer_leave": "छानिएको विद्यार्थीको बिदा निवेदन पठाउन बिदा पृष्ठ खोल्नुहोस्।",
   "assistantAnswer_messages": "कुराकानी हेर्न र शिक्षकलाई सम्पर्क गर्न सन्देश पृष्ठ खोल्नुहोस्।",
   "assistantLiveBalance": "छानिएको विद्यार्थीको बाँकी शुल्क {{amount}} छ।",
-  "assistantLiveAttendance": "यो महिना छानिएको विद्यार्थीको उपस्थित {{present}}, अनुपस्थित {{absent}}, ढिला {{late}} र बिदा {{leave}} पटक दर्ता भएको छ।"
+  "assistantLiveAttendance": "यो महिना छानिएको विद्यार्थीको उपस्थित {{present}}, अनुपस्थित {{absent}}, ढिला {{late}} र बिदा {{leave}} पटक दर्ता भएको छ।",
+  "demoTitle": "नमुना विद्यालय",
+  "demoRole": "नमुना भूमिका",
+  "demoEnter": "नमुना विद्यालय खोल्नुहोस्",
+  "demoPending": "खोल्दै…",
+  "demoFailed": "नमुना विद्यालय खोल्न सकिएन। नमुना सुविधा सक्रिय छ र नमुना विद्यालय तयार छ भनेर जाँच गर्नुहोस्।",
+  "demoRole_parent": "अभिभावक",
+  "demoRole_student": "विद्यार्थी",
+  "demoRole_teacher": "शिक्षक",
+  "demoRole_admin": "प्रशासक",
+  "demoRole_super_admin": "मुख्य प्रशासक"
 }

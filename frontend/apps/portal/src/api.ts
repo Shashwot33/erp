@@ -5,7 +5,7 @@ const cache = new Dexie("shikshaos-portal") as Dexie & { snapshots: EntityTable<
 cache.version(1).stores({ snapshots: "key,session,expires" });
 
 export type Tokens = { access: string; refresh: string };
-export type Account = Tokens & { tenant: string; namespace: string };
+export type Account = Tokens & { tenant: string; namespace: string; demoRole?: "parent" | "student" };
 
 export class ApiError extends Error {
   constructor(readonly status: number) {

@@ -5,7 +5,7 @@
 | Phase | Work | Status |
 | --- | --- | --- |
 | 0 | Baseline stabilization | Done |
-| 1 | Demo role switcher | Not started |
+| 1 | Demo role switcher | Done |
 | 2 | Automatic school identity | Not started |
 | 3 | Records and ID cards | Not started |
 | 4 | Cashless wallet | Not started |
@@ -22,6 +22,10 @@
 ## Phase 0
 
 The current assistant branch already includes the migrations, RLS policies, and schema fixes cited in the historical status report. Added restricted-role PostgreSQL isolation checks for all five tables in notices, homework, and portal, including denial with no tenant context. Ruff, mypy, Import Linter, migration drift, warning-free OpenAPI, 62 pytest cases, frontend lint, Vitest, both builds, and six Playwright cases passed locally.
+
+## Phase 1
+
+Added development-only demo sign-in from both apps, an idempotent 30-student demo seed, and distinct teacher and family navigation. Production startup refuses the flag and disabling it revokes demo session usage. Run the instructions in [demo-mode.md](demo-mode.md). Ruff, mypy, Import Linter, migrations, OpenAPI, 64 pytest cases, frontend lint, Vitest, both builds, and eight Playwright cases passed locally.
 
 ## Running and resuming
 
