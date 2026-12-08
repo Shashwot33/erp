@@ -202,6 +202,22 @@ class ChildHomework(FamilyView):
         )
 
 
+class HomeworkAttachment(FamilyView):
+    @extend_schema(request=None, responses=PortalDocument)
+    def post(self, request: Request, student_id: UUID, homework_id: UUID) -> Response:
+        from rest_framework.exceptions import NotFound
+
+        enrollment = selectors.current_enrollment(self.selected(request, student_id))
+        if enrollment is None:
+            raise NotFound()
+        homework = selectors.homework_for(enrollment).select_related("file").get(pk=homework_id)
+        asset = homework.file
+        if not asset or asset.is_void or asset.scan_status != FileAsset.ScanStatus.CLEAN:
+            raise NotFound()
+        record("read_sensitive", "files.fileasset", asset.pk)
+        return Response({"url": storages["downloads"].url(asset.key)})
+
+
 class PortalLeaveInput(InputSerializer):
     starts_on = serializers.DateField()
     ends_on = serializers.DateField()
@@ -356,6 +372,7 @@ class TimetableRow(InputSerializer):
     subject_id = serializers.UUIDField()
     section_name = serializers.CharField()
     subject_name = serializers.CharField()
+    slots = serializers.ListField(child=serializers.DictField())
 
 
 class TeacherTimetable(APIView):
@@ -379,6 +396,11 @@ class TeacherTimetable(APIView):
                     "subject_id": item.subject_id,
                     "section_name": f"{item.section.classroom.name} · {item.section.name}",
                     "subject_name": item.subject.name,
+                    "slots": list(
+                        item.slots.filter(is_void=False)
+                        .order_by("weekday", "starts_at")
+                        .values("weekday", "starts_at", "ends_at")
+                    ),
                 }
                 for item in rows
             ]

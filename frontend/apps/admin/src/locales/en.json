@@ -156,5 +156,14 @@
   "totpSetupRequired": "Set up two-factor authentication with your authenticator app to sign in.",
   "openAuthenticator": "Open authenticator",
   "setupKey": "Manual setup key",
-  "enableTotp": "Set up two-factor authentication"
+  "enableTotp": "Set up two-factor authentication",
+  "teacherTools": "Teacher tools",
+  "timetable": "Timetable",
+  "messageType": "Message type",
+  "postNotice": "Post notice",
+  "postHomework": "Assign homework",
+  "teacherMessage": "Instructions or notice",
+  "attachment": "Attachment",
+  "familyMessages": "Family messages",
+  "reply": "Reply"
 }

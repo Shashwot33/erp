@@ -41,6 +41,11 @@ urlpatterns = [
         views.ChildHomework.as_view(),
         name="portal-homework",
     ),
+    path(
+        "children/<uuid:student_id>/homework/<uuid:homework_id>/file/",
+        views.HomeworkAttachment.as_view(),
+        name="portal-homework-attachment",
+    ),
     path("children/<uuid:student_id>/leave/", views.ApplyLeave.as_view(), name="portal-leave"),
     path("children/<uuid:student_id>/teachers/", views.Teachers.as_view(), name="portal-teachers"),
     path("threads/", views.Threads.as_view(), name="portal-threads"),

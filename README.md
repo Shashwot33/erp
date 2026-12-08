@@ -25,6 +25,7 @@ The readiness endpoint returns `{"status":"ok"}` when PostgreSQL and Redis respo
 | Service | Local address |
 | --- | --- |
 | Admin | http://localhost:5173 |
+| Family portal | http://localhost:5174 |
 | API documentation | http://localhost:8000/api/v1/docs/ |
 | OpenAPI schema | http://localhost:8000/api/v1/schema/ |
 | Mailpit | http://localhost:8025 |

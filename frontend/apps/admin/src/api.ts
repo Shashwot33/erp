@@ -19,11 +19,12 @@ export async function api<T>(
   const headers = new Headers({ "Accept-Language": language, Accept: "application/json", ...extraHeaders });
   if (tenant) headers.set("X-Tenant", tenant);
   if (access) headers.set("Authorization", `Bearer ${access}`);
-  if (data !== undefined) headers.set("Content-Type", "application/json");
+  const isForm = data instanceof FormData;
+  if (data !== undefined && !isForm) headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1/${path}`, {
     method,
     headers,
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body: isForm ? data : data === undefined ? undefined : JSON.stringify(data),
     cache: "no-store",
   });
   if (!response.ok) throw new ApiError(response.status);

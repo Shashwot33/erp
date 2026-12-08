@@ -7,6 +7,7 @@ import { ExamsBoard } from "./Exams";
 import { FinanceDesk } from "./FinanceDesk";
 import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
+import { TeacherTools } from "./TeacherTools";
 
 type Page<T> = { count: number; results: T[] };
 type Named = { id: string; name: string };
@@ -222,12 +223,12 @@ export function School({
   download?: (path: string, data: unknown, method?: string) => Promise<Blob>;
 }) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams" | "finance">("students");
+  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams" | "finance" | "teacherTools">("students");
   const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance"] as const).map((item) => (
+        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools"] as const).map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
@@ -243,6 +244,7 @@ export function School({
       )}
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
+      {page === "teacherTools" && <TeacherTools request={request} />}
     </div>
   );
 }
