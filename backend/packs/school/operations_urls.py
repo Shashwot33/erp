@@ -15,6 +15,21 @@ urlpatterns = [
     path("fees/assign/", fees.Assign.as_view(), name="school-fee-assignment"),
     path("fees/structures/", fees.ConfigureStructure.as_view(), name="school-fee-structure"),
     path("fees/generate/", fees.Generate.as_view(), name="school-fee-generate"),
+    path(
+        "fees/monthly-billing/settings/",
+        fees.MonthlyBillingSettings.as_view(),
+        name="school-monthly-billing-settings",
+    ),
+    path(
+        "fees/monthly-billing/",
+        fees.MonthlyBilling.as_view(),
+        name="school-monthly-billing",
+    ),
+    path(
+        "fees/monthly-billing/<uuid:run_id>/",
+        fees.MonthlyBillingDetail.as_view(),
+        name="school-monthly-billing-detail",
+    ),
     path("fees/bills/", fees.Bills.as_view(), name="school-fee-bills"),
     path(
         "fees/bills/<uuid:bill_id>/checkout/", fees.Checkout.as_view(), name="school-fee-checkout"

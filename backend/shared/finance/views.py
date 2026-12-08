@@ -3,6 +3,8 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import QuerySet
+from django.http import HttpResponse
+from django.utils.translation import gettext as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
@@ -10,6 +12,7 @@ from kernel.accounts.views import data_for
 from kernel.audit.services import record
 from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
+from kernel.tenancy.models import Tenant
 from rest_framework import generics, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -17,7 +20,16 @@ from rest_framework.views import APIView
 
 from shared.finance import selectors, services
 from shared.finance.documents import read_document
-from shared.finance.models import Account, ChargeItem, DiscountRule, Invoice, Payment
+from shared.finance.exports import ledger_csv, tally_xml
+from shared.finance.models import (
+    Account,
+    ChargeItem,
+    DiscountRule,
+    EmiInstallment,
+    EmiPlan,
+    Invoice,
+    Payment,
+)
 from shared.finance.serializers import (
     AccountOutput,
     AllocationInput,
@@ -163,6 +175,95 @@ class FiscalYears(APIView):
         return Response(FiscalOutput(year).data, status=201)
 
 
+class FiscalLockInput(InputSerializer):
+    locked_until = serializers.DateField(allow_null=True)
+
+
+class FiscalLockOutput(InputSerializer):
+    locked_until = serializers.DateField(allow_null=True)
+
+
+class FiscalLock(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.configure"
+
+    @extend_schema(responses=FiscalLockOutput)
+    def get(self, request: Request) -> Response:
+        return Response({"locked_until": services.fiscal_year_locked_until()})
+
+    @extend_schema(request=FiscalLockInput, responses=FiscalLockOutput)
+    def put(self, request: Request) -> Response:
+        locked_until = data_for(FiscalLockInput, request)["locked_until"]
+        services.set_fiscal_year_lock(locked_until)
+        return Response({"locked_until": locked_until})
+
+
+class EmiPlanInput(InputSerializer):
+    due_dates = serializers.ListField(child=serializers.DateField(), min_length=3, max_length=3)
+    grace_days = serializers.IntegerField(min_value=0, max_value=365)
+    reminder_days_before = serializers.IntegerField(min_value=0, max_value=365)
+
+
+class EmiInstallmentOutput(serializers.ModelSerializer[EmiInstallment]):
+    class Meta:
+        model = EmiInstallment
+        fields = ("id", "number", "due_on", "amount")
+
+
+class EmiPlanOutput(serializers.ModelSerializer[EmiPlan]):
+    installments = EmiInstallmentOutput(many=True, read_only=True)
+
+    class Meta:
+        model = EmiPlan
+        fields = (
+            "id",
+            "invoice_id",
+            "balance",
+            "grace_days",
+            "reminder_days_before",
+            "status",
+            "installments",
+        )
+
+
+class EmiPlans(generics.ListAPIView[EmiPlan]):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.read"
+    serializer_class = EmiPlanOutput
+
+    def get_queryset(self) -> QuerySet[EmiPlan]:
+        return selectors.emi_plans()
+
+
+class CreateEmiPlan(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.write"
+
+    @extend_schema(request=EmiPlanInput, responses={201: EmiPlanOutput})
+    def post(self, request: Request, invoice_id: UUID) -> Response:
+        plan = services.create_emi_plan(
+            invoice_id,
+            **data_for(EmiPlanInput, request),
+        )
+        return Response(EmiPlanOutput(plan).data, status=201)
+
+
+class EmiReminderSettingsInput(InputSerializer):
+    template_id = serializers.UUIDField()
+
+
+class EmiReminderSettings(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.configure"
+
+    @extend_schema(request=EmiReminderSettingsInput, responses={200: {"type": "object"}})
+    def put(self, request: Request) -> Response:
+        setting = services.configure_emi_reminders(
+            data_for(EmiReminderSettingsInput, request)["template_id"]
+        )
+        return Response({"id": setting.pk})
+
+
 class FinanceReports(APIView):
     permission_classes = [RequiresPermission]
     permission_code = "finance.read"
@@ -184,6 +285,52 @@ class FinanceReports(APIView):
             rows = EntryOutput(selectors.day_book(**data_for(DateRange, request)), many=True).data
         record("read_sensitive", "finance.report", after={"report": self.report})
         return Response({"results": rows})
+
+
+class TallyExportInput(InputSerializer):
+    start = serializers.DateField()
+    end = serializers.DateField()
+    format = serializers.ChoiceField(choices=("csv", "xml"))
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["start"] > attrs["end"]:
+            raise serializers.ValidationError(
+                {"end": _("End date must not precede start date.")}
+            )
+        return attrs
+
+
+class TallyExport(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "finance.read"
+
+    @extend_schema(request=TallyExportInput, responses={200: {"type": "string"}})
+    def post(self, request: Request) -> HttpResponse:
+        data = data_for(TallyExportInput, request)
+        entries = selectors.journal_export(data["start"], data["end"])
+        record(
+            "read_sensitive",
+            "finance.export",
+            after={
+                "format": data["format"],
+                "start": data["start"].isoformat(),
+                "end": data["end"].isoformat(),
+            },
+        )
+        if data["format"] == "csv":
+            response = HttpResponse(ledger_csv(entries), content_type="text/csv; charset=utf-8")
+            extension = "csv"
+        else:
+            active_tenant = tenant_id()
+            if active_tenant is None:
+                raise serializers.ValidationError(_("An active tenant is required."))
+            company = Tenant.objects.get(pk=active_tenant).name
+            response = HttpResponse(tally_xml(entries, company), content_type="application/xml")
+            extension = "xml"
+        response["Content-Disposition"] = (
+            f'attachment; filename="tally-{data["start"]}-{data["end"]}.{extension}"'
+        )
+        return response
 
 
 class AgeingReport(FinanceReports):

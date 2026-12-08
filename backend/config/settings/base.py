@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ  # type: ignore[import-untyped]
+from celery.schedules import crontab
 from corsheaders.defaults import default_headers
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -100,6 +101,14 @@ CELERY_BEAT_SCHEDULE = {
     "school-notifications": {
         "task": "packs.school.attendance.tasks.schedule_school_notifications",
         "schedule": 300.0,
+    },
+    "school-monthly-billing": {
+        "task": "packs.school.fees.tasks.schedule_monthly_billing",
+        "schedule": crontab(hour=1, minute=15),
+    },
+    "finance-emi-reminders": {
+        "task": "shared.finance.tasks.schedule_emi_reminders",
+        "schedule": crontab(hour=8, minute=0),
     },
 }
 USE_TZ = True

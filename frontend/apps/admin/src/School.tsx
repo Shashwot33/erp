@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { action, control } from "./controls";
 import { ExamsBoard } from "./Exams";
-import { AttendanceBoard, CollectionCounter } from "./SchoolOperations";
+import { FinanceDesk } from "./FinanceDesk";
+import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
 
 type Page<T> = { count: number; results: T[] };
@@ -213,14 +214,20 @@ function Students({ request }: { request: RequestApi }) {
   );
 }
 
-export function School({ request }: { request: RequestApi }) {
+export function School({
+  request,
+  download,
+}: {
+  request: RequestApi;
+  download?: (path: string, data: unknown, method?: string) => Promise<Blob>;
+}) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams">("students");
+  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams" | "finance">("students");
   const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams"] as const).map((item) => (
+        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance"] as const).map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
@@ -228,8 +235,14 @@ export function School({ request }: { request: RequestApi }) {
       {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
       {page === "attendance" && <AttendanceBoard request={request} />}
-      {page === "fees" && <CollectionCounter request={request} />}
+      {page === "fees" && (
+        <>
+          <CollectionCounter request={request} />
+          <MonthlyBillingAdmin request={request} />
+        </>
+      )}
       {page === "exams" && <ExamsBoard request={request} />}
+      {page === "finance" && <FinanceDesk request={request} download={download} />}
     </div>
   );
 }

@@ -62,7 +62,7 @@ export default function App() {
           </header>
           <main className="mx-auto max-w-5xl px-5 py-10">
             {connection.session
-              ? screen === "people" ? <People request={connection.request} /> : <School request={connection.request} />
+              ? screen === "people" ? <People request={connection.request} /> : <School request={connection.request} download={connection.download} />
               : <SignIn onSignIn={(session) => { queryClient.clear(); connection.update(session); }} />}
           </main>
         </div>

@@ -59,3 +59,17 @@ docs/                     ADRs, API notes, runbooks
 
 ## When unsure
 Ask a question or leave a clearly marked TODO with a reason. Do not invent business rules for Nepal (tax, grading, legal). List assumptions in the PR description.
+
+## ShikshaOS rules (hard)
+1. Idempotency: every payment callback, webhook, wallet deduction, SMS or WhatsApp dispatch and bulk invoice run takes an idempotency_key and is deduplicated in the database with a unique constraint. Replays must return the original result.
+2. Concurrency: any balance change (wallet, ledger posting, stock, EMI schedule) runs inside transaction.atomic() and locks rows with select_for_update().
+3. Ledger immutability: posted journal entries cannot be updated or deleted. Entries dated on or before the tenant's fiscal_year_locked_until are rejected. Corrections are reversing entries only.
+4. Audit log: append only. Updates and deletes on AuditLog are blocked at the model and database level (trigger or permission).
+5. Roles to exist: SUPER_ADMIN, PRINCIPAL, ACCOUNTANT, COORDINATOR, TEACHER, STUDENT, PARENT, CANTEEN_VENDOR, GATE_OPERATOR, NURSE. TOTP 2FA mandatory for SUPER_ADMIN, PRINCIPAL, ACCOUNTANT.
+6. Webhooks: verify HMAC or token signature, reject replays with a timestamp window, log every raw payload.
+7. Biometric and child data: face data and photos of minors are opt in with recorded guardian consent, encrypted at rest, with a retention period and a delete on request path. Never send student faces or personal data to external AI services.
+8. Location and network checks (IP, GPS) are risk signals, not proof. Store the evidence and a risk score, let a human review flagged cases.
+9. AI features: tools run through an allowlist, destructive actions need explicit confirmation, every AI action is audited with the acting user. Start read only unless the prompt says otherwise.
+10. UI standard: navy sidebar (#0F172A), light (#F8FAFC) and dark mode, semantic colors emerald (#10B981), crimson (#EF4444), amber (#F59E0B), tabular-nums for every number, NPR in Indian grouping (Rs. 1,25,000), BS dates next to AD where useful, max three clicks to key workflows.
+11. Do not guess Nepal rules (SSF, CIT, TDS, NEB). Put rates and rules in configurable tables, seed only labelled EXAMPLE values and list them in docs/needs-human-verification.md.
+12. Do not guess third party API details (eSewa, Khalti, ConnectIPS, Fonepay, Sparrow, Aakash, WhatsApp, Viber). Build the adapter interface and a fake adapter, leave TODOs naming the exact credentials and documents needed.

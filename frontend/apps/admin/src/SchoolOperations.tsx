@@ -171,3 +171,83 @@ export function CollectionCounter({ request }: { request: RequestApi }) {
     </section>
   );
 }
+
+type MonthlyRun = {
+  id: string;
+  period: string;
+  due_on: string;
+  dry_run: boolean;
+  status: string;
+  count: number;
+  report: { structure_id: string; students: number; monthly_charge_lines: number; bills: number }[];
+};
+
+export function MonthlyBillingAdmin({ request }: { request: RequestApi }) {
+  const { t } = useTranslation();
+  const [period, setPeriod] = useState("");
+  const [dueDays, setDueDays] = useState("");
+  const [dryRun, setDryRun] = useState(true);
+  const [runId, setRunId] = useState("");
+  const requestKey = useRef({ signature: "", key: "" });
+  const billing = useMutation({
+    mutationFn: async () => {
+      if (!/^\d{4}-\d{2}$/.test(period)) throw new Error("Invalid BS month");
+      const signature = JSON.stringify([period, dueDays, dryRun]);
+      if (requestKey.current.signature !== signature) {
+        requestKey.current = { signature, key: crypto.randomUUID() };
+      }
+      await request("school/fees/monthly-billing/settings/", {
+        due_days_after_issue: Number(dueDays),
+      }, "PUT");
+      return request<MonthlyRun>("school/fees/monthly-billing/", {
+        period,
+        dry_run: dryRun,
+        idempotency_key: requestKey.current.key,
+      });
+    },
+    onSuccess: (run) => setRunId(run.id),
+  });
+  const run = useQuery({
+    queryKey: ["school", "monthly-billing", runId],
+    queryFn: () => request<MonthlyRun>(`school/fees/monthly-billing/${runId}/`),
+    enabled: Boolean(runId),
+    refetchInterval: (query) => query.state.data?.status === "pending" ? 2000 : false,
+    retry: false,
+  });
+
+  return (
+    <section className="mt-5 rounded-lg border border-border bg-background p-5">
+      <h2 className="text-xl font-semibold">{t("monthlyBilling")}</h2>
+      <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => {
+        event.preventDefault();
+        billing.mutate();
+      }}>
+        <label className="grid gap-2">{t("bsPeriod")}
+          <input className={control} required pattern="\d{4}-\d{2}" maxLength={7} placeholder="YYYY-MM" value={period} onChange={(event) => setPeriod(event.target.value)} />
+        </label>
+        <label className="grid gap-2">{t("dueDaysAfterIssue")}
+          <input className={control} required type="number" min="0" max="90" value={dueDays} onChange={(event) => setDueDays(event.target.value)} />
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} />
+          {t("dryRun")}
+        </label>
+        <button className={action} disabled={billing.isPending}>{t("runBilling")}</button>
+      </form>
+      {billing.isError && <p role="alert">{t("requestFailed")}</p>}
+      {run.isError && <p role="alert">{t("requestFailed")}</p>}
+      {run.data && (
+        <div className="mt-4">
+          <p role="status">{t(`billing_${run.data.status}`)} · {run.data.period} · {run.data.due_on} · {run.data.count}</p>
+          <ul className="mt-2 divide-y divide-border">
+            {run.data.report.map((item) => (
+              <li key={item.structure_id} className="py-2">
+                {t("students")}: {item.students} · {t("monthlyChargeLines")}: {item.monthly_charge_lines} · {t("bills")}: {item.bills}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

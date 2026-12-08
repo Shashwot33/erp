@@ -43,9 +43,26 @@ class EntryOutput(serializers.ModelSerializer[JournalEntry]):
 
 
 class JournalLineOutput(serializers.ModelSerializer[JournalLine]):
+    date = serializers.DateField(source="entry.date")
+    reference = serializers.UUIDField(source="entry.reference")
+    memo = serializers.CharField(source="entry.memo")
+    account_code = serializers.CharField(source="account.code")
+    account_name = serializers.CharField(source="account.name")
+
     class Meta:
         model = JournalLine
-        fields = ("id", "entry_id", "account_id", "debit", "credit")
+        fields = (
+            "id",
+            "entry_id",
+            "date",
+            "reference",
+            "memo",
+            "account_id",
+            "account_code",
+            "account_name",
+            "debit",
+            "credit",
+        )
 
 
 class LineInput(InputSerializer):

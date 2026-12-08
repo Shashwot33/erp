@@ -214,6 +214,95 @@ class PaymentAllocation(BaseModel):
         ]
 
 
+class IdempotencyKey(BaseModel):
+    namespace = models.SlugField(max_length=60)
+    key = models.CharField(max_length=128)
+    request_hash = models.CharField(max_length=64)
+    result_type = models.CharField(max_length=100, blank=True)
+    result_id = models.UUIDField(null=True)
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "namespace", "key"], name="finance_idempotency_unique"
+            ),
+        ]
+
+
+class GatewayWebhookDelivery(BaseModel):
+    provider = models.CharField(max_length=20)
+    event_key = models.CharField(max_length=200, blank=True)
+    payload = models.BinaryField()
+    signature = models.CharField(max_length=512, blank=True)
+    verified = models.BooleanField(default=False)
+    outcome = models.CharField(max_length=20, default="received")
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, null=True)
+
+
+class EmiPlan(BaseModel):
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        BROKEN = "broken", _("Broken")
+        COMPLETED = "completed", _("Completed")
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="emi_plans")
+    balance = models.PositiveBigIntegerField()
+    grace_days = models.PositiveSmallIntegerField()
+    reminder_days_before = models.PositiveSmallIntegerField()
+    status = models.CharField(max_length=12, choices=Status, default=Status.ACTIVE)
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invoice"],
+                condition=models.Q(is_void=False),
+                name="finance_active_emi_invoice_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(balance__gt=0), name="finance_emi_balance_positive"
+            ),
+        ]
+
+
+class EmiInstallment(BaseModel):
+    plan = models.ForeignKey(EmiPlan, on_delete=models.PROTECT, related_name="installments")
+    number = models.PositiveSmallIntegerField()
+    due_on = models.DateField()
+    amount = models.PositiveBigIntegerField()
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan", "number"], name="finance_emi_installment_number"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(number__gte=1, number__lte=3, amount__gt=0),
+                name="finance_emi_installment_bounds",
+            ),
+        ]
+
+
+class EmiAllocation(BaseModel):
+    installment = models.ForeignKey(
+        EmiInstallment, on_delete=models.PROTECT, related_name="allocations"
+    )
+    payment_allocation = models.ForeignKey(
+        PaymentAllocation, on_delete=models.PROTECT, related_name="emi_allocations"
+    )
+    amount = models.PositiveBigIntegerField()
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["installment", "payment_allocation"],
+                name="finance_emi_allocation_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="finance_emi_allocation_positive"
+            ),
+        ]
+
+
 class Refund(BaseModel):
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
     amount = models.PositiveBigIntegerField()

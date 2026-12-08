@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from threading import Barrier
 from typing import NamedTuple, TypedDict
 from uuid import UUID, uuid4
@@ -20,6 +20,8 @@ from shared.finance.documents import render_document
 from shared.finance.models import (
     Account,
     ChargeItem,
+    EmiInstallment,
+    EmiPlan,
     Invoice,
     JournalEntry,
     JournalLine,
@@ -31,6 +33,7 @@ from shared.finance.services import (
     LineInput,
     Posting,
     allocate_credit,
+    create_emi_plan,
     create_fiscal_year,
     draft_invoice,
     issue_invoice,
@@ -38,7 +41,9 @@ from shared.finance.services import (
     payment_credit,
     post_journal,
     record_payment,
+    refresh_emi_plan_status,
     refund_credit,
+    set_fiscal_year_lock,
     void_invoice,
 )
 from test_kernel import add_member, authenticate, tenant_client
@@ -118,6 +123,51 @@ def test_issue_allocate_refund_void_and_render() -> None:
         assert reversal.reverses_id == invoice.issued_entry_id
         trial = trial_balance(today)
         assert sum(row["debit_total"] for row in trial) == sum(row["credit_total"] for row in trial)
+
+
+@pytest.mark.django_db
+def test_database_rejects_journal_entries_in_locked_period() -> None:
+    tenant = Tenant.objects.create(name="Locked Finance", slug="locked-finance")
+    with tenant_scope(tenant.pk):
+        setup_finance()
+        locked_until = timezone.localdate()
+        set_fiscal_year_lock(locked_until)
+        with pytest.raises(IntegrityError), transaction.atomic():
+            JournalEntry.objects.create(
+                date=locked_until,
+                source="test",
+                reference=uuid4(),
+            )
+
+
+@pytest.mark.django_db
+def test_emi_plan_splits_balance_and_applies_configured_grace_period() -> None:
+    tenant = Tenant.objects.create(name="EMI Finance", slug="emi-finance")
+    with tenant_scope(tenant.pk):
+        setup = setup_finance()
+        today = timezone.localdate()
+        invoice = draft_invoice(
+            setup.customer,
+            today - timedelta(days=1),
+            [LineInput(setup.charge.pk)],
+        )
+        issue_invoice(invoice.pk, day=today - timedelta(days=1))
+        due_dates = [today + timedelta(days=2 * index) for index in (1, 2, 3)]
+        plan = create_emi_plan(
+            invoice.pk,
+            due_dates,
+            grace_days=3,
+            reminder_days_before=2,
+        )
+        installments = list(EmiInstallment.objects.filter(plan=plan).order_by("number"))
+        assert [row.amount for row in installments] == [3334, 3333, 3333]
+        assert [row.due_on for row in installments] == due_dates
+        refresh_emi_plan_status(plan, as_of=due_dates[0] + timedelta(days=3))
+        plan.refresh_from_db()
+        assert plan.status == EmiPlan.Status.ACTIVE
+        refresh_emi_plan_status(plan, as_of=due_dates[0] + timedelta(days=4))
+        plan.refresh_from_db()
+        assert plan.status == EmiPlan.Status.BROKEN
 
 
 @pytest.mark.django_db

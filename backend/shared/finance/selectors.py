@@ -4,11 +4,19 @@ from uuid import UUID
 
 from django.db.models import Q, QuerySet, Sum
 
-from shared.finance.models import Account, Invoice, JournalEntry, JournalLine, Payment
+from shared.finance.models import Account, EmiPlan, Invoice, JournalEntry, JournalLine, Payment
 
 
 def day_book(start: date, end: date) -> QuerySet[JournalEntry]:
     return JournalEntry.objects.filter(date__range=(start, end)).order_by("date", "id")
+
+
+def journal_export(start: date, end: date) -> QuerySet[JournalEntry]:
+    return (
+        JournalEntry.objects.filter(date__range=(start, end))
+        .prefetch_related("lines__account")
+        .order_by("date", "id")
+    )
 
 
 def ledger(start: date, end: date, account: UUID | None = None) -> QuerySet[JournalLine]:
@@ -73,3 +81,12 @@ def receivables_ageing(as_of: date) -> list[dict[str, Any]]:
 
 def accounts() -> QuerySet[Account]:
     return Account.objects.filter(is_void=False).order_by("code")
+
+
+def emi_plans() -> QuerySet[EmiPlan]:
+    return (
+        EmiPlan.objects.filter(is_void=False)
+        .select_related("invoice")
+        .prefetch_related("installments")
+        .order_by("-created_at", "id")
+    )

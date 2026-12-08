@@ -30,3 +30,28 @@ export async function api<T>(
   const body = await response.text();
   return (body ? JSON.parse(body) : undefined) as T;
 }
+
+export async function apiBlob(
+  path: string,
+  tenant: string,
+  access: string,
+  data: unknown,
+  method = "POST",
+  language = document.documentElement.lang,
+): Promise<Blob> {
+  const headers = new Headers({
+    "Accept-Language": language,
+    Accept: "text/csv, application/xml, application/json",
+    Authorization: `Bearer ${access}`,
+    "Content-Type": "application/json",
+  });
+  if (tenant) headers.set("X-Tenant", tenant);
+  const response = await fetch(`/api/v1/${path}`, {
+    method,
+    headers,
+    body: JSON.stringify(data),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new ApiError(response.status);
+  return response.blob();
+}

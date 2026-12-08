@@ -11,6 +11,18 @@ urlpatterns = [
         name="finance-discount-approval",
     ),
     path("fiscal-years/", views.FiscalYears.as_view(), name="finance-fiscal-years"),
+    path("fiscal-lock/", views.FiscalLock.as_view(), name="finance-fiscal-lock"),
+    path(
+        "emi-reminder-settings/",
+        views.EmiReminderSettings.as_view(),
+        name="finance-emi-reminder-settings",
+    ),
+    path("emi-plans/", views.EmiPlans.as_view(), name="finance-emi-plans"),
+    path(
+        "invoices/<uuid:invoice_id>/emi-plan/",
+        views.CreateEmiPlan.as_view(),
+        name="finance-emi-plan",
+    ),
     path("invoices/", views.Invoices.as_view(), name="finance-invoices"),
     path("invoices/<uuid:invoice_id>/", views.InvoiceDetail.as_view(), name="finance-invoice"),
     path("invoices/<uuid:invoice_id>/issue/", views.IssueInvoice.as_view(), name="finance-issue"),
@@ -43,4 +55,5 @@ urlpatterns = [
         views.FinanceReports.as_view(report="collections"),
         name="finance-collections",
     ),
+    path("reports/tally-export/", views.TallyExport.as_view(), name="finance-tally-export"),
 ]

@@ -11,7 +11,7 @@ from kernel.audit.services import record
 from kernel.rbac.permissions import RequiresPermission
 from kernel.rbac.services import has_permission
 from kernel.tenancy.context import tenant_id
-from rest_framework import generics, serializers
+from rest_framework import generics, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,8 +20,8 @@ from shared.finance.services import invoice_paid
 
 from packs.school.academics.views import IdOutput
 from packs.school.fees import selectors, services
-from packs.school.fees.models import FeeBill
-from packs.school.fees.tasks import generate_fee_run
+from packs.school.fees.models import FeeBill, FeeLine, MonthlyBillingRun
+from packs.school.fees.tasks import generate_fee_run, process_monthly_billing
 from packs.school.students.models import StudentProfile
 from packs.school.students.selectors import visible_students
 
@@ -37,6 +37,10 @@ class FeePriceInput(InputSerializer):
     charge_id = serializers.UUIDField()
     amount = serializers.IntegerField(min_value=0, max_value=2**63 - 1)
     discount_id = serializers.UUIDField(required=False)
+    frequency = serializers.ChoiceField(
+        choices=FeeLine.Frequency.choices,
+        default=FeeLine.Frequency.MONTHLY,
+    )
 
 
 class StructureInput(InputSerializer):
@@ -199,3 +203,67 @@ class Collections(APIView):
     @extend_schema(responses=CollectionsOutput)
     def get(self, request: Request) -> Response:
         return Response({"results": selectors.class_collection()})
+
+
+class MonthlyBillingSettingsInput(InputSerializer):
+    due_days_after_issue = serializers.IntegerField(min_value=0, max_value=90)
+
+
+class MonthlyBillingInput(InputSerializer):
+    period = serializers.RegexField(r"^[0-9]{4}-[0-9]{2}$")
+    dry_run = serializers.BooleanField(default=False)
+    idempotency_key = serializers.CharField(max_length=128)
+
+
+class MonthlyBillingOutput(serializers.ModelSerializer[MonthlyBillingRun]):
+    class Meta:
+        model = MonthlyBillingRun
+        fields = ("id", "period", "due_on", "dry_run", "status", "count", "report")
+
+
+class MonthlyBillingSettings(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.fees.manage"
+
+    @extend_schema(request=MonthlyBillingSettingsInput, responses=IdOutput)
+    def put(self, request: Request) -> Response:
+        data = data_for(MonthlyBillingSettingsInput, request)
+        setting = services.set_monthly_billing_due_days(data["due_days_after_issue"])
+        return Response({"id": setting.pk})
+
+
+class MonthlyBilling(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.fees.manage"
+
+    @extend_schema(
+        request=MonthlyBillingInput,
+        responses={200: MonthlyBillingOutput, 202: MonthlyBillingOutput},
+    )
+    def post(self, request: Request) -> Response:
+        data = data_for(MonthlyBillingInput, request)
+        run = services.request_bs_monthly_billing(
+            period=data["period"],
+            due_days_after_issue=services.monthly_billing_due_days(),
+            dry_run=data["dry_run"],
+            key=data["idempotency_key"],
+        )
+        if run.status == "pending":
+            tenant = tenant_id()
+            transaction.on_commit(lambda: process_monthly_billing.delay(str(tenant), str(run.pk)))
+        response_status = (
+            status.HTTP_202_ACCEPTED
+            if run.status == "pending"
+            else status.HTTP_200_OK
+        )
+        return Response(MonthlyBillingOutput(run).data, status=response_status)
+
+
+class MonthlyBillingDetail(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.fees.read"
+
+    @extend_schema(responses=MonthlyBillingOutput)
+    def get(self, request: Request, run_id: UUID) -> Response:
+        run = MonthlyBillingRun.objects.get(pk=run_id, is_void=False)
+        return Response(MonthlyBillingOutput(run).data)

@@ -17,10 +17,14 @@ from kernel.people.models import Person
 from kernel.tenancy.context import tenant_id
 from kernel.tenancy.models import Tenant, TenantSetting
 
+from shared.finance.idempotency import idempotent
 from shared.finance.models import (
     Account,
     ChargeItem,
     DiscountRule,
+    EmiAllocation,
+    EmiInstallment,
+    EmiPlan,
     FiscalYear,
     Invoice,
     InvoiceLine,
@@ -77,6 +81,46 @@ def basis_amount(amount: int, basis_points: int) -> int:
     return (amount * basis_points + 5000) // 10000
 
 
+FISCAL_LOCK_SETTING = "finance-fiscal-year-locked-until"
+
+
+def fiscal_year_locked_until() -> date | None:
+    setting = TenantSetting.objects.filter(key=FISCAL_LOCK_SETTING, is_void=False).first()
+    if setting is None:
+        return None
+    value = setting.value
+    if not isinstance(value, str):
+        raise ValidationError(_("The fiscal lock date setting is invalid."))
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValidationError(_("The fiscal lock date setting is invalid.")) from exc
+
+
+@transaction.atomic
+def set_fiscal_year_lock(locked_until: date | None) -> None:
+    setting = TenantSetting.objects.select_for_update().filter(key=FISCAL_LOCK_SETTING).first()
+    if setting is None:
+        if locked_until is not None:
+            TenantSetting.objects.create(
+                key=FISCAL_LOCK_SETTING,
+                value=locked_until.isoformat(),
+            )
+        return
+    if locked_until is None:
+        setting.is_void = True
+    else:
+        setting.value = locked_until.isoformat()
+        setting.is_void = False
+    setting.save()
+
+
+def ensure_fiscal_date_open(day: date) -> None:
+    locked_until = fiscal_year_locked_until()
+    if locked_until is not None and day <= locked_until:
+        raise ValidationError(_("This fiscal date is locked. Post a reversal in an open period."))
+
+
 def calculate_discount(
     amount: int,
     rule: DiscountRule,
@@ -111,6 +155,7 @@ def post_journal(
     memo: str = "",
     reverses: JournalEntry | None = None,
 ) -> JournalEntry:
+    ensure_fiscal_date_open(day)
     if len(postings) < 2 or sum(line.debit for line in postings) != sum(
         line.credit for line in postings
     ):
@@ -134,9 +179,13 @@ def post_journal(
     return entry
 
 
+@transaction.atomic
 def reverse_journal(
     entry: JournalEntry, *, source: str, reference: UUID, day: date
 ) -> JournalEntry:
+    entry = JournalEntry.objects.select_for_update().get(pk=entry.pk, is_void=False)
+    if hasattr(entry, "reversal"):
+        raise ValidationError(_("This journal entry has already been reversed."))
     return post_journal(
         [
             Posting(line.account_id, debit=line.credit, credit=line.debit)
@@ -340,8 +389,125 @@ def allocate(payment: Payment, invoice: Invoice, amount: int, *, day: date) -> P
     result = PaymentAllocation.objects.create(
         id=ref, payment=payment, invoice=invoice, amount=amount, entry=entry
     )
+    _allocate_emi_amount(result)
     refresh_invoice_status(invoice)
     return result
+
+
+def _allocate_emi_amount(allocation: PaymentAllocation) -> None:
+    plan = (
+        EmiPlan.objects.select_for_update()
+        .filter(invoice_id=allocation.invoice_id, is_void=False)
+        .first()
+    )
+    if plan is None:
+        return
+    plan.balance = max(0, plan.balance - allocation.amount)
+    plan.save()
+    remaining = allocation.amount
+    installments = list(plan.installments.select_for_update().order_by("number", "id"))
+    for installment in installments:
+        paid = sum_amount(installment.allocations.filter(is_void=False))
+        due = installment.amount - paid
+        applied = min(remaining, due)
+        if applied:
+            EmiAllocation.objects.create(
+                installment=installment,
+                payment_allocation=allocation,
+                amount=applied,
+            )
+            remaining -= applied
+        if remaining == 0:
+            break
+    refresh_emi_plan_status(plan)
+
+
+def send_emi_reminders(today: date) -> int:
+    from kernel.people.models import PersonContact
+
+    from shared.notify.models import Channel, Template
+    from shared.notify.services import enqueue
+
+    setting = TenantSetting.objects.filter(key="finance-emi-reminder", is_void=False).first()
+    if setting is None:
+        return 0
+    if not isinstance(setting.value, dict):
+        raise ValidationError(_("Configure finance EMI reminder settings as an object."))
+    template_code = setting.value.get("template")
+    language = setting.value.get("language")
+    if not isinstance(template_code, str) or not isinstance(language, str):
+        raise ValidationError(_("Configure an EMI reminder template and language."))
+    template = Template.objects.filter(
+        code=template_code,
+        language=language,
+        channel=Channel.SMS,
+        is_void=False,
+    ).first()
+    if template is None:
+        raise ValidationError(_("The configured EMI reminder template is unavailable."))
+
+    count = 0
+    plans = EmiPlan.objects.filter(
+        is_void=False,
+        status__in=(EmiPlan.Status.ACTIVE, EmiPlan.Status.BROKEN),
+    ).select_related("invoice", "invoice__customer")
+    for plan in plans.order_by("id"):
+        plan = refresh_emi_plan_status(plan, as_of=today)
+        if plan.status == EmiPlan.Status.BROKEN:
+            continue
+        due_date = today + timedelta(days=plan.reminder_days_before)
+        for installment in plan.installments.filter(due_on=due_date, is_void=False).order_by(
+            "number", "id"
+        ):
+            paid = sum_amount(installment.allocations.filter(is_void=False))
+            if paid >= installment.amount:
+                continue
+            phone = (
+                PersonContact.objects.filter(person_id=plan.invoice.customer_id, is_void=False)
+                .exclude(phone="")
+                .order_by("created_at", "id")
+                .values_list("phone", flat=True)
+                .first()
+            )
+            if not phone:
+                continue
+            invoice_number = plan.invoice.number
+            if not invoice_number:
+                raise ValidationError(_("The overdue invoice is missing its number."))
+            enqueue(
+                template,
+                key=f"emi-due:{installment.pk}:{today.isoformat()}",
+                destination=phone,
+                values={
+                    "invoice": invoice_number,
+                    "date": installment.due_on.isoformat(),
+                    "amount": str(installment.amount - paid),
+                },
+            )
+            count += 1
+    return count
+
+
+@transaction.atomic
+def configure_emi_reminders(template_id: UUID) -> TenantSetting:
+    from shared.notify.models import Channel, Template
+
+    template = Template.objects.select_for_update().get(
+        pk=template_id,
+        channel=Channel.SMS,
+        is_void=False,
+    )
+    setting = (
+        TenantSetting.objects.select_for_update()
+        .filter(key="finance-emi-reminder", is_void=False)
+        .first()
+    )
+    value = {"template": template.code, "language": template.language}
+    if setting is None:
+        return TenantSetting.objects.create(key="finance-emi-reminder", value=value)
+    setting.value = value
+    setting.save()
+    return setting
 
 
 @transaction.atomic
@@ -352,6 +518,82 @@ def allocate_credit(payment_id: UUID, invoice_id: UUID, amount: int) -> PaymentA
 
 
 @transaction.atomic
+def create_emi_plan(
+    invoice_id: UUID,
+    due_dates: list[date],
+    *,
+    grace_days: int,
+    reminder_days_before: int,
+) -> EmiPlan:
+    invoice = Invoice.objects.select_for_update().get(pk=invoice_id, is_void=False)
+    today = timezone.localdate()
+    if invoice.due_on >= today or invoice.status not in (
+        Invoice.Status.ISSUED,
+        Invoice.Status.PARTIAL,
+    ):
+        raise ValidationError(_("An EMI plan can only cover an overdue issued invoice."))
+    if (
+        len(due_dates) != 3
+        or due_dates != sorted(set(due_dates))
+        or due_dates[0] <= today
+        or type(grace_days) is not int
+        or not 0 <= grace_days <= 365
+        or type(reminder_days_before) is not int
+        or not 0 <= reminder_days_before <= 365
+    ):
+        raise ValidationError(_("Enter three future due dates and valid reminder settings."))
+    balance = invoice.total - invoice_paid(invoice)
+    checked_paisa(balance, positive=True)
+    if balance < 3:
+        raise ValidationError(
+            _("The overdue balance is too small to split into three installments.")
+        )
+    plan = EmiPlan.objects.create(
+        invoice=invoice,
+        balance=balance,
+        grace_days=grace_days,
+        reminder_days_before=reminder_days_before,
+    )
+    third, remainder = divmod(balance, 3)
+    for number, due_on in enumerate(due_dates, start=1):
+        amount = third + int(number <= remainder)
+        EmiInstallment.objects.create(
+            plan=plan,
+            number=number,
+            due_on=due_on,
+            amount=amount,
+        )
+    return plan
+
+
+@transaction.atomic
+def refresh_emi_plan_status(plan: EmiPlan, *, as_of: date | None = None) -> EmiPlan:
+    plan = EmiPlan.objects.select_for_update().get(pk=plan.pk, is_void=False)
+    today = as_of or timezone.localdate()
+    installments = list(plan.installments.select_for_update().order_by("number", "id"))
+    if len(installments) != 3:
+        raise ValidationError(_("An EMI plan must contain exactly three installments."))
+    paid = [
+        sum_amount(installment.allocations.filter(is_void=False)) for installment in installments
+    ]
+    if all(
+        amount >= installment.amount for installment, amount in zip(installments, paid, strict=True)
+    ):
+        plan.status = EmiPlan.Status.COMPLETED
+    elif plan.status != EmiPlan.Status.BROKEN and any(
+        amount < installment.amount and today > installment.due_on + timedelta(days=plan.grace_days)
+        for installment, amount in zip(installments, paid, strict=True)
+    ):
+        plan.status = EmiPlan.Status.BROKEN
+    if plan.status != EmiPlan.Status.ACTIVE or all(
+        amount >= installment.amount for installment, amount in zip(installments, paid, strict=True)
+    ):
+        plan.save()
+    return plan
+
+
+@transaction.atomic
+@idempotent("finance.payment")
 def record_payment(
     *,
     customer_id: UUID,

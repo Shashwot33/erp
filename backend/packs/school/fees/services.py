@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from django.conf import settings
@@ -7,7 +7,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 from kernel.accounts.models import User
+from kernel.i18n.calendars import convert_date
+from kernel.tenancy.models import TenantSetting
 from shared.finance.gateways import FakeGateway
+from shared.finance.idempotency import idempotent
 from shared.finance.models import ChargeItem, DiscountRule, Invoice, PaymentMethod
 from shared.finance.services import (
     LineInput,
@@ -28,6 +31,7 @@ from packs.school.fees.models import (
     FeeLine,
     FeeRun,
     FeeStructure,
+    MonthlyBillingRun,
     OnlineCheckout,
 )
 from packs.school.students.models import Enrollment, GuardianLink, StudentProfile
@@ -41,6 +45,7 @@ class FeePrice:
     charge_id: UUID
     amount: int
     discount_id: UUID | None = None
+    frequency: str = FeeLine.Frequency.MONTHLY
 
 
 @transaction.atomic
@@ -57,6 +62,8 @@ def configure_structure(
         raise ValidationError(_("This class already has an active fee structure for the year."))
     if not lines or len({line.charge_id for line in lines}) != len(lines):
         raise ValidationError(_("Provide one price per distinct charge item."))
+    if any(line.frequency not in FeeLine.Frequency.values for line in lines):
+        raise ValidationError(_("Choose a supported fee frequency."))
     structure = FeeStructure.objects.create(year=year, classroom=classroom, name=name)
     for price in lines:
         charge = ChargeItem.objects.get(pk=price.charge_id, is_void=False)
@@ -70,6 +77,7 @@ def configure_structure(
             charge=charge,
             amount=checked_paisa(price.amount),
             discount=rule,
+            frequency=price.frequency,
         )
     return structure
 
@@ -128,9 +136,12 @@ def has_sibling(student: StudentProfile) -> bool:
     )
 
 
-def charges_for(assignment: FeeAssignment) -> list[LineInput]:
+def charges_for(assignment: FeeAssignment, *, monthly_only: bool = False) -> list[LineInput]:
     rows = []
-    for line in assignment.structure.lines.filter(is_void=False).select_related("discount"):
+    lines = assignment.structure.lines.filter(is_void=False).select_related("discount")
+    if monthly_only:
+        lines = lines.filter(frequency=FeeLine.Frequency.MONTHLY)
+    for line in lines:
         rule = line.discount
         eligible = bool(
             rule
@@ -168,31 +179,164 @@ def charges_for(assignment: FeeAssignment) -> list[LineInput]:
 
 
 @transaction.atomic
-def prepare_run(structure_id: UUID, period: str, due_on: date) -> FeeRun:
+def prepare_run(
+    structure_id: UUID,
+    period: str,
+    due_on: date,
+    *,
+    cycle: str = FeeRun.Cycle.MANUAL,
+) -> FeeRun:
     structure = FeeStructure.objects.get(pk=structure_id, is_void=False)
     run, _created = FeeRun.objects.get_or_create(
-        structure=structure, period=period, defaults={"due_on": due_on}
+        structure=structure,
+        period=period,
+        defaults={"due_on": due_on, "cycle": cycle},
     )
-    if run.due_on != due_on:
+    if run.due_on != due_on or run.cycle != cycle:
         raise ValidationError(_("This billing period already has a different due date."))
     return run
 
 
+def monthly_billing_due_days() -> int:
+    setting = TenantSetting.objects.filter(
+        key="finance-monthly-billing-due-days", is_void=False
+    ).first()
+    value = setting.value if setting is not None else None
+    if type(value) is not int or not 0 <= value <= 90:
+        raise ValidationError(_("Configure monthly billing due days as an integer from 0 to 90."))
+    return value
+
+
 @transaction.atomic
+def set_monthly_billing_due_days(days: int) -> TenantSetting:
+    if type(days) is not int or not 0 <= days <= 90:
+        raise ValidationError(_("Monthly billing due days must be from 0 to 90."))
+    setting = (
+        TenantSetting.objects.select_for_update()
+        .filter(key="finance-monthly-billing-due-days", is_void=False)
+        .first()
+    )
+    if setting is None:
+        return TenantSetting.objects.create(key="finance-monthly-billing-due-days", value=days)
+    setting.value = days
+    setting.save()
+    return setting
+
+
+@transaction.atomic
+@idempotent("school.bs-monthly-billing")
+def request_bs_monthly_billing(
+    *,
+    period: str,
+    due_days_after_issue: int,
+    dry_run: bool,
+    key: str,
+) -> MonthlyBillingRun:
+    if len(period) != 7 or period[4] != "-" or not period[:4].isdigit() or not period[5:].isdigit():
+        raise ValidationError(_("Enter a Bikram Sambat month in YYYY-MM format."))
+    issued_on = convert_date(f"{period}-01", "BS").ad
+    if type(due_days_after_issue) is not int or not 0 <= due_days_after_issue <= 90:
+        raise ValidationError(_("Monthly billing due days must be from 0 to 90."))
+    due_on = issued_on + timedelta(days=due_days_after_issue)
+    return MonthlyBillingRun.objects.create(
+        period=period,
+        due_on=due_on,
+        dry_run=dry_run,
+        status="pending",
+        idempotency_key=key,
+    )
+
+
+@transaction.atomic
+def process_bs_monthly_billing(run_id: UUID) -> MonthlyBillingRun:
+    billing_run = MonthlyBillingRun.objects.select_for_update().get(pk=run_id, is_void=False)
+    if billing_run.status != "pending":
+        return billing_run
+    report: list[dict[str, int | str]] = []
+    count = 0
+    structures = (
+        FeeStructure.objects.filter(
+            year__active=True,
+            year__is_void=False,
+            is_void=False,
+        )
+        .select_related("year", "classroom")
+        .order_by("id")
+    )
+    for structure in structures:
+        assignments = FeeAssignment.objects.filter(
+            structure=structure,
+            is_void=False,
+            student__is_void=False,
+            student__status=StudentProfile.Status.ACTIVE,
+            structure__lines__frequency=FeeLine.Frequency.MONTHLY,
+        ).distinct()
+        assignment_count = assignments.count()
+        line_count = structure.lines.filter(
+            is_void=False, frequency=FeeLine.Frequency.MONTHLY
+        ).count()
+        if not assignment_count or not line_count:
+            continue
+        if billing_run.dry_run:
+            created_count = assignment_count
+        else:
+            run = prepare_run(
+                structure.pk,
+                f"BS-{billing_run.period}",
+                billing_run.due_on,
+                cycle=FeeRun.Cycle.BS_MONTHLY,
+            )
+            generate_fees(run.pk)
+            created_count = FeeBill.objects.filter(run=run, is_void=False).count()
+        count += created_count
+        report.append(
+            {
+                "structure_id": str(structure.pk),
+                "students": assignment_count,
+                "monthly_charge_lines": line_count,
+                "bills": created_count,
+            }
+        )
+    billing_run.status = "preview" if billing_run.dry_run else "done"
+    billing_run.count = count
+    billing_run.report = report
+    billing_run.save()
+    return billing_run
+
+
+@transaction.atomic
+@idempotent(
+    "school.fee-run",
+    key_from=lambda arguments: f"fee-run:{arguments.arguments['run_id']}",
+)
 def generate_fees(run_id: UUID) -> FeeRun:
     run = FeeRun.objects.select_for_update().get(pk=run_id, is_void=False)
     if run.status == "done":
         return run
-    assignments = FeeAssignment.objects.filter(
-        structure_id=run.structure_id,
-        is_void=False,
-        student__is_void=False,
-        student__status=StudentProfile.Status.ACTIVE,
-    ).select_related("student")
+    assignments = (
+        FeeAssignment.objects.filter(
+            structure_id=run.structure_id,
+            is_void=False,
+            student__is_void=False,
+            student__status=StudentProfile.Status.ACTIVE,
+            **(
+                {"structure__lines__frequency": FeeLine.Frequency.MONTHLY}
+                if run.cycle == FeeRun.Cycle.BS_MONTHLY
+                else {}
+            ),
+        )
+        .select_related("student")
+        .distinct()
+    )
     count = 0
     for assignment in assignments.order_by("id"):
         if not FeeBill.objects.filter(run=run, assignment=assignment).exists():
-            lines = charges_for(assignment)
+            lines = charges_for(
+                assignment,
+                monthly_only=run.cycle == FeeRun.Cycle.BS_MONTHLY,
+            )
+            if not lines:
+                continue
             invoice = draft_invoice(
                 assignment.student.person_id, run.due_on, lines, approval_hook=WorkflowApproval()
             )
