@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from packs.school.academics.models import AcademicYear, Section, Subject
 from packs.school.academics.services import (
     assign_teacher,
+    configure_slot,
     configure_subject,
     create_class,
     create_year,
@@ -127,3 +128,20 @@ class Subjects(generics.ListCreateAPIView[Subject]):
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         subject = configure_subject(**data_for(SubjectInput, request))
         return Response(SubjectOutput(subject).data, status=201)
+
+
+class SlotInput(InputSerializer):
+    assignment_id = serializers.UUIDField()
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+    starts_at = serializers.TimeField()
+    ends_at = serializers.TimeField()
+
+
+class TimetableSlots(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.academics.manage"
+
+    @extend_schema(request=SlotInput, responses={201: IdOutput})
+    def post(self, request: Request) -> Response:
+        slot = configure_slot(**data_for(SlotInput, request))
+        return Response({"id": slot.pk}, status=201)

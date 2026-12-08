@@ -1,0 +1,407 @@
+from typing import Any, cast
+from uuid import UUID
+
+from django.core.files.storage import storages
+from django.db import transaction
+from drf_spectacular.utils import extend_schema
+from kernel.accounts.models import Membership, User
+from kernel.accounts.serializers import InputSerializer
+from kernel.accounts.views import data_for
+from kernel.audit.services import record
+from kernel.files.models import FileAsset
+from kernel.rbac.permissions import RequiresPermission
+from kernel.tenancy.context import tenant_id
+from rest_framework import serializers
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from shared.finance.documents import read_document
+from shared.finance.serializers import PaymentOutput
+from shared.finance.tasks import generate_finance_pdf
+
+from packs.school.academics.models import TeacherAssignment
+from packs.school.academics.views import IdOutput
+from packs.school.attendance.services import file_leave
+from packs.school.exams.exports import result_asset_key
+from packs.school.exams.models import MarksheetTemplate
+from packs.school.exams.tasks import generate_marksheet
+from packs.school.exams.views import ResultOutput
+from packs.school.fees.selectors import due_bills
+from packs.school.fees.services import start_checkout
+from packs.school.fees.views import BillOutput, CheckoutInput, CheckoutOutput
+from packs.school.homework.models import Homework
+from packs.school.notices.models import Notice
+from packs.school.portal import selectors, services
+from packs.school.portal.models import Thread, ThreadMessage
+from packs.school.students.views import StudentOutput
+
+
+class FamilyView(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.portal.read"
+
+    def selected(self, request: Request, student_id: UUID) -> Any:
+        return selectors.child(cast(User, request.user), student_id)
+
+
+class Children(FamilyView):
+    @extend_schema(responses=StudentOutput(many=True))
+    def get(self, request: Request) -> Response:
+        students = selectors.children(cast(User, request.user))
+        return Response(StudentOutput(students, many=True).data)
+
+
+class DashboardOutput(InputSerializer):
+    balance = serializers.IntegerField()
+    attendance = serializers.DictField(child=serializers.IntegerField())
+    notices = serializers.ListField(child=serializers.DictField())
+    exams = serializers.ListField(child=serializers.DictField())
+    enrollment_id = serializers.UUIDField(allow_null=True)
+
+
+class Dashboard(FamilyView):
+    @extend_schema(responses=DashboardOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        record("read_sensitive", "school_portal.dashboard", student_id)
+        return Response(selectors.dashboard(student))
+
+
+class ChildBills(FamilyView):
+    @extend_schema(responses=BillOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        record("read_sensitive", "school_fees.feebill", student_id)
+        return Response(BillOutput(due_bills(student.pk)[:100], many=True).data)
+
+
+class ChildCheckout(FamilyView):
+    @extend_schema(request=CheckoutInput, responses={201: CheckoutOutput})
+    def post(self, request: Request, student_id: UUID, bill_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        due_bills(student.pk).get(pk=bill_id)
+        start = start_checkout(
+            cast(User, request.user), bill_id, data_for(CheckoutInput, request)["method_id"]
+        )
+        return Response(
+            {"id": start.pk, "amount": start.amount, "reference": start.reference}, status=201
+        )
+
+
+class ChildPayments(FamilyView):
+    @extend_schema(responses=PaymentOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        record("read_sensitive", "finance.payment", student_id)
+        return Response(PaymentOutput(selectors.payments_for(student)[:100], many=True).data)
+
+
+class ChildResults(FamilyView):
+    @extend_schema(responses=ResultOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        record("read_sensitive", "school_exams.result", student_id)
+        return Response(ResultOutput(selectors.results_for(student)[:100], many=True).data)
+
+
+class LanguageInput(InputSerializer):
+    language = serializers.ChoiceField(choices=["en", "ne"], default="en")
+
+
+class PortalDocument(InputSerializer):
+    url = serializers.URLField()
+
+
+class Receipt(FamilyView):
+    @extend_schema(request=LanguageInput, responses={200: PortalDocument, 202: None})
+    def post(self, request: Request, student_id: UUID, payment_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        payment = selectors.payments_for(student).get(pk=payment_id)
+        language = data_for(LanguageInput, request)["language"]
+        url = read_document("receipt", payment.pk, language)
+        if url:
+            return Response({"url": url})
+        user, tenant = cast(User, request.user), tenant_id()
+        transaction.on_commit(
+            lambda: generate_finance_pdf.delay(
+                str(tenant),
+                str(user.pk),
+                "receipt",
+                str(payment.pk),
+                language,
+            )
+        )
+        return Response(status=202)
+
+
+class ReportCard(FamilyView):
+    @extend_schema(request=None, responses={200: PortalDocument, 202: None})
+    def post(self, request: Request, student_id: UUID, result_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        result = selectors.results_for(student).get(pk=result_id)
+        template = MarksheetTemplate.objects.filter(is_void=False).order_by("-updated_at").first()
+        if template is None:
+            from rest_framework.exceptions import NotFound
+
+            raise NotFound()
+        kind = "report-card"
+        file = FileAsset.objects.filter(
+            key=result_asset_key(result, template, kind),
+            is_void=False,
+            scan_status=FileAsset.ScanStatus.CLEAN,
+        ).first()
+        if file:
+            record("read_sensitive", "files.fileasset", file.pk)
+            return Response({"url": storages["downloads"].url(file.key)})
+        user, tenant = cast(User, request.user), tenant_id()
+        transaction.on_commit(
+            lambda: generate_marksheet.delay(
+                str(tenant),
+                str(user.pk),
+                str(result.pk),
+                str(template.pk),
+                kind,
+            )
+        )
+        return Response(status=202)
+
+
+class NoticeOutput(serializers.ModelSerializer[Notice]):
+    class Meta:
+        model = Notice
+        fields = ("id", "title", "body", "published_on")
+
+
+class ChildNotices(FamilyView):
+    @extend_schema(responses=NoticeOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        enrollment = selectors.current_enrollment(self.selected(request, student_id))
+        return Response(
+            NoticeOutput(selectors.notices_for(enrollment)[:100], many=True).data
+            if enrollment
+            else []
+        )
+
+
+class HomeworkOutput(serializers.ModelSerializer[Homework]):
+    subject = serializers.CharField(source="subject.name")
+
+    class Meta:
+        model = Homework
+        fields = ("id", "title", "instructions", "due_on", "subject", "file_id")
+
+
+class ChildHomework(FamilyView):
+    @extend_schema(responses=HomeworkOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        enrollment = selectors.current_enrollment(self.selected(request, student_id))
+        return Response(
+            HomeworkOutput(selectors.homework_for(enrollment)[:100], many=True).data
+            if enrollment
+            else []
+        )
+
+
+class HomeworkAttachment(FamilyView):
+    @extend_schema(request=None, responses=PortalDocument)
+    def post(self, request: Request, student_id: UUID, homework_id: UUID) -> Response:
+        from rest_framework.exceptions import NotFound
+
+        enrollment = selectors.current_enrollment(self.selected(request, student_id))
+        if enrollment is None:
+            raise NotFound()
+        homework = selectors.homework_for(enrollment).select_related("file").get(pk=homework_id)
+        asset = homework.file
+        if not asset or asset.is_void or asset.scan_status != FileAsset.ScanStatus.CLEAN:
+            raise NotFound()
+        record("read_sensitive", "files.fileasset", asset.pk)
+        return Response({"url": storages["downloads"].url(asset.key)})
+
+
+class PortalLeaveInput(InputSerializer):
+    starts_on = serializers.DateField()
+    ends_on = serializers.DateField()
+    reason = serializers.CharField(max_length=300)
+
+
+class ApplyLeave(FamilyView):
+    @extend_schema(request=PortalLeaveInput, responses={201: IdOutput})
+    def post(self, request: Request, student_id: UUID) -> Response:
+        enrollment = selectors.current_enrollment(self.selected(request, student_id))
+        if enrollment is None:
+            from rest_framework.exceptions import NotFound
+
+            raise NotFound()
+        row = file_leave(
+            user=cast(User, request.user),
+            enrollment_id=enrollment.pk,
+            **data_for(PortalLeaveInput, request),
+        )
+        return Response({"id": row.pk}, status=201)
+
+
+class TeacherOutput(serializers.ModelSerializer[Membership]):
+    class Meta:
+        model = Membership
+        fields = ("user_id", "display_name")
+
+
+class Teachers(FamilyView):
+    @extend_schema(responses=TeacherOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        rows = selectors.teachers_for(self.selected(request, student_id))
+        return Response(TeacherOutput(rows, many=True).data)
+
+
+class ThreadInput(InputSerializer):
+    student_id = serializers.UUIDField()
+    teacher_id = serializers.UUIDField()
+    topic = serializers.CharField(max_length=150, source="subject")
+    body = serializers.CharField(max_length=5000)
+
+
+class ThreadOutput(serializers.ModelSerializer[Thread]):
+    class Meta:
+        model = Thread
+        fields = ("id", "student_id", "teacher_id", "subject", "updated_at")
+
+
+class Threads(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.portal.messages"
+
+    @extend_schema(responses=ThreadOutput(many=True))
+    def get(self, request: Request) -> Response:
+        rows = selectors.threads_for(cast(User, request.user))[:100]
+        return Response(ThreadOutput(rows, many=True).data)
+
+    @extend_schema(request=ThreadInput, responses={201: ThreadOutput})
+    def post(self, request: Request) -> Response:
+        thread = services.open_thread(cast(User, request.user), **data_for(ThreadInput, request))
+        return Response(ThreadOutput(thread).data, status=201)
+
+
+class ThreadMessageInput(InputSerializer):
+    body = serializers.CharField(max_length=5000)
+
+
+class PortalMessageOutput(serializers.ModelSerializer[ThreadMessage]):
+    class Meta:
+        model = ThreadMessage
+        fields = ("id", "author_id", "body", "created_at")
+
+
+class ThreadMessages(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.portal.messages"
+
+    @extend_schema(responses=PortalMessageOutput(many=True))
+    def get(self, request: Request, thread_id: UUID) -> Response:
+        thread = selectors.threads_for(cast(User, request.user)).get(pk=thread_id)
+        record("read_sensitive", "school_portal.thread", thread_id)
+        messages = thread.messages.filter(is_void=False).order_by("-created_at")[:100]
+        return Response(PortalMessageOutput(list(reversed(messages)), many=True).data)
+
+    @extend_schema(request=ThreadMessageInput, responses={201: IdOutput})
+    def post(self, request: Request, thread_id: UUID) -> Response:
+        message = services.reply(
+            cast(User, request.user),
+            thread_id,
+            data_for(ThreadMessageInput, request)["body"],
+        )
+        return Response({"id": message.pk}, status=201)
+
+
+class PushInput(InputSerializer):
+    endpoint = serializers.URLField(max_length=1500)
+    p256dh = serializers.RegexField(r"^[A-Za-z0-9_-]{40,200}$")
+    auth = serializers.RegexField(r"^[A-Za-z0-9_-]{10,100}$")
+
+
+class Push(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.portal.read"
+
+    @extend_schema(request=PushInput, responses={201: IdOutput})
+    def post(self, request: Request) -> Response:
+        row = services.register_push(cast(User, request.user), **data_for(PushInput, request))
+        return Response({"id": row.pk}, status=201)
+
+
+class NoticeInput(InputSerializer):
+    year_id = serializers.UUIDField()
+    section_id = serializers.UUIDField(default=None, allow_null=True)
+    title = serializers.CharField(max_length=150)
+    body = serializers.CharField(max_length=10000)
+    published_on = serializers.DateField()
+
+
+class PublishNotice(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(request=NoticeInput, responses={201: IdOutput})
+    def post(self, request: Request) -> Response:
+        row = services.publish_notice(cast(User, request.user), **data_for(NoticeInput, request))
+        return Response({"id": row.pk}, status=201)
+
+
+class HomeworkInput(InputSerializer):
+    year_id = serializers.UUIDField()
+    section_id = serializers.UUIDField()
+    subject_id = serializers.UUIDField()
+    title = serializers.CharField(max_length=150)
+    instructions = serializers.CharField(max_length=10000)
+    due_on = serializers.DateField()
+    file_id = serializers.UUIDField(default=None, allow_null=True)
+
+
+class PostHomework(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(request=HomeworkInput, responses={201: IdOutput})
+    def post(self, request: Request) -> Response:
+        row = services.post_homework(cast(User, request.user), **data_for(HomeworkInput, request))
+        return Response({"id": row.pk}, status=201)
+
+
+class TimetableRow(InputSerializer):
+    academic_year_id = serializers.UUIDField()
+    section_id = serializers.UUIDField()
+    subject_id = serializers.UUIDField()
+    section_name = serializers.CharField()
+    subject_name = serializers.CharField()
+    slots = serializers.ListField(child=serializers.DictField())
+
+
+class TeacherTimetable(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(responses=TimetableRow(many=True))
+    def get(self, request: Request) -> Response:
+        rows = (
+            TeacherAssignment.objects.filter(
+                teacher=cast(User, request.user), is_void=False, academic_year__active=True
+            )
+            .select_related("section__classroom", "subject")
+            .order_by("section__name", "subject__name")
+        )
+        return Response(
+            [
+                {
+                    "academic_year_id": item.academic_year_id,
+                    "section_id": item.section_id,
+                    "subject_id": item.subject_id,
+                    "section_name": f"{item.section.classroom.name} · {item.section.name}",
+                    "subject_name": item.subject.name,
+                    "slots": list(
+                        item.slots.filter(is_void=False)
+                        .order_by("weekday", "starts_at")
+                        .values("weekday", "starts_at", "ends_at")
+                    ),
+                }
+                for item in rows
+            ]
+        )

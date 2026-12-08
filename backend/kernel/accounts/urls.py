@@ -7,6 +7,7 @@ urlpatterns = [
     path("auth/otp/request/", views.SmsRequest.as_view(), name="otp-request"),
     path("auth/otp/verify/", views.SmsVerify.as_view(), name="otp-verify"),
     path("auth/totp/login/", views.TotpLogin.as_view(), name="totp-login"),
+    path("auth/totp/enroll/", views.TotpEnroll.as_view(), name="totp-enroll"),
     path("auth/totp/setup/", views.TotpSetup.as_view(), name="totp-setup"),
     path("auth/totp/confirm/", views.TotpConfirm.as_view(), name="totp-confirm"),
     path("auth/totp/disable/", views.TotpDisable.as_view(), name="totp-disable"),

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head><meta charset="utf-8"><title>{{ labels.title }}</title>
+<style>body { font-family: "Noto Sans Devanagari", sans-serif; color: #0f172a; }
+dt { margin-top: 0.6em; } dd { font-variant-numeric: tabular-nums; }</style></head>
+<body>
+<h1>{{ labels.title }}</h1>
+<p>{{ name }} ({{ code }})</p>
+<dl>
+  <dt>{{ labels.month }}</dt><dd>{{ month|date:"Y-m" }}</dd>
+  <dt>{{ labels.gross }}</dt><dd>{{ gross }}</dd>
+  <dt>{{ labels.deductions }}</dt><dd>{{ deductions }}</dd>
+  <dt>{{ labels.net }}</dt><dd>{{ net }}</dd>
+</dl>
+</body>
+</html>

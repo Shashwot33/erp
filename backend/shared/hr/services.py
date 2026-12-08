@@ -5,11 +5,16 @@ from uuid import UUID, uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from kernel.accounts.models import User
+from kernel.tenancy.context import tenant_id
+from kernel.tenancy.models import Tenant
 
 from shared.finance.models import Account
-from shared.finance.services import Posting, basis_amount, checked_paisa, post_journal
+from shared.finance.services import Posting, checked_paisa, post_journal
+from shared.hr.calculation import adjusted_gross, rule_amount
 from shared.hr.models import (
     Employee,
     LeaveRequest,
@@ -19,6 +24,31 @@ from shared.hr.models import (
     SalaryStructure,
 )
 from shared.workflow.services import start_workflow
+
+
+@transaction.atomic
+def configure_rule(values: dict[str, Any]) -> PayrollRule:
+    current = tenant_id()
+    if current is None:
+        raise ValidationError(_("An active tenant is required."))
+    Tenant.objects.select_for_update().get(pk=current)
+    account = Account.objects.get(
+        pk=values["account_id"], kind=Account.Kind.LIABILITY, is_void=False
+    )
+    starts = values["effective_from"]
+    ends = values.get("effective_until")
+    if ends is not None and ends < starts:
+        raise ValidationError(_("Payroll rule dates are out of order."))
+    if PayrollRule.objects.filter(code=values["code"], effective_from=starts).exists():
+        raise ValidationError(_("That payroll rule revision already exists."))
+    rule = PayrollRule(**values)
+    rule.account = account
+    slabs = rule.slabs
+    if slabs and slabs[-1]["up_to"] is not None and rule.base_ceiling is None:
+        raise ValidationError(_("Set a wage ceiling or add an open-ended payroll slab."))
+    rule_amount(rule.base_ceiling or 0, rule)
+    rule.save()
+    return rule
 
 
 @transaction.atomic
@@ -72,6 +102,7 @@ def calculate_deductions(
         if code := row.get("rule"):
             rule = (
                 PayrollRule.objects.filter(code=code, effective_from__lte=day, is_void=False)
+                .filter(Q(effective_until__isnull=True) | Q(effective_until__gte=day))
                 .select_related("account")
                 .order_by("-effective_from")
                 .first()
@@ -79,7 +110,7 @@ def calculate_deductions(
             if rule is None:
                 raise ValidationError(_("The configured payroll rule is unavailable."))
             account = rule.account
-            amount = basis_amount(gross, rule.basis_points)
+            amount = rule_amount(gross, rule)
         else:
             account = Account.objects.get(code=row["account"], is_void=False)
             amount = checked_paisa(row["paisa"])
@@ -110,18 +141,12 @@ def generate_payslip(employee_id: UUID, month: date) -> Payslip:
         or structure.payable_account.kind != Account.Kind.LIABILITY
     ):
         raise ValidationError(_("Configure payroll expense and liability accounts."))
-    gross = checked_paisa(earnings_total(structure.earnings), positive=True)
+    full = checked_paisa(earnings_total(structure.earnings), positive=True)
+    gross, attendance = adjusted_gross(structure, month, full)
     deductions = calculate_deductions(structure.deductions, gross, day)
     deducted = sum(amount for _, amount, _ in deductions)
     net = checked_paisa(gross - deducted)
-    postings = [Posting(structure.expense_account_id, debit=gross)]
-    postings.extend(
-        Posting(account.pk, credit=amount) for account, amount, _ in deductions if amount
-    )
-    if net:
-        postings.append(Posting(structure.payable_account_id, credit=net))
     ref = uuid4()
-    journal = post_journal(postings, source="payroll", reference=ref, day=day)
     return Payslip.objects.create(
         id=ref,
         employee=employee,
@@ -131,7 +156,49 @@ def generate_payslip(employee_id: UUID, month: date) -> Payslip:
         net=net,
         components={
             "earnings": structure.earnings,
-            "deductions": [{"paisa": amount, "label": label} for _, amount, label in deductions],
+            "deductions": [
+                {"paisa": amount, "label": label, "account_id": str(account.pk)}
+                for account, amount, label in deductions
+            ],
+            "attendance": attendance,
+            "expense_account_id": str(structure.expense_account_id),
+            "payable_account_id": str(structure.payable_account_id),
         },
-        journal_entry=journal,
     )
+
+
+@transaction.atomic
+def approve_payslip(payslip_id: UUID, approver: User) -> Payslip:
+    slip = Payslip.objects.select_for_update().get(pk=payslip_id, is_void=False)
+    if slip.status != Payslip.Status.DRAFT:
+        return slip
+    if slip.created_by_id == approver.pk:
+        raise ValidationError(_("Another authorized user must approve this payslip."))
+    slip.status = Payslip.Status.APPROVED
+    slip.approved_by = approver
+    slip.save()
+    return slip
+
+
+@transaction.atomic
+def lock_payslip(payslip_id: UUID) -> Payslip:
+    slip = Payslip.objects.select_for_update().get(pk=payslip_id, is_void=False)
+    if slip.status == Payslip.Status.LOCKED:
+        return slip
+    if slip.status != Payslip.Status.APPROVED:
+        raise ValidationError(_("Approve this payslip before locking it."))
+    if slip.gross:
+        postings = [Posting(UUID(slip.components["expense_account_id"]), debit=slip.gross)]
+        postings.extend(
+            Posting(UUID(row["account_id"]), credit=row["paisa"])
+            for row in slip.components["deductions"]
+            if row["paisa"]
+        )
+        if slip.net:
+            postings.append(Posting(UUID(slip.components["payable_account_id"]), credit=slip.net))
+        day = slip.month.replace(day=monthrange(slip.month.year, slip.month.month)[1])
+        slip.journal_entry = post_journal(postings, source="payroll", reference=slip.pk, day=day)
+    slip.status = Payslip.Status.LOCKED
+    slip.locked_at = timezone.now()
+    slip.save()
+    return slip

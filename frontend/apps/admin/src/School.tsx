@@ -7,6 +7,7 @@ import { ExamsBoard } from "./Exams";
 import { FinanceDesk } from "./FinanceDesk";
 import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
+import { TeacherTools } from "./TeacherTools";
 
 type Page<T> = { count: number; results: T[] };
 type Named = { id: string; name: string };
@@ -214,20 +215,26 @@ function Students({ request }: { request: RequestApi }) {
   );
 }
 
+export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools"] as const;
+export type SchoolPage = typeof schoolPages[number];
+
 export function School({
   request,
   download,
+  page,
+  setPage,
 }: {
   request: RequestApi;
+  page: SchoolPage;
+  setPage: (page: SchoolPage) => void;
   download?: (path: string, data: unknown, method?: string) => Promise<Blob>;
 }) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees" | "exams" | "finance">("students");
   const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {(["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance"] as const).map((item) => (
+        {schoolPages.map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
@@ -243,6 +250,7 @@ export function School({
       )}
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
+      {page === "teacherTools" && <TeacherTools request={request} />}
     </div>
   );
 }

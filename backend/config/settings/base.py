@@ -43,6 +43,10 @@ INSTALLED_APPS = [
     "packs.school.attendance",
     "packs.school.fees",
     "packs.school.exams",
+    "packs.school.notices",
+    "packs.school.homework",
+    "packs.school.portal",
+    "packs.school.pilot",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -53,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "kernel.tenancy.middleware.TenantMiddleware",
+    "config.observability.SecurityHeaders",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
@@ -87,6 +92,28 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="").strip(".").lower()
 TENANT_HEADER_ENABLED = False
 AUTH_FAKE_SMS_ENABLED = False
 SCHOOL_FAKE_GATEWAY_ENABLED = False
+ONBOARDING_CONTROL_TENANT = env("ONBOARDING_CONTROL_TENANT", default="")
+BACKUP_DATABASE_URL = env("BACKUP_DATABASE_URL", default="")
+RESTORE_DATABASE_URL = env("RESTORE_DATABASE_URL", default="")
+BACKUP_DIR = env("BACKUP_DIR", default="/backups")
+METRICS_TOKEN = env("METRICS_TOKEN", default="")
+ENABLE_INTERACTIVE_DOCS = True
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"request_console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "shikshaos.requests": {
+            "handlers": ["request_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+WEB_PUSH_HOSTS = env.list(
+    "WEB_PUSH_HOSTS",
+    default=["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"],
+)
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -98,6 +125,10 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
 CELERY_BEAT_SCHEDULE = {
+    "nightly-postgres-backup": {
+        "task": "packs.school.pilot.tasks.nightly_backup",
+        "schedule": crontab(hour=1, minute=30),
+    },
     "school-notifications": {
         "task": "packs.school.attendance.tasks.schedule_school_notifications",
         "schedule": 300.0,
@@ -157,6 +188,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PERMISSION_CLASSES": ["config.permissions.DenyByDefault"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["kernel.accounts.authentication.TenantJWTAuthentication"],
+    "DEFAULT_THROTTLE_CLASSES": ["config.throttles.ApiRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"api": env("API_RATE", default="600/min")},
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "kernel.accounts.views.handle_exception",
@@ -171,4 +204,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "ENUM_NAME_OVERRIDES": {"CalendarEnum": ["AD", "BS"]},
+}
+
+TENANT_FEATURE_ROUTES = {
+    **{code: f"/api/v1/school/{code}/" for code in ("attendance", "fees", "exams", "portal")},
+    "assistant": "/api/v1/assistant/",
 }

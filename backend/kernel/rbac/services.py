@@ -16,13 +16,41 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "parent": ("Parent", ()),
     "student": ("Student", ()),
     "receptionist": ("Receptionist", ()),
+    "super_admin": (
+        "Super Admin",
+        ("users.read", "users.write", "roles.read", "roles.write", "audit.read"),
+    ),
+    "principal": ("Principal", ("users.read", "roles.read", "audit.read")),
+    "coordinator": ("Coordinator", ()),
+    "canteen_vendor": ("Canteen Vendor", ()),
+    "gate_operator": ("Gate Operator", ()),
+    "nurse": ("Nurse", ()),
 }
+TOTP_ROLES = ("super_admin", "principal", "accountant")
+
+
+def requires_totp(user: User) -> bool:
+    return UserRole.objects.filter(
+        membership__user=user,
+        membership__is_void=False,
+        is_void=False,
+        role__is_system=True,
+        role__is_void=False,
+        role__code__in=TOTP_ROLES,
+    ).exists()
+
+
+def default_grants(code: str) -> set[str]:
+    grants = set(DEFAULT_ROLES[code][1]) | role_defaults.get(code, set())
+    if code == "super_admin":
+        grants |= role_defaults.get("owner", set())
+    return grants
 
 
 @transaction.atomic
 def seed_default_roles() -> None:
-    for code, (name, grants) in DEFAULT_ROLES.items():
-        defaults = dict.fromkeys(set(grants) | role_defaults.get(code, set()), None)
+    for code, (name, _grants) in DEFAULT_ROLES.items():
+        defaults = dict.fromkeys(default_grants(code), None)
         role, created = Role.objects.select_for_update().get_or_create(
             code=code,
             defaults={"name": name, "grants": defaults, "is_system": True},

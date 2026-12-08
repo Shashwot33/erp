@@ -252,9 +252,7 @@ class MonthlyBilling(APIView):
             tenant = tenant_id()
             transaction.on_commit(lambda: process_monthly_billing.delay(str(tenant), str(run.pk)))
         response_status = (
-            status.HTTP_202_ACCEPTED
-            if run.status == "pending"
-            else status.HTTP_200_OK
+            status.HTTP_202_ACCEPTED if run.status == "pending" else status.HTTP_200_OK
         )
         return Response(MonthlyBillingOutput(run).data, status=response_status)
 

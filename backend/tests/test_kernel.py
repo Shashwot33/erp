@@ -57,6 +57,16 @@ def authenticate(client: APIClient, identifier: str) -> dict[str, str]:
     )
     assert response.status_code == 200, response.content
     result = response.json()
+    if result.get("factor") == "totp_setup_required":
+        provisioned = pyotp.parse_uri(result["uri"])
+        assert isinstance(provisioned, pyotp.TOTP)
+        response = client.post(
+            f"{API}/auth/totp/enroll/",
+            {"challenge": result["challenge"], "code": provisioned.now()},
+            format="json",
+        )
+        assert response.status_code == 200, response.content
+        result = response.json()
     if "access" in result:
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {result['access']}")
     return cast(dict[str, str], result)

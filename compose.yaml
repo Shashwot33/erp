@@ -12,6 +12,7 @@ x-django: &django
   volumes:
     - ./backend:/app/backend
     - ./pyproject.toml:/app/pyproject.toml:ro
+    - backup_data:/backups
   depends_on:
     postgres:
       condition: service_healthy
@@ -78,6 +79,23 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     ports: ["127.0.0.1:8025:8025"]
+  portal:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+      VITE_WEB_PUSH_KEY: ${VITE_WEB_PUSH_KEY:-}
+    command: ["sh", "-ec", "npm run build -w @sansar/portal && npm run preview -w @sansar/portal"]
+    ports: ["127.0.0.1:5174:5174"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5174').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
   minio:
     image: cgr.dev/chainguard/minio@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
     env_file: .env
@@ -87,5 +105,6 @@ services:
       - minio_data:/data
 
 volumes:
+  backup_data:
   postgres_data:
   minio_data:

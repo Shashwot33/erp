@@ -80,3 +80,20 @@ class TeacherAssignment(BaseModel):
                 name="school_active_teacher_assignment",
             )
         ]
+
+
+class TimetableSlot(BaseModel):
+    assignment = models.ForeignKey(
+        TeacherAssignment, on_delete=models.PROTECT, related_name="slots"
+    )
+    weekday = models.PositiveSmallIntegerField()
+    starts_at = models.TimeField()
+    ends_at = models.TimeField()
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(weekday__lte=6, starts_at__lt=models.F("ends_at")),
+                name="school_timetable_slot_time",
+            ),
+        ]

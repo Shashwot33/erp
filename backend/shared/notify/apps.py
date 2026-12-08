@@ -8,4 +8,5 @@ class NotifyConfig(AppConfig):
         from kernel.rbac.registry import register_permissions
 
         register_permissions("notify.send", default_roles=("owner", "admin"))
+        register_permissions("notify.send", default_roles=("principal", "coordinator"))
         register_permissions("notify.credit", default_roles=("owner",))

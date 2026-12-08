@@ -9,6 +9,7 @@ from shared.workflow.models import WorkflowInstance
 class Employee(BaseModel):
     person = models.OneToOneField(Person, on_delete=models.PROTECT)
     code = models.SlugField(max_length=60)
+    bank_details = models.TextField(blank=True, editable=False)
 
     class Meta(BaseModel.Meta):
         constraints = [
@@ -26,6 +27,7 @@ class Contract(BaseModel):
 class LeaveType(BaseModel):
     name = models.CharField(max_length=100)
     workflow_code = models.SlugField(max_length=70)
+    unpaid = models.BooleanField(default=False)
 
 
 class LeaveRequest(BaseModel):
@@ -66,15 +68,28 @@ class AttendanceLog(BaseModel):
 
 class PayrollRule(BaseModel):
     code = models.SlugField(max_length=60)
-    kind = models.CharField(max_length=3, choices=[("tax", "Tax"), ("ssf", "SSF")])
+    kind = models.CharField(
+        max_length=3, choices=[("tax", "Tax"), ("ssf", "SSF"), ("cit", "CIT"), ("tds", "TDS")]
+    )
     effective_from = models.DateField()
+    effective_until = models.DateField(null=True, blank=True)
     basis_points = models.PositiveIntegerField()
+    base_ceiling = models.PositiveBigIntegerField(null=True, blank=True)
+    slabs = models.JSONField(default=list)
     account = models.ForeignKey(Account, on_delete=models.PROTECT)
 
     class Meta(BaseModel.Meta):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(basis_points__lte=10000), name="hr_payroll_rate_bounds"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(effective_until__isnull=True)
+                | models.Q(effective_until__gte=models.F("effective_from")),
+                name="hr_payroll_rule_dates",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "code", "effective_from"], name="hr_payroll_rule_revision"
             ),
         ]
 
@@ -84,6 +99,7 @@ class SalaryStructure(BaseModel):
     effective_from = models.DateField()
     earnings = models.JSONField(default=list)
     deductions = models.JSONField(default=list)
+    attendance_policy = models.JSONField(default=dict, blank=True)
     expense_account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
     payable_account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
 
@@ -94,13 +110,23 @@ class SalaryStructure(BaseModel):
 
 
 class Payslip(BaseModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        APPROVED = "approved", "Approved"
+        LOCKED = "locked", "Locked"
+
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT)
     month = models.DateField()
     gross = models.PositiveBigIntegerField()
     deductions = models.PositiveBigIntegerField()
     net = models.PositiveBigIntegerField()
     components = models.JSONField(default=dict)
-    journal_entry = models.OneToOneField(JournalEntry, on_delete=models.PROTECT)
+    status = models.CharField(max_length=10, choices=Status, default=Status.DRAFT)
+    approved_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    locked_at = models.DateTimeField(null=True)
+    journal_entry = models.OneToOneField(JournalEntry, on_delete=models.PROTECT, null=True)
 
     class Meta(BaseModel.Meta):
         constraints = [

@@ -1,0 +1,80 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const student = { id: "family-student", first_name: "Maya", last_name: "Shah" };
+
+async function signIn(page: Page) {
+  await page.goto("/");
+  await page.getByLabel("Tenant slug (local development)").fill("pilot");
+  await page.getByLabel("Mobile number").fill("+9779800000000");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByLabel("SMS verification code").fill("123456");
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.getByRole("heading", { name: "Family portal" })).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/auth/otp/request/")) return route.fulfill({ json: { challenge: "demo-otp" } });
+    if (path.endsWith("/auth/otp/verify/")) return route.fulfill({ json: { access: "test-token", refresh: "test-refresh" } });
+    if (path.endsWith("/children/")) return route.fulfill({ json: [student] });
+    if (path.endsWith("/dashboard/")) return route.fulfill({
+      json: { balance: 12500000, attendance: { present: 19 }, notices: [], exams: [] },
+    });
+    if (path.endsWith("/assistant/ask/")) {
+      expect(route.request().postDataJSON()).toMatchObject({ student_id: student.id, surface: "family" });
+      return route.fulfill({ json: { topic: "balance", destination: "fees", balance_paisa: "12500000", attendance: null } });
+    }
+    if (path.endsWith("/bills/")) return route.fulfill({
+      json: [{ id: "bill", number: "INV-1", due: 12500000, due_on: "2026-12-15" }],
+    });
+    if (path.endsWith("/payments/")) return route.fulfill({ json: [] });
+    if (path.endsWith("/methods/")) return route.fulfill({ json: { results: [] } });
+    if (path.endsWith("/results/")) return route.fulfill({
+      json: [{ id: "exam-results", exam_name: "First term", score: 8600, grade_points: 350, passed: true }],
+    });
+    if (path.endsWith("/date-convert/")) return route.fulfill({ json: { bs: "2083-08-29", preferred_calendar: "BS" } });
+    return route.fulfill({ status: 404, json: {} });
+  });
+});
+
+test("signs in with SMS and shows the linked student", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("option", { name: "Maya Shah" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "This month’s attendance" })).toBeVisible();
+});
+
+test("shows outstanding fees in NPR", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Fees", exact: true }).click();
+  await expect(page.getByText(/INV-1.*Rs\. 1,25,000\.00/)).toBeVisible();
+});
+
+test("shows published results", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Results" }).click();
+  await expect(page.getByRole("heading", { name: "First term" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download report card" })).toBeVisible();
+});
+
+test("asks about family fees and opens the matching workflow", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "AI Assistant" }).click();
+  await page.getByRole("button", { name: "How much is due in fees?" }).click();
+  await expect(page.getByRole("log")).toContainText("Rs. 1,25,000.00");
+  await page.getByRole("button", { name: "Open in portal" }).click();
+  await expect(page.getByText(/INV-1.*Rs\. 1,25,000\.00/)).toBeVisible();
+});
+
+test.describe("offline shell", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("opens the sign-in shell without a network connection", async ({ page, context }) => {
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Parent sign in" })).toBeVisible();
+  });
+});

@@ -9,6 +9,7 @@ urlpatterns = [
     path("sections/", academics.Sections.as_view(), name="school-sections"),
     path("subjects/", academics.Subjects.as_view(), name="school-subjects"),
     path("teacher-assignments/", academics.Assignments.as_view(), name="school-assignments"),
+    path("timetable-slots/", academics.TimetableSlots.as_view(), name="school-timetable-slots"),
     path("inquiries/", admissions.Inquiries.as_view(), name="school-inquiries"),
     path("application-forms/", admissions.Forms.as_view(), name="school-application-forms"),
     path("applications/", admissions.Applications.as_view(), name="school-applications"),

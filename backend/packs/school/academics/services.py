@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, time
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from kernel.accounts.models import Membership
 from kernel.tenancy.context import tenant_id
@@ -16,6 +17,7 @@ from packs.school.academics.models import (
     Section,
     Subject,
     TeacherAssignment,
+    TimetableSlot,
 )
 
 
@@ -80,3 +82,35 @@ def configure_subject(classroom_id: UUID, name: str, code: str) -> Subject:
     )
     ClassSubject.objects.get_or_create(classroom=classroom, subject=subject)
     return subject
+
+
+@transaction.atomic
+def configure_slot(
+    assignment_id: UUID, weekday: int, starts_at: time, ends_at: time
+) -> TimetableSlot:
+    key = tenant_id()
+    if key is None:
+        raise ValidationError(_("An active tenant is required."))
+    Tenant.objects.select_for_update().get(pk=key)
+    assignment = TeacherAssignment.objects.get(pk=assignment_id, is_void=False)
+    if not 0 <= weekday <= 6 or starts_at >= ends_at:
+        raise ValidationError(_("Choose a weekday and valid lesson times."))
+    if (
+        TimetableSlot.objects.filter(
+            weekday=weekday,
+            starts_at__lt=ends_at,
+            ends_at__gt=starts_at,
+            assignment__academic_year_id=assignment.academic_year_id,
+            is_void=False,
+            assignment__is_void=False,
+        )
+        .filter(
+            Q(assignment__teacher_id=assignment.teacher_id)
+            | Q(assignment__section_id=assignment.section_id)
+        )
+        .exists()
+    ):
+        raise ValidationError(_("The lesson overlaps a teacher or section timetable slot."))
+    return TimetableSlot.objects.create(
+        assignment=assignment, weekday=weekday, starts_at=starts_at, ends_at=ends_at
+    )
