@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }} {{ number }}</title>
+  <style>
+    body { font-family: "Noto Sans Devanagari", sans-serif; color: #14251f; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+    th, td { border-bottom: 1px solid #d0d9d4; padding: 0.6rem; text-align: left; }
+    th + th, td + td { text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>{{ title }}</h1>
+  <dl>
+    <dt>{{ labels.number }}</dt><dd>{{ number }}</dd>
+    <dt>{{ labels.date }}</dt><dd>{{ date|date:"Y-m-d" }}</dd>
+    <dt>{{ labels.customer }}</dt><dd>{{ customer }}</dd>
+  </dl>
+  <table>
+    <thead><tr><th>{{ labels.description }}</th><th>{{ labels.amount }}</th></tr></thead>
+    <tbody>{% for name, amount in rows %}<tr><td>{{ name }}</td><td>{{ amount }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>{{ labels.total }}</th><td>{{ total }}</td></tr></tfoot>
+  </table>
+</body>
+</html>

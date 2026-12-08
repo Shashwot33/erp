@@ -11,3 +11,4 @@ cryptography>=46,<50
 pyotp>=2.9,<3
 nepali-datetime==1.0.8.5
 django-storages[s3]>=1.14,<2
+weasyprint>=66,<70

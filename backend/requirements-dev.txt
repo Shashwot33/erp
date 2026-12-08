@@ -9,3 +9,4 @@ pytest>=8.3,<10
 pytest-django>=4.10,<5
 factory-boy>=3.3,<4
 PyYAML>=6,<7
+hypothesis>=6,<7

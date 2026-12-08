@@ -15,4 +15,5 @@ urlpatterns = [
     path("api/v1/", include("kernel.people.urls")),
     path("api/v1/", include("kernel.files.urls")),
     path("api/v1/utils/date-convert/", DateConvert.as_view(), name="date-convert"),
+    path("api/v1/finance/", include("shared.finance.urls")),
 ]

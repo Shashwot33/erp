@@ -104,6 +104,7 @@ file_storage = {
     "region_name": env("FILE_S3_REGION", default="us-east-1"),
     "endpoint_url": file_endpoint,
     "addressing_style": "path",
+    "signature_version": "s3v4",
     "file_overwrite": False,
     "querystring_expire": 180,
     "object_parameters": {"ContentDisposition": "attachment"},
