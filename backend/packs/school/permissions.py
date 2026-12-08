@@ -22,3 +22,6 @@ def register_school_permissions() -> None:
     register_permissions("school.fees.collect", default_roles=("owner", "admin", "accountant"))
     register_permissions("school.exams.manage", default_roles=("owner", "admin"))
     register_permissions("school.exams.mark", default_roles=("owner", "admin", "teacher"))
+    register_permissions("school.portal.read", default_roles=("parent", "student"))
+    register_permissions("school.portal.messages", default_roles=("parent", "teacher"))
+    register_permissions("school.teacher.tools", default_roles=("owner", "admin", "teacher"))

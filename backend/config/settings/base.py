@@ -43,6 +43,9 @@ INSTALLED_APPS = [
     "packs.school.attendance",
     "packs.school.fees",
     "packs.school.exams",
+    "packs.school.notices",
+    "packs.school.homework",
+    "packs.school.portal",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -87,6 +90,10 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="").strip(".").lower()
 TENANT_HEADER_ENABLED = False
 AUTH_FAKE_SMS_ENABLED = False
 SCHOOL_FAKE_GATEWAY_ENABLED = False
+WEB_PUSH_HOSTS = env.list(
+    "WEB_PUSH_HOSTS",
+    default=["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"],
+)
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
