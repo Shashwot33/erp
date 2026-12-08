@@ -18,4 +18,5 @@ urlpatterns = [
     path("api/v1/finance/", include("shared.finance.urls")),
     path("api/v1/", include("shared.ops_urls")),
     path("api/v1/school/", include("packs.school.urls")),
+    path("api/v1/school/", include("packs.school.operations_urls")),
 ]

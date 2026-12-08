@@ -88,5 +88,18 @@
   "student_graduated": "उत्तीर्ण",
   "student_dropped": "छाडेको",
   "emptyRecords": "रेकर्ड भेटिएन।",
-  "allStatuses": "सबै स्थिति"
+  "allStatuses": "सबै स्थिति",
+  "day": "मिति",
+  "period": "पिरियड",
+  "daily": "दैनिक हाजिरी",
+  "unmarked": "हाजिरी गरिएको छैन",
+  "attendance_present": "उपस्थित",
+  "attendance_absent": "अनुपस्थित",
+  "attendance_late": "ढिलो",
+  "attendance_leave": "बिदा",
+  "collectionCounter": "शुल्क सङ्कलन",
+  "amountNpr": "रकम (रु)",
+  "paymentMethod": "भुक्तानी विधि",
+  "takePayment": "भुक्तानी लिनुहोस्",
+  "printReceipt": "रसिद PDF खोल्नुहोस्"
 }

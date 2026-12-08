@@ -39,6 +39,8 @@ INSTALLED_APPS = [
     "packs.school.academics",
     "packs.school.admissions",
     "packs.school.students",
+    "packs.school.attendance",
+    "packs.school.fees",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -82,6 +84,7 @@ AUTH_PASSWORD_VALIDATORS = [
 TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="").strip(".").lower()
 TENANT_HEADER_ENABLED = False
 AUTH_FAKE_SMS_ENABLED = False
+SCHOOL_FAKE_GATEWAY_ENABLED = False
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -92,6 +95,12 @@ CACHES = {
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
+CELERY_BEAT_SCHEDULE = {
+    "school-notifications": {
+        "task": "packs.school.attendance.tasks.schedule_school_notifications",
+        "schedule": 300.0,
+    },
+}
 USE_TZ = True
 LANGUAGE_CODE = "en"
 LANGUAGES = [("en", "English"), ("ne", "Nepali")]

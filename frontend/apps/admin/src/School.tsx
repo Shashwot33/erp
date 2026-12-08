@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { action, control } from "./controls";
+import { AttendanceBoard, CollectionCounter } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
 
 type Page<T> = { count: number; results: T[] };
@@ -213,18 +214,20 @@ function Students({ request }: { request: RequestApi }) {
 
 export function School({ request }: { request: RequestApi }) {
   const { t } = useTranslation();
-  const [page, setPage] = useState<"students" | "admissions" | "academicSetup">("students");
+  const [page, setPage] = useState<"students" | "admissions" | "academicSetup" | "attendance" | "fees">("students");
   const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
   return (
     <div>
       <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
-        {(["students", "admissions", "academicSetup"] as const).map((item) => (
+        {(["students", "admissions", "academicSetup", "attendance", "fees"] as const).map((item) => (
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
       {page === "students" && <Students request={schoolRequest} />}
       {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
+      {page === "attendance" && <AttendanceBoard request={request} />}
+      {page === "fees" && <CollectionCounter request={request} />}
     </div>
   );
 }

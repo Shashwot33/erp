@@ -14,8 +14,9 @@ export async function api<T>(
   data?: unknown,
   method = data === undefined ? "GET" : "POST",
   language = document.documentElement.lang,
+  extraHeaders?: Record<string, string>,
 ): Promise<T> {
-  const headers = new Headers({ "Accept-Language": language, Accept: "application/json" });
+  const headers = new Headers({ "Accept-Language": language, Accept: "application/json", ...extraHeaders });
   if (tenant) headers.set("X-Tenant", tenant);
   if (access) headers.set("Authorization", `Bearer ${access}`);
   if (data !== undefined) headers.set("Content-Type", "application/json");
@@ -26,6 +27,6 @@ export async function api<T>(
     cache: "no-store",
   });
   if (!response.ok) throw new ApiError(response.status);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const body = await response.text();
+  return (body ? JSON.parse(body) : undefined) as T;
 }

@@ -12,11 +12,11 @@ export function useSession() {
     setSession(value);
   }, []);
 
-  const request = useCallback(async <T,>(path: string, data?: unknown, method?: string): Promise<T> => {
+  const request = useCallback(async <T,>(path: string, data?: unknown, method?: string, headers?: Record<string, string>): Promise<T> => {
     const active = current.current;
     if (!active) throw new ApiError(401);
     try {
-      return await api<T>(path, active.tenant, active.access, data, method);
+      return await api<T>(path, active.tenant, active.access, data, method, undefined, headers);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401 || !current.current) throw error;
     }
@@ -39,7 +39,7 @@ export function useSession() {
     }
     const next = current.current;
     if (!next) throw new ApiError(401);
-    return api<T>(path, next.tenant, next.access, data, method);
+    return api<T>(path, next.tenant, next.access, data, method, undefined, headers);
   }, [update]);
 
   return { session, update, request };

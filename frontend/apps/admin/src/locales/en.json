@@ -88,5 +88,18 @@
   "student_graduated": "Graduated",
   "student_dropped": "Dropped",
   "emptyRecords": "No records found.",
-  "allStatuses": "All statuses"
+  "allStatuses": "All statuses",
+  "day": "Date",
+  "period": "Period",
+  "daily": "Daily attendance",
+  "unmarked": "Not marked",
+  "attendance_present": "Present",
+  "attendance_absent": "Absent",
+  "attendance_late": "Late",
+  "attendance_leave": "Leave",
+  "collectionCounter": "Collection counter",
+  "amountNpr": "Amount in NPR",
+  "paymentMethod": "Payment method",
+  "takePayment": "Take payment",
+  "printReceipt": "Open receipt PDF"
 }
