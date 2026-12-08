@@ -8,7 +8,7 @@ from kernel.tenancy.models import Tenant
 from shared.finance.models import Account, DiscountRule
 from shared.finance.services import calculate_discount
 from shared.hr.models import Employee, SalaryStructure
-from shared.hr.services import generate_payslip
+from shared.hr.services import approve_payslip, generate_payslip, lock_payslip
 from shared.notify.models import Channel, DeliveryAttempt, SmsUsage, Template
 from shared.notify.services import add_sms_credit, deliver, enqueue
 from shared.workflow.models import TaskInbox, WorkflowDefinition
@@ -100,6 +100,7 @@ def test_report_exports_and_permissions() -> None:
 
 def test_payroll_posts_once_through_ledger() -> None:
     tenant = Tenant.objects.create(slug="payroll", name="Payroll")
+    approver = add_member(tenant, "payroll-approver@example.test", role="owner")
     with tenant_scope(tenant.pk):
         person = create_person({"first_name": "Maya", "last_name": "Shah"})
         employee = Employee.objects.create(person=person, code="emp-1")
@@ -119,4 +120,9 @@ def test_payroll_posts_once_through_ledger() -> None:
         slip = generate_payslip(employee.pk, today)
         assert slip.net == 9000
         assert slip.pk == generate_payslip(employee.pk, today).pk
-        assert sum(line.debit - line.credit for line in slip.journal_entry.lines.all()) == 0
+        assert slip.journal_entry is None
+        approve_payslip(slip.pk, approver.user)
+        slip = lock_payslip(slip.pk)
+        journal = slip.journal_entry
+        assert journal is not None
+        assert sum(line.debit - line.credit for line in journal.lines.all()) == 0

@@ -10,3 +10,6 @@ class HrConfig(AppConfig):
         register_permissions("hr.leave", default_roles=("owner", "admin"))
         register_permissions("hr.leave", default_roles=("principal", "coordinator"))
         register_permissions("hr.payroll", default_roles=("owner", "accountant"))
+        register_permissions("hr.payroll.approve", default_roles=("owner", "principal"))
+        register_permissions("hr.payroll.configure", default_roles=("owner",))
+        register_permissions("hr.payroll.bank", default_roles=("owner", "accountant"))

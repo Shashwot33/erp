@@ -1,6 +1,15 @@
 from django.urls import path
 
-from shared.hr.views import GeneratePayslip, RequestLeave
+from shared.hr.views import (
+    ApprovePayslip,
+    BankDetails,
+    BankExport,
+    GeneratePayslip,
+    LockPayslip,
+    PayrollPdf,
+    PayrollRules,
+    RequestLeave,
+)
 from shared.notify.views import Credit, InAppInbox, SendMessage
 from shared.reports.views import ReportRun, SavedReports
 from shared.workflow.views import Decide, DefineWorkflow, Inbox
@@ -13,6 +22,18 @@ urlpatterns = [
     path("notify/credit/", Credit.as_view(), name="notify-credit"),
     path("notify/inbox/", InAppInbox.as_view(), name="notify-inbox"),
     path("hr/payroll/", GeneratePayslip.as_view(), name="hr-payroll"),
+    path("hr/payroll/rules/", PayrollRules.as_view(), name="hr-payroll-rules"),
+    path(
+        "hr/payroll/<uuid:payslip_id>/approve/", ApprovePayslip.as_view(), name="hr-payroll-approve"
+    ),
+    path("hr/payroll/<uuid:payslip_id>/lock/", LockPayslip.as_view(), name="hr-payroll-lock"),
+    path("hr/payroll/<uuid:payslip_id>/pdf/", PayrollPdf.as_view(), name="hr-payroll-pdf"),
+    path(
+        "hr/employees/<uuid:employee_id>/bank-details/",
+        BankDetails.as_view(),
+        name="hr-bank-details",
+    ),
+    path("hr/payroll/bank-export/", BankExport.as_view(), name="hr-bank-export"),
     path("hr/leave/", RequestLeave.as_view(), name="hr-leave"),
     path("reports/saved/", SavedReports.as_view(), name="reports-saved"),
     path("reports/<slug:code>/run/", ReportRun.as_view(), name="reports-run"),
