@@ -8,6 +8,7 @@ x-django: &django
   env_file: .env
   environment:
     DJANGO_SETTINGS_MODULE: config.settings.dev
+    DJANGO_DB_RUNTIME_ROLE: sansar_runtime
   volumes:
     - ./backend:/app/backend
     - ./pyproject.toml:/app/pyproject.toml:ro
@@ -40,7 +41,10 @@ services:
     command:
       - sh
       - -ec
-      - python backend/manage.py migrate --noinput && python backend/manage.py runserver 0.0.0.0:8000
+      - >-
+        DJANGO_DB_RUNTIME_ROLE= python backend/manage.py migrate --noinput &&
+        DJANGO_DB_RUNTIME_ROLE= python backend/manage.py provision_dev_db_role &&
+        python backend/manage.py runserver 0.0.0.0:8000
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3)"]

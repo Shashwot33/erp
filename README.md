@@ -1,6 +1,6 @@
 # Sansar ERP
 
-Sansar ERP is a modular platform for schools in Nepal. This repository contains the development scaffold and an English and Nepali admin login placeholder. The [architecture decisions](docs/adr) describe the dependency direction and planned tenant isolation.
+Sansar ERP is a modular platform for schools in Nepal. This repository contains the tenant and account kernel and an English and Nepali admin login placeholder. The [kernel guide](docs/kernel.md) covers first-owner setup, API usage, and how to keep an existing scaffold database. The [architecture decisions](docs/adr) describe the dependency direction and tenant isolation.
 
 ## Run locally
 
@@ -36,9 +36,9 @@ MinIO development credentials are in `.env`. PostgreSQL and Redis are available 
 
 | Make target | Equivalent commands without Make |
 | --- | --- |
-| `make test` | `docker compose exec -T backend pytest` and `docker compose exec -T frontend npm test` |
+| `make test` | `docker compose exec -T -e DJANGO_DB_RUNTIME_ROLE= backend pytest` and `docker compose exec -T frontend npm test` |
 | `make lint` | `docker compose exec -T backend ruff check .`, `docker compose exec -T backend ruff format --check .`, `docker compose exec -T backend mypy backend`, `docker compose exec -T backend lint-imports`, `docker compose exec -T frontend npm run lint`, and `docker compose exec -T frontend npm run build` |
-| `make migrate` | `docker compose exec backend python backend/manage.py migrate` |
+| `make migrate` | `docker compose exec -e DJANGO_DB_RUNTIME_ROLE= backend python backend/manage.py migrate` and `docker compose exec -e DJANGO_DB_RUNTIME_ROLE= backend python backend/manage.py provision_dev_db_role` |
 | `make shell` | `docker compose exec backend python backend/manage.py shell` |
 | `make down` | `docker compose down` |
 

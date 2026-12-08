@@ -7,10 +7,11 @@ down:
 	docker compose down
 
 migrate:
-	docker compose exec backend python backend/manage.py migrate
+	docker compose exec -e DJANGO_DB_RUNTIME_ROLE= backend python backend/manage.py migrate
+	docker compose exec -e DJANGO_DB_RUNTIME_ROLE= backend python backend/manage.py provision_dev_db_role
 
 test:
-	docker compose exec -T backend pytest
+	docker compose exec -T -e DJANGO_DB_RUNTIME_ROLE= backend pytest
 	docker compose exec -T frontend npm test
 
 lint:

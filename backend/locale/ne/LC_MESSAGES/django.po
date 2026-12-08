@@ -1,0 +1,78 @@
+msgid ""
+msgstr "Project-Id-Version: Sansar ERP\nLanguage: ne\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Active"
+msgstr "सक्रिय"
+
+msgid "An active tenant is required."
+msgstr "सक्रिय संस्था आवश्यक छ।"
+
+msgid "Audit events are append-only."
+msgstr "अडिट लगमा नयाँ रेकर्ड मात्र थप्न मिल्छ।"
+
+msgid "Authentication credentials are invalid."
+msgstr "लगइन विवरण अमान्य छन्।"
+
+msgid "Bikram Sambat"
+msgstr "विक्रम संवत्"
+
+msgid "Gregorian"
+msgstr "ईस्वी संवत्"
+
+msgid "Suspended"
+msgstr "निलम्बित"
+
+msgid "Create tenant records through their record service."
+msgstr "संस्थाका रेकर्डहरू सम्बन्धित सेवामार्फत सिर्जना गर्नुहोस्।"
+
+msgid "Owner assignments require the tenant recovery procedure."
+msgstr "मालिकको भूमिका परिवर्तन गर्न संस्थाको पुनर्स्थापना प्रक्रिया अपनाउनुहोस्।"
+
+msgid "Owner memberships require the tenant recovery procedure."
+msgstr "मालिकको सदस्यता परिवर्तन गर्न संस्थाको पुनर्स्थापना प्रक्रिया अपनाउनुहोस्।"
+
+msgid "Provide an email or phone number."
+msgstr "इमेल वा फोन नम्बर दिनुहोस्।"
+
+msgid "Role administration is reserved for tenant owners."
+msgstr "संस्थाका मालिकहरूले मात्र भूमिका व्यवस्थापन गर्न सक्छन्।"
+
+msgid "Sansar ERP password reset"
+msgstr "संसार ईआरपीको पासवर्ड रिसेट"
+
+msgid "System roles cannot be edited."
+msgstr "प्रणालीका भूमिकाहरू सम्पादन गर्न मिल्दैन।"
+
+msgid "System roles cannot be voided."
+msgstr "प्रणालीका भूमिकाहरू रद्द गर्न मिल्दैन।"
+
+msgid "Tenant not found."
+msgstr "संस्था भेटिएन।"
+
+msgid "Tenant records must be voided."
+msgstr "संस्थाका रेकर्डहरू रद्द गर्नुपर्छ।"
+
+msgid "That account identifier is unavailable."
+msgstr "यो इमेल वा फोन नम्बर उपलब्ध छैन।"
+
+msgid "The related record does not belong to this tenant."
+msgstr "सम्बन्धित रेकर्ड यस संस्थाको होइन।"
+
+msgid "This record is closed or has changed."
+msgstr "यो रेकर्ड बन्द भएको छ वा परिवर्तन भइसकेको छ।"
+
+msgid "This role code is already in use."
+msgstr "यो भूमिका कोड पहिल्यै प्रयोगमा छ।"
+
+msgid "Unknown object policy."
+msgstr "रेकर्ड पहुँचको नियम पहिचान भएन।"
+
+msgid "Unknown permission code."
+msgstr "अनुमति कोड पहिचान भएन।"
+
+msgid "Use the record service to update tenant records."
+msgstr "संस्थाका रेकर्डहरू अद्यावधिक गर्न सम्बन्धित सेवा प्रयोग गर्नुहोस्।"
+
+#, python-format
+msgid "Your password reset code is %(code)s. Request: %(request)s"
+msgstr "तपाईंको पासवर्ड रिसेट कोड %(code)s हो। अनुरोध: %(request)s"
