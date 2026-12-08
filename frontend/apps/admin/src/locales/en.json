@@ -152,5 +152,9 @@
   "bills": "Bills",
   "billing_pending": "Billing queued",
   "billing_preview": "Preview complete",
-  "billing_done": "Billing complete"
+  "billing_done": "Billing complete",
+  "totpSetupRequired": "Set up two-factor authentication with your authenticator app to sign in.",
+  "openAuthenticator": "Open authenticator",
+  "setupKey": "Manual setup key",
+  "enableTotp": "Set up two-factor authentication"
 }

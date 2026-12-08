@@ -17,6 +17,7 @@ class PasswordLoginInput(InputSerializer):
     identifier = serializers.CharField(max_length=254)
     password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
     device = serializers.CharField(max_length=150, default="", allow_blank=True)
+    enroll_totp = serializers.BooleanField(default=False)
 
 
 class PhoneInput(InputSerializer):
@@ -57,7 +58,8 @@ class ChallengeOutput(InputSerializer):
 
 
 class FactorOutput(ChallengeOutput):
-    factor = serializers.ChoiceField(choices=["totp"])
+    factor = serializers.ChoiceField(choices=["totp", "totp_setup_required"])
+    uri = serializers.CharField(required=False)
 
 
 class TotpSetupOutput(ChallengeOutput):

@@ -74,7 +74,12 @@ class PasswordLogin(PublicAuth):
     def post(self, request: Request) -> Response:
         data = data_for(PasswordLoginInput, request)
         return Response(
-            services.password_login(data["identifier"], data["password"], data["device"])
+            services.password_login(
+                data["identifier"],
+                data["password"],
+                data["device"],
+                enroll_totp=data["enroll_totp"],
+            )
         )
 
 
@@ -108,6 +113,15 @@ class Refresh(PublicAuth):
     @extend_schema(request=RefreshInput, responses=TokenOutput)
     def post(self, request: Request) -> Response:
         return Response(services.rotate(data_for(RefreshInput, request)["refresh"]))
+
+
+class TotpEnroll(PublicAuth):
+    @extend_schema(request=CodeLoginInput, responses=TokenOutput)
+    def post(self, request: Request) -> Response:
+        data = data_for(CodeLoginInput, request)
+        return Response(
+            services.code_login(data["challenge"], "totp_enroll", data["code"], data["device"])
+        )
 
 
 class ResetRequest(PublicAuth):

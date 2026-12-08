@@ -27,6 +27,7 @@ from kernel.accounts.models import Challenge, DeviceSession, Membership, RateLim
 from kernel.accounts.selectors import active_sessions, find_member, member_for_user
 from kernel.accounts.sms import sms_adapter
 from kernel.audit.services import record
+from kernel.rbac.services import requires_totp
 from kernel.tenancy.context import scope, tenant_id
 
 AUTH_FAILURE = gettext_noop("Authentication credentials are invalid.")
@@ -120,11 +121,12 @@ def verify_totp(user: User, secret: str, code: str) -> bool:
     return False
 
 
-def token_pair(user: User, session: DeviceSession) -> TokenPair:
+def token_pair(user: User, session: DeviceSession, *, totp_at: int = 0) -> TokenPair:
     token = RefreshToken.for_user(user)
     token["tenant"] = str(session.tenant_id)
     token["sid"] = str(session.pk)
     token["credential"] = credential_stamp(user)
+    token["totp_at"] = totp_at
     session.refresh_jti = cast(str, token["jti"])
     session.expires_at = datetime.fromtimestamp(cast(int, token["exp"]), UTC)
     session.save()
@@ -132,10 +134,14 @@ def token_pair(user: User, session: DeviceSession) -> TokenPair:
 
 
 @transaction.atomic
-def new_session(user: User, label: str) -> TokenPair:
+def new_session(user: User, label: str, *, verified_totp: bool = False) -> TokenPair:
     active = scope.get()
     if active is None:
         raise AuthenticationFailed(_(AUTH_FAILURE))
+    if requires_totp(user) and not verified_totp:
+        raise AuthenticationFailed(
+            _("Sign in with your password to set up two-factor authentication.")
+        )
     set_actor(user)
     session = DeviceSession(
         user=user,
@@ -145,7 +151,11 @@ def new_session(user: User, label: str) -> TokenPair:
         ip=active.ip,
         tenant_id=active.tenant_id,
     )
-    pair = token_pair(user, session)
+    pair = token_pair(
+        user,
+        session,
+        totp_at=int(timezone.now().timestamp()) if verified_totp else 0,
+    )
     record("sign_in", "accounts.devicesession", session.pk)
     return pair
 
@@ -157,7 +167,9 @@ def logged_in_or_factor(user: User, label: str) -> TokenPair | dict[str, str]:
     return new_session(user, label)
 
 
-def password_login(identifier: str, password: str, label: str) -> TokenPair | dict[str, str]:
+def password_login(
+    identifier: str, password: str, label: str, *, enroll_totp: bool = False
+) -> TokenPair | dict[str, str]:
     identifier = normalize_identifier(identifier)
     limit_attempt("login", identifier)
     member = find_member(identifier)
@@ -166,6 +178,9 @@ def password_login(identifier: str, password: str, label: str) -> TokenPair | di
         raise AuthenticationFailed(_(AUTH_FAILURE))
     if not check_password(password, member.user.password):
         raise AuthenticationFailed(_(AUTH_FAILURE))
+    if not member.user.totp_secret and (enroll_totp or requires_totp(member.user)):
+        challenge, uri = prepare_totp(member.user, purpose="totp_enroll")
+        return {"challenge": str(challenge), "factor": "totp_setup_required", "uri": uri}
     return logged_in_or_factor(member.user, label)
 
 
@@ -230,6 +245,19 @@ def attempt_challenge(challenge_id: UUID, purpose: str, code: str) -> User | Non
         if user and user.totp_secret and verify_totp(user, user.totp_secret, code):
             user.save(update_fields=["totp_counter"])
             valid = True
+    elif purpose == "totp_enroll":
+        secret = challenge.metadata.get("secret")
+        if (
+            user
+            and not user.totp_secret
+            and isinstance(secret, str)
+            and verify_totp(user, secret, code)
+        ):
+            set_actor(user)
+            user.totp_secret = secret
+            user.save(update_fields=["totp_secret", "totp_counter"])
+            record("totp_enabled", "accounts.user", user.pk)
+            valid = True
     else:
         valid = check_password(code, challenge.digest) and user is not None
     challenge.is_void = valid or challenge.attempts >= MAX_CHALLENGE_ATTEMPTS
@@ -244,8 +272,8 @@ def code_login(
     with transaction.atomic():
         user = attempt_challenge(challenge_id, purpose, code)
         if user:
-            if purpose == "totp_login":
-                return new_session(user, label)
+            if purpose in {"totp_login", "totp_enroll"}:
+                return new_session(user, label, verified_totp=True)
             return logged_in_or_factor(user, label)
     raise AuthenticationFailed(_(AUTH_FAILURE))
 
@@ -289,14 +317,19 @@ def rotate(refresh: str) -> TokenPair:
     if session is None or session.refresh_jti != token.get("jti"):
         raise AuthenticationFailed(_(AUTH_FAILURE))
     user = session.user
+    totp_at = token.get("totp_at", 0)
     if (
         not user.is_active
         or member_for_user(user) is None
         or token.get("credential") != credential_stamp(user)
+        or (
+            requires_totp(user)
+            and (not user.totp_secret or type(totp_at) is not int or totp_at <= 0)
+        )
     ):
         raise AuthenticationFailed(_(AUTH_FAILURE))
     set_actor(user)
-    return token_pair(user, session)
+    return token_pair(user, session, totp_at=totp_at if type(totp_at) is int else 0)
 
 
 @transaction.atomic
@@ -311,9 +344,13 @@ def begin_totp(user: User, password: str) -> tuple[UUID, str]:
     limit_attempt("totp_setup", str(user.pk))
     if user.totp_secret or not user.check_password(password):
         raise AuthenticationFailed(_(AUTH_FAILURE))
+    return prepare_totp(user, purpose="totp_setup")
+
+
+def prepare_totp(user: User, *, purpose: str) -> tuple[UUID, str]:
     secret = pyotp.random_base32()
     challenge = make_challenge(
-        user, "totp_setup", metadata={"secret": encrypt(secret), "stamp": credential_stamp(user)}
+        user, purpose, metadata={"secret": encrypt(secret), "stamp": credential_stamp(user)}
     )
     identifier = user.email or user.phone or str(user.pk)
     uri = pyotp.TOTP(secret).provisioning_uri(name=identifier, issuer_name="Sansar ERP")
@@ -355,6 +392,8 @@ def confirm_totp(user: User, challenge_id: UUID, code: str) -> None:
 
 
 def disable_totp(user: User, password: str, code: str) -> None:
+    if requires_totp(user):
+        raise ValidationError(_("Your role requires two-factor authentication."))
     limit_attempt("totp_setup", str(user.pk))
     with transaction.atomic():
         locked = User.objects.select_for_update().get(pk=user.pk)

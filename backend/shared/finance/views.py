@@ -10,7 +10,6 @@ from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.views import data_for
 from kernel.audit.services import record
-from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
 from kernel.tenancy.models import Tenant
 from rest_framework import generics, serializers, status
@@ -30,6 +29,7 @@ from shared.finance.models import (
     Invoice,
     Payment,
 )
+from shared.finance.permissions import FinancePermission
 from shared.finance.serializers import (
     AccountOutput,
     AllocationInput,
@@ -53,7 +53,7 @@ from shared.workflow.services import WorkflowApproval, start_workflow
 
 
 class Accounts(generics.ListAPIView[Account]):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
     serializer_class = AccountOutput
 
@@ -62,7 +62,7 @@ class Accounts(generics.ListAPIView[Account]):
 
 
 class Charges(generics.ListAPIView[ChargeItem]):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
     serializer_class = ChargeOutput
 
@@ -71,7 +71,7 @@ class Charges(generics.ListAPIView[ChargeItem]):
 
 
 class Invoices(generics.ListCreateAPIView[Invoice]):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     serializer_class = InvoiceOutput
 
     @property
@@ -90,7 +90,7 @@ class Invoices(generics.ListCreateAPIView[Invoice]):
 
 
 class InvoiceDetail(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
 
     @extend_schema(responses=InvoiceOutput)
@@ -101,7 +101,7 @@ class InvoiceDetail(APIView):
 
 
 class IssueInvoice(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.write"
 
     @extend_schema(request=None, responses=InvoiceOutput)
@@ -110,7 +110,7 @@ class IssueInvoice(APIView):
 
 
 class VoidInvoice(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.reverse"
 
     @extend_schema(request=None, responses=InvoiceOutput)
@@ -119,7 +119,7 @@ class VoidInvoice(APIView):
 
 
 class Payments(generics.ListCreateAPIView[Payment]):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     serializer_class = PaymentOutput
 
     @property
@@ -146,7 +146,7 @@ class Payments(generics.ListCreateAPIView[Payment]):
 
 
 class AllocateCredit(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.write"
 
     @extend_schema(request=AllocationInput, responses={201: {"type": "object"}})
@@ -156,7 +156,7 @@ class AllocateCredit(APIView):
 
 
 class RefundCredit(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.reverse"
 
     @extend_schema(request=RefundInput, responses={201: {"type": "object"}})
@@ -166,7 +166,7 @@ class RefundCredit(APIView):
 
 
 class FiscalYears(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.configure"
 
     @extend_schema(request=FiscalInput, responses={201: FiscalOutput})
@@ -184,7 +184,7 @@ class FiscalLockOutput(InputSerializer):
 
 
 class FiscalLock(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.configure"
 
     @extend_schema(responses=FiscalLockOutput)
@@ -227,7 +227,7 @@ class EmiPlanOutput(serializers.ModelSerializer[EmiPlan]):
 
 
 class EmiPlans(generics.ListAPIView[EmiPlan]):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
     serializer_class = EmiPlanOutput
 
@@ -236,7 +236,7 @@ class EmiPlans(generics.ListAPIView[EmiPlan]):
 
 
 class CreateEmiPlan(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.write"
 
     @extend_schema(request=EmiPlanInput, responses={201: EmiPlanOutput})
@@ -253,7 +253,7 @@ class EmiReminderSettingsInput(InputSerializer):
 
 
 class EmiReminderSettings(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.configure"
 
     @extend_schema(request=EmiReminderSettingsInput, responses={200: {"type": "object"}})
@@ -265,7 +265,7 @@ class EmiReminderSettings(APIView):
 
 
 class FinanceReports(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
     report: str = ""
 
@@ -294,14 +294,12 @@ class TallyExportInput(InputSerializer):
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs["start"] > attrs["end"]:
-            raise serializers.ValidationError(
-                {"end": _("End date must not precede start date.")}
-            )
+            raise serializers.ValidationError({"end": _("End date must not precede start date.")})
         return attrs
 
 
 class TallyExport(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
 
     @extend_schema(request=TallyExportInput, responses={200: {"type": "string"}})
@@ -355,7 +353,7 @@ class ApprovalOutput(InputSerializer):
 
 
 class DiscountApproval(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.write"
 
     @extend_schema(request=None, responses={202: ApprovalOutput})
@@ -370,7 +368,7 @@ class PdfOutput(InputSerializer):
 
 
 class FinancePdf(APIView):
-    permission_classes = [RequiresPermission]
+    permission_classes = [FinancePermission]
     permission_code = "finance.read"
     kind = "invoice"
 
