@@ -36,6 +36,9 @@ INSTALLED_APPS = [
     "shared.workflow",
     "shared.reports",
     "packs.school",
+    "packs.school.academics",
+    "packs.school.admissions",
+    "packs.school.students",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

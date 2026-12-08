@@ -1,0 +1,175 @@
+from typing import Any
+from uuid import UUID
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils.translation import gettext as _
+from kernel.accounts.models import Membership
+from kernel.people.ids import next_identifier
+from kernel.people.models import Person, PersonRelation, PersonRole
+from kernel.people.services import add_role, create_person
+from kernel.tenancy.models import TenantSetting
+
+from packs.school.academics.models import AcademicYear, Section
+from packs.school.students.models import (
+    Enrollment,
+    GuardianLink,
+    PromotionBatch,
+    PromotionEntry,
+    StudentProfile,
+)
+
+
+@transaction.atomic
+def register_student(
+    data: dict[str, Any], *, year_id: UUID, section_id: UUID, number: str | None = None
+) -> StudentProfile:
+    year = AcademicYear.objects.get(pk=year_id, is_void=False)
+    section = Section.objects.get(pk=section_id, is_void=False, classroom__is_void=False)
+    person = create_person(data)
+    return enrol_person(person, year, section, number)
+
+
+@transaction.atomic
+def enrol_person(
+    person: Person,
+    year: AcademicYear,
+    section: Section,
+    number: str | None = None,
+) -> StudentProfile:
+    TenantSetting.objects.get_or_create(
+        key="id-admission",
+        defaults={"value": {"prefix": "ADM", "format": "{prefix}-{year}-{seq:04d}"}},
+    )
+    add_role(person.pk, PersonRole.Kind.STUDENT)
+    student = StudentProfile.objects.create(
+        person=person, number=number or next_identifier("admission")
+    )
+    Enrollment.objects.create(student=student, academic_year=year, section=section)
+    return student
+
+
+def promotion_preview(
+    source_id: UUID,
+    target_id: UUID,
+    section_id: UUID,
+    excluded: list[UUID],
+) -> dict[str, list[UUID]]:
+    source = AcademicYear.objects.get(pk=source_id, is_void=False)
+    target = AcademicYear.objects.get(pk=target_id, is_void=False)
+    if target.starts_on <= source.ends_on:
+        raise ValidationError(_("Choose a later academic year."))
+    source_rows = list(
+        Enrollment.objects.filter(
+            academic_year=source,
+            section_id=section_id,
+            is_void=False,
+            student__is_void=False,
+            student__status=StudentProfile.Status.ACTIVE,
+        )
+        .order_by("id")
+        .values_list("student_id", flat=True)
+    )
+    already = set(
+        Enrollment.objects.filter(
+            academic_year=target, is_void=False, student_id__in=source_rows
+        ).values_list("student_id", flat=True)
+    )
+    exceptions = set(excluded) | already
+    return {
+        "eligible": [pk for pk in source_rows if pk not in exceptions],
+        "skipped": [pk for pk in source_rows if pk in exceptions],
+    }
+
+
+@transaction.atomic
+def promote(
+    *,
+    source_id: UUID,
+    target_id: UUID,
+    section_id: UUID,
+    next_section_id: UUID,
+    excluded: list[UUID],
+) -> PromotionBatch:
+    target = AcademicYear.objects.select_for_update().get(pk=target_id, is_void=False)
+    source_section = Section.objects.select_related("classroom").get(pk=section_id, is_void=False)
+    next_section = Section.objects.select_related("classroom").get(
+        pk=next_section_id, is_void=False
+    )
+    if (
+        source_section.classroom.program_id != next_section.classroom.program_id
+        or next_section.classroom.order != source_section.classroom.order + 1
+    ):
+        raise ValidationError(_("The destination must be the next class in the same program."))
+    rows = promotion_preview(source_id, target_id, section_id, excluded)
+    if not rows["eligible"]:
+        raise ValidationError(_("There are no eligible students to promote."))
+    batch = PromotionBatch.objects.create(
+        source_id=source_id,
+        target=target,
+        source_section=source_section,
+        target_section=next_section,
+    )
+    for key in rows["eligible"]:
+        enrollment = Enrollment.objects.create(
+            student_id=key, academic_year=target, section=next_section
+        )
+        PromotionEntry.objects.create(
+            batch=batch, enrollment=enrollment, initial_version=enrollment.version
+        )
+    return batch
+
+
+@transaction.atomic
+def rollback_promotion(batch_id: UUID) -> PromotionBatch:
+    batch = PromotionBatch.objects.select_for_update().get(pk=batch_id, is_void=False)
+    if batch.rolled_back:
+        return batch
+    for item in batch.entries.filter(is_void=False):
+        enrollment = Enrollment.objects.select_for_update().get(pk=item.enrollment_id)
+        if enrollment.is_void or enrollment.version != item.initial_version:
+            raise ValidationError(_("An enrollment changed after promotion."))
+        enrollment.is_void = True
+        enrollment.save()
+        item.is_void = True
+        item.save()
+    batch.rolled_back = True
+    batch.save()
+    return batch
+
+
+@transaction.atomic
+def link_guardian(
+    student_id: UUID,
+    person_id: UUID,
+    membership_id: UUID | None = None,
+    *,
+    primary: bool = False,
+    can_pickup: bool = False,
+) -> GuardianLink:
+    student = StudentProfile.objects.select_for_update().get(pk=student_id, is_void=False)
+    person = Person.objects.get(pk=person_id, is_void=False)
+    if person.pk == student.person_id:
+        raise ValidationError(_("A student cannot be their own guardian."))
+    account = (
+        Membership.objects.get(pk=membership_id, is_void=False).user_id if membership_id else None
+    )
+    if (
+        primary
+        and GuardianLink.objects.filter(student=student, is_primary=True, is_void=False).exists()
+    ):
+        raise ValidationError(_("This student already has a primary guardian."))
+    relation, _created = PersonRelation.objects.get_or_create(
+        person=person,
+        related_person_id=student.person_id,
+        kind=PersonRelation.Kind.GUARDIAN,
+        is_void=False,
+    )
+    add_role(person.pk, PersonRole.Kind.GUARDIAN)
+    return GuardianLink.objects.create(
+        student=student,
+        relation=relation,
+        account_id=account,
+        is_primary=primary,
+        can_pickup=can_pickup,
+    )

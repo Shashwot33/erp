@@ -1,0 +1,15 @@
+{% load i18n %}
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{% translate "Transfer certificate" %}</title>
+<style>body { font-family: "Noto Sans Devanagari", sans-serif; }</style></head>
+<body>
+<h1>{% translate "Transfer certificate" %}</h1>
+<dl>
+<dt>{% translate "Student" %}</dt><dd>{{ student.person.first_name }} {{ student.person.last_name }}</dd>
+<dt>{% translate "Admission number" %}</dt><dd>{{ student.number }}</dd>
+<dt>{% translate "Date" %}</dt><dd>{{ issued_on|date:"Y-m-d" }}</dd>
+<dt>{% translate "Reason" %}</dt><dd>{{ reason }}</dd>
+</dl>
+</body>
+</html>

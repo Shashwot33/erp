@@ -1,0 +1,230 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+
+import { action, control } from "./controls";
+import type { RequestApi } from "./useSession";
+
+type Page<T> = { count: number; results: T[] };
+type Named = { id: string; name: string };
+type Section = Named & { class_name: string };
+type Student = {
+  id: string; number: string; first_name: string; last_name: string; dob: string | null; status: string;
+};
+type Stage = "new" | "applied" | "accepted" | "declined" | "admitted";
+type Inquiry = { id: string; first_name: string; last_name: string; contact: string; stage: Stage; application_id: string | null };
+const stages: Stage[] = ["new", "applied", "accepted", "declined", "admitted"];
+
+function formValues(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  return Object.fromEntries(new FormData(event.currentTarget));
+}
+
+function YearSetup({ request }: { request: RequestApi }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<"year" | "class">("year");
+  const cache = useQueryClient();
+  const save = useMutation({
+    mutationFn: ({ path, values }: { path: string; values: object }) => request(path, values),
+    onSuccess: (_, input) => {
+      void cache.invalidateQueries({ queryKey: ["school", input.path] });
+      if (input.path === "academic-years/") setStep("class");
+    },
+  });
+
+  return (
+    <section className="max-w-xl rounded-lg border border-border bg-background p-6">
+      <h2 className="text-xl font-semibold">{t("academicSetup")}</h2>
+      <div className="mt-4 flex gap-2">
+        <button className={control} aria-pressed={step === "year"} onClick={() => setStep("year")}>{t("academicYear")}</button>
+        <button className={control} aria-pressed={step === "class"} onClick={() => setStep("class")}>{t("classSetup")}</button>
+      </div>
+      {step === "year" ? (
+        <form className="mt-5 grid gap-4" onSubmit={(event) => save.mutate({ path: "academic-years/", values: { ...formValues(event), active: true } })}>
+          <label className="grid gap-2">{t("academicYear")}<input name="name" className={control} required /></label>
+          <label className="grid gap-2">{t("startsOn")}<input name="starts_on" type="date" className={control} required /></label>
+          <label className="grid gap-2">{t("endsOn")}<input name="ends_on" type="date" className={control} required /></label>
+          <label className="grid gap-2">{t("calendar")}<select name="calendar" className={control}><option>BS</option><option>AD</option></select></label>
+          <button className={action} disabled={save.isPending}>{t("save")}</button>
+        </form>
+      ) : (
+        <form className="mt-5 grid gap-4" onSubmit={(event) => {
+          const data = formValues(event);
+          save.mutate({ path: "sections/", values: {
+            name: data.name, program: data.program, order: Number(data.order),
+            sections: String(data.sections).split(",").map((value) => value.trim()).filter(Boolean),
+          } });
+        }}>
+          <label className="grid gap-2">{t("program")}<input name="program" className={control} required /></label>
+          <label className="grid gap-2">{t("className")}<input name="name" className={control} required /></label>
+          <label className="grid gap-2">{t("classOrder")}<input name="order" className={control} type="number" min="1" required /></label>
+          <label className="grid gap-2">{t("sectionsCsv")}<input name="sections" className={control} required /></label>
+          <button className={action} disabled={save.isPending}>{t("save")}</button>
+        </form>
+      )}
+      {save.isError && <p role="alert" className="mt-3 text-red-700">{t("requestFailed")}</p>}
+      {save.isSuccess && <p role="status" className="mt-3">{t("saved")}</p>}
+    </section>
+  );
+}
+
+function AdmissionPipeline({ request }: { request: RequestApi }) {
+  const { t } = useTranslation();
+  const cache = useQueryClient();
+  const [selected, setSelected] = useState<Inquiry | null>(null);
+  const inquiries = useQuery({ queryKey: ["school", "inquiries/"], queryFn: () => request<Page<Inquiry>>("inquiries/"), retry: false });
+  const years = useQuery({ queryKey: ["school", "academic-years/"], queryFn: () => request<Page<Named>>("academic-years/"), retry: false });
+  const sections = useQuery({ queryKey: ["school", "sections/"], queryFn: () => request<Page<Section>>("sections/"), retry: false });
+  const forms = useQuery({ queryKey: ["school", "application-forms/"], queryFn: () => request<Page<Named>>("application-forms/"), retry: false });
+  const save = useMutation({
+    mutationFn: ({ path, values }: { path: string; values?: object }) => request(path, values, "POST"),
+    onSuccess: () => { setSelected(null); void cache.invalidateQueries({ queryKey: ["school"] }); },
+  });
+
+  return (
+    <section>
+      <h2 className="text-xl font-semibold">{t("admissions")}</h2>
+      <form className="my-4 flex flex-wrap gap-2" onSubmit={(event) => {
+        const data = formValues(event);
+        save.mutate({ path: "inquiries/", values: data });
+      }}>
+        <input aria-label={t("first_name")} placeholder={t("first_name")} name="first_name" className={control} required />
+        <input aria-label={t("last_name")} placeholder={t("last_name")} name="last_name" className={control} required />
+        <input aria-label={t("contact")} placeholder={t("contact")} name="contact" className={control} required />
+        <button className={action} disabled={save.isPending}>{t("addInquiry")}</button>
+      </form>
+      <div className="my-5 grid gap-3 lg:grid-cols-5">
+        {stages.map((stage) => (
+          <section key={stage} className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <h3 className="text-sm font-semibold">{t(`stage_${stage}`)}</h3>
+            {inquiries.data?.results.filter((item) => item.stage === stage).map((item) => (
+              <button key={item.id} type="button" className="mt-2 block w-full rounded-md bg-muted p-2 text-left text-sm" onClick={() => setSelected(item)}>
+                {item.first_name} {item.last_name}
+              </button>
+            ))}
+          </section>
+        ))}
+      </div>
+      {selected && (
+        <article className="rounded-lg border border-border bg-background p-5">
+          <h3 className="font-semibold">{selected.first_name} {selected.last_name}</h3>
+          {selected.stage === "new" && (
+            <>
+              {!forms.data?.results.length && <button className={control} onClick={() => save.mutate({
+                path: "application-forms/", values: { name: t("basicApplication"), schema: { type: "object" } },
+              })}>{t("createApplicationForm")}</button>}
+              <form className="mt-3 flex flex-wrap gap-2" onSubmit={(event) => {
+                const values = formValues(event);
+                save.mutate({ path: "applications/", values: { ...values, inquiry_id: selected.id, fields: {} } });
+              }}>
+                <select name="form_id" className={control} aria-label={t("applicationForm")} required>
+                  <option value="">{t("applicationForm")}</option>
+                  {forms.data?.results.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+                <select name="year_id" className={control} aria-label={t("academicYear")} required>
+                  <option value="">{t("academicYear")}</option>
+                  {years.data?.results.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+                <select name="section_id" className={control} aria-label={t("section")} required>
+                  <option value="">{t("section")}</option>
+                  {sections.data?.results.map((item) => <option key={item.id} value={item.id}>{item.class_name} · {item.name}</option>)}
+                </select>
+                <button className={action} disabled={save.isPending}>{t("submitApplication")}</button>
+              </form>
+            </>
+          )}
+          {selected.stage === "applied" && selected.application_id && (
+            <div className="mt-3 flex gap-2">
+              <button className={action} disabled={save.isPending} onClick={() => save.mutate({ path: `applications/${selected.application_id}/decision/`, values: { accepted: true } })}>{t("accept")}</button>
+              <button className={control} disabled={save.isPending} onClick={() => save.mutate({ path: `applications/${selected.application_id}/decision/`, values: { accepted: false } })}>{t("decline")}</button>
+            </div>
+          )}
+          {selected.stage === "accepted" && selected.application_id && (
+            <button className={action} disabled={save.isPending} onClick={() => save.mutate({ path: `applications/${selected.application_id}/admit/` })}>{t("admit")}</button>
+          )}
+        </article>
+      )}
+      {(inquiries.isError || save.isError) && <p role="alert" className="mt-4 text-red-700">{t("requestFailed")}</p>}
+    </section>
+  );
+}
+
+function Students({ request }: { request: RequestApi }) {
+  const { t } = useTranslation();
+  const [term, setTerm] = useState("");
+  const [status, setStatus] = useState("");
+  const [student, setStudent] = useState<Student | null>(null);
+  const [tab, setTab] = useState<"profile" | "guardians" | "documents" | "attendance" | "fees">("profile");
+  const students = useQuery({
+    queryKey: ["school", "students", term, status],
+    queryFn: () => request<Page<Student>>(`students/?${new URLSearchParams({ q: term, status })}`),
+    retry: false,
+  });
+  const related = useQuery({
+    queryKey: ["school", "student", student?.id, tab],
+    queryFn: () => request<{ id: string; title?: string; first_name?: string; last_name?: string }[]>(`students/${student?.id}/${tab}/`),
+    enabled: Boolean(student) && (tab === "guardians" || tab === "documents"),
+    retry: false,
+  });
+
+  if (student) return (
+    <section className="rounded-lg border border-border bg-background p-5">
+      <button className={control} onClick={() => setStudent(null)}>{t("back")}</button>
+      <h2 className="mt-4 text-xl font-semibold">{student.first_name} {student.last_name}</h2>
+      <div className="my-4 flex flex-wrap gap-2">
+        {(["profile", "guardians", "documents", "attendance", "fees"] as const).map((item) => (
+          <button key={item} className={control} aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>
+        ))}
+      </div>
+      {tab === "profile" && <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("admissionNumber")}</dt><dd>{student.number}</dd><dt>{t("dob")}</dt><dd>{student.dob || t("unspecified")}</dd><dt>{t("status")}</dt><dd>{t(`student_${student.status}`)}</dd></dl>}
+      {(tab === "guardians" || tab === "documents") && (
+        related.isError ? <p role="alert">{t("requestFailed")}</p> : related.data?.length
+          ? <ul>{related.data.map((item) => <li key={item.id}>{item.title || `${item.first_name} ${item.last_name}`}</li>)}</ul>
+          : <p>{t("emptyRecords")}</p>
+      )}
+      {(tab === "attendance" || tab === "fees") && <p>{t("emptyRecords")}</p>}
+    </section>
+  );
+
+  return (
+    <section className="rounded-lg border border-border bg-background p-5">
+      <h2 className="text-xl font-semibold">{t("students")}</h2>
+      <div className="my-4 flex flex-wrap gap-2">
+        <input aria-label={t("searchPeople")} placeholder={t("searchPeople")} className={control} value={term} onChange={(event) => setTerm(event.target.value)} />
+        <select aria-label={t("status")} className={control} value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">{t("allStatuses")}</option>
+          {["active", "transferred", "graduated", "dropped"].map((item) => <option key={item} value={item}>{t(`student_${item}`)}</option>)}
+        </select>
+      </div>
+      {students.isError && <p role="alert">{t("requestFailed")}</p>}
+      {students.isSuccess && (
+        students.data.results.length
+          ? <ul className="divide-y divide-border">{students.data.results.map((row) => (
+              <li key={row.id} className="flex justify-between gap-3 py-3">
+                <button className="text-primary underline" onClick={() => { setStudent(row); setTab("profile"); }}>{row.first_name} {row.last_name}</button>
+                <span className="text-sm">{row.number}</span>
+              </li>
+            ))}</ul>
+          : <p>{t("emptyRecords")}</p>
+      )}
+    </section>
+  );
+}
+
+export function School({ request }: { request: RequestApi }) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState<"students" | "admissions" | "academicSetup">("students");
+  const schoolRequest: RequestApi = (path, data, method) => request(`school/${path}`, data, method);
+  return (
+    <div>
+      <nav className="mb-5 flex flex-wrap gap-2" aria-label={t("school")}>
+        {(["students", "admissions", "academicSetup"] as const).map((item) => (
+          <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
+        ))}
+      </nav>
+      {page === "students" && <Students request={schoolRequest} />}
+      {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
+      {page === "academicSetup" && <YearSetup request={schoolRequest} />}
+    </div>
+  );
+}

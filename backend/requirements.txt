@@ -13,3 +13,4 @@ nepali-datetime==1.0.8.5
 django-storages[s3]>=1.14,<2
 weasyprint>=66,<70
 openpyxl>=3.1,<4
+jsonschema>=4,<5
