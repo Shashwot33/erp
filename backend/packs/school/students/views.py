@@ -4,6 +4,8 @@ from uuid import UUID
 from django.core.files.storage import storages
 from django.db import transaction
 from django.db.models import QuerySet
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
@@ -19,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from packs.school.academics.views import IdOutput
-from packs.school.students import accounts, records, selectors, services
+from packs.school.students import accounts, id_cards, records, selectors, services
 from packs.school.students.documents import attach_document, certificate_key, expiring_documents
 from packs.school.students.imports import import_students
 from packs.school.students.models import (
@@ -149,6 +151,7 @@ class StudentRecordOutput(InputSerializer):
     results = RecordExamOutput(many=True)
     history = RecordHistoryOutput(many=True)
     can_manage_wallet_card = serializers.BooleanField()
+    can_print_id = serializers.BooleanField()
 
 
 class StudentRecord(APIView):
@@ -160,6 +163,11 @@ class StudentRecord(APIView):
         user = cast(User, request.user)
         profile = selectors.visible_students(user).get(pk=student_id)
         summary = records.student_record(user, profile)
+        summary["can_print_id"] = (
+            profile.status == StudentProfile.Status.ACTIVE
+            and has_permission(user, "school.students.print_id")
+            and id_cards.enabled()
+        )
         summary["can_manage_wallet_card"] = (
             has_permission(user, "school.wallet.card_manage")
             and profile.status == StudentProfile.Status.ACTIVE
@@ -168,6 +176,31 @@ class StudentRecord(APIView):
         )
         record("read_sensitive", "school_students.studentprofile", student_id)
         return Response(StudentRecordOutput(summary).data)
+
+
+class StudentIdCardsInput(InputSerializer):
+    student_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=40)
+    layout = serializers.ChoiceField(choices=("card", "sheet"), default="card")
+    language = serializers.ChoiceField(choices=("en", "ne"), default="en")
+
+
+class StudentIdCards(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.students.print_id"
+
+    @extend_schema(
+        request=StudentIdCardsInput, responses={(200, "application/pdf"): OpenApiTypes.BINARY}
+    )
+    def post(self, request: Request) -> HttpResponse:
+        content = id_cards.student_cards(**data_for(StudentIdCardsInput, request))
+        return HttpResponse(
+            content,
+            content_type="application/pdf",
+            headers={
+                "Content-Disposition": 'attachment; filename="student-id-cards.pdf"',
+                "Cache-Control": "no-store",
+            },
+        )
 
 
 class StudentDepartureInput(InputSerializer):

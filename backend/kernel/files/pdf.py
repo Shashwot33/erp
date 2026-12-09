@@ -9,11 +9,16 @@ from kernel.accounts.models import User
 from kernel.files.models import FileAsset
 
 
+def render_pdf(template: str, context: dict[str, Any]) -> bytes:
+    from weasyprint import HTML  # type: ignore[import-untyped]
+
+    content: bytes = HTML(string=render_to_string(template, context)).write_pdf()
+    return content
+
+
 def pdf_asset(
     *, owner: User, key: str, name: str, template: str, context: dict[str, Any]
 ) -> FileAsset:
-    from weasyprint import HTML  # type: ignore[import-untyped]
-
     existing = FileAsset.objects.filter(key=key, is_void=False).first()
     if existing:
         return existing
@@ -22,7 +27,7 @@ def pdf_asset(
         with storage.open(key) as stream:
             content = stream.read()
     else:
-        content = HTML(string=render_to_string(template, context)).write_pdf()
+        content = render_pdf(template, context)
         storage.save(key, ContentFile(content))
     return FileAsset.objects.create(
         owner=owner,

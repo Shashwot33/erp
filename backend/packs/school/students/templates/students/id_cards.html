@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <style>
+    {% if single %}@page { size: 85.60mm 53.98mm; margin: 0; }
+    {% else %}@page { size: A4; margin: 12mm; }{% endif %}
+    body { margin: 0; font-family: "Noto Sans Devanagari", sans-serif; color: #0f172a; }
+    .sheet { display: grid; grid-template-columns: repeat({% if single %}1{% else %}2{% endif %}, 85.60mm); }
+    .sheet + .sheet { break-before: page; }
+    .card { box-sizing: border-box; width: 85.60mm; height: 53.98mm; border: .2mm solid #0f172a; overflow: hidden; }
+    .header { background: #0f172a; color: white; padding: 4mm 5mm 3mm; min-height: 15mm; }
+    .school { font-size: 11pt; font-weight: bold; overflow-wrap: anywhere; }
+    .title { margin-top: 1mm; font-size: 8pt; }
+    .details { padding: 3mm 5mm; overflow-wrap: anywhere; }
+    .student { margin: 0 0 2mm; font-size: 12pt; }
+    .number { margin: 0; font-size: 9pt; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+{% for page in pages %}
+  <div class="sheet">
+  {% for student in page %}
+    <article class="card">
+      <header class="header"><div class="school">{{ school }}</div><div class="title">{{ heading }}</div></header>
+      <div class="details">
+        <p class="student">{% if language == "ne" and student.person.first_name_ne and student.person.last_name_ne %}{{ student.person.first_name_ne }} {{ student.person.last_name_ne }}{% else %}{{ student.person.first_name }} {{ student.person.last_name }}{% endif %}</p>
+        <p class="number">{{ number_label }} · {{ student.number }}</p>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+{% endfor %}
+</body>
+</html>

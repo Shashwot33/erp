@@ -172,7 +172,7 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
   );
 }
 
-function Students({ request, rootRequest }: { request: RequestApi; rootRequest: RequestApi }) {
+function Students({ request, rootRequest, download }: { request: RequestApi; rootRequest: RequestApi; download?: (path: string, data: unknown) => Promise<Blob> }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
@@ -227,7 +227,7 @@ function Students({ request, rootRequest }: { request: RequestApi; rootRequest: 
           : <p>{t("emptyRecords")}</p>
       )}
       {(tab === "profile" || tab === "attendance" || tab === "fees") && (
-        <Suspense fallback={<p role="status">{t("loading")}</p>}><StudentRecordPanel student={student.id} tab={tab} request={request} /></Suspense>
+        <Suspense fallback={<p role="status">{t("loading")}</p>}><StudentRecordPanel student={student.id} tab={tab} request={request} download={download} /></Suspense>
       )}
     </section>
   );
@@ -282,7 +282,7 @@ export function School({
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
-      {page === "students" && <Students request={schoolRequest} rootRequest={request} />}
+      {page === "students" && <Students request={schoolRequest} rootRequest={request} download={download} />}
       {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
       {page === "attendance" && <AttendanceBoard request={request} />}

@@ -13,12 +13,16 @@ test("opens a student record with attendance and fee balance", async ({ page }) 
         json: { results: [{ id: "student", first_name: "Demo", last_name: "Learner", number: "EXAMPLE-1", status: "active" }] },
       });
     }
+    if (path.endsWith("/students/id-cards/")) {
+      expect(route.request().postDataJSON()).toEqual({ student_ids: ["student"], layout: "card", language: "en" });
+      return route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" });
+    }
     if (path.endsWith("/record/")) {
       return route.fulfill({
         json: {
           academic_year: "Example year", class_name: "Grade 7", section: "A",
           attendance: { present: 18, absent: 2 }, fee_balance_paisa: "12500000",
-          results: [], history: [],
+          results: [], history: [], can_print_id: true,
         },
       });
     }
@@ -31,6 +35,9 @@ test("opens a student record with attendance and fee balance", async ({ page }) 
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Demo Learner" }).click();
   await expect(page.getByText("Example year · Grade 7 · A")).toBeVisible();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download student ID card" }).click();
+  expect((await downloaded).suggestedFilename()).toBe("student-id-card.pdf");
   const panel = page.getByRole("main");
   await panel.getByRole("button", { name: "Attendance", exact: true }).last().click();
   await expect(panel.getByRole("heading", { name: "Attendance this month" })).toBeVisible();

@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q08 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q09 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -56,6 +56,10 @@ Card checkout now records itemized purchases, adjusts stock and debits the prepa
 The family wallet shows prepaid purchases itemized within the selected BS month. It supports an authorized CSV export and audits reads. Existing prepaid activity remains informational. Verified 81 backend tests, 15 browser tests, both builds and the live demo statement. See [ADR 0024](adr/0024-prepaid-wallet-statement.md).
 
 Credit and postpaid invoice integration, reversals and dispute handling, and invoice PDF and email remain open.
+
+## Q08 ID cards · IN PROGRESS
+
+Added audited student ID printing as a single CR80 PDF and batch A4 sheets through the API. Verified PDF dimensions, the live demo download, and 15 browser tests. Configurable front and back templates, staff cards, consent-aware photos, print queue, larger batches and card verification remain open. See [ADR 0025](adr/0025-student-id-printing.md).
 
 ## Resume and ordering
 

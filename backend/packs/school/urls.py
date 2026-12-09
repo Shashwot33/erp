@@ -9,6 +9,7 @@ from packs.school.students import views as students
 from packs.school.wallet.views import BlockCard, CashTopup, IssueCard
 
 urlpatterns = [
+    path("students/id-cards/", students.StudentIdCards.as_view(), name="school-student-id-cards"),
     path("pos/shops/<uuid:shop_id>/checkout/", shop.Checkout.as_view(), name="school-pos-checkout"),
     path(
         "students/<uuid:student_id>/wallet/cards/",
