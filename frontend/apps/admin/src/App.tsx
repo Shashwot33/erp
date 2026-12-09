@@ -18,11 +18,11 @@ const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
   teacher: ["teacherTools", "attendance", "exams"],
   admin: schoolPages,
   super_admin: schoolPages,
-  principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
+  principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "cameraRegistry"],
   coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
   accountant: ["finance", "fees"],
   canteen_vendor: [],
-  gate_operator: [],
+  gate_operator: ["cameraRegistry"],
   nurse: [],
   receptionist: [],
 };

@@ -55,7 +55,7 @@ test("each staff role has its own landing and the switcher remembers it", async 
   for (const [role, landing] of [
     ["admin", "Students"], ["principal", "Students"], ["coordinator", "Students"],
     ["accountant", "Finance"], ["super_admin", "Pilot tools"],
-    ["canteen_vendor", "Canteen POS"], ["gate_operator", "Demo profile"],
+    ["canteen_vendor", "Canteen POS"], ["gate_operator", "Cameras"],
     ["nurse", "Demo profile"], ["receptionist", "Demo profile"],
   ] as const) {
     await picker.selectOption(role);

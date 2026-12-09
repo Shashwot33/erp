@@ -9,6 +9,7 @@ import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./Schoo
 import type { RequestApi } from "./useSession";
 import { TeacherTools } from "./TeacherTools";
 
+const CameraRegistry = lazy(() => import("./CameraRegistry").then((module) => ({ default: module.CameraRegistry })));
 const StudentRecordPanel = lazy(() => import("./StudentRecordPanel").then((module) => ({ default: module.StudentRecordPanel })));
 const SchoolDirectory = lazy(() => import("./SchoolDirectory").then((module) => ({ default: module.SchoolDirectory })));
 const StudentDocuments = lazy(() => import("./StudentDocuments").then((module) => ({ default: module.StudentDocuments })));
@@ -257,7 +258,7 @@ function Students({ request, rootRequest, download }: { request: RequestApi; roo
   );
 }
 
-export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity", "schoolDirectory"] as const;
+export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity", "schoolDirectory", "cameraRegistry"] as const;
 export type SchoolPage = typeof schoolPages[number];
 
 export function School({
@@ -295,6 +296,7 @@ export function School({
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
       {page === "schoolDirectory" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolDirectory request={request} download={download} /></Suspense>}
+      {page === "cameraRegistry" && <Suspense fallback={<p role="status">{t("loading")}</p>}><CameraRegistry request={request} /></Suspense>}
       {page === "schoolIdentity" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolIdentity request={schoolRequest} /></Suspense>}
       {page === "teacherTools" && <TeacherTools request={request} />}
     </div>

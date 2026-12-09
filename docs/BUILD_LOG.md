@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q11 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q12 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -72,6 +72,12 @@ Cross-channel fallback, weekly caps, provider-specific delivery handling and an 
 Added tenant-scoped buses, operators, rider assignments, trip start and finish, and authenticated coordinate reporting. The family portal shows only the assigned bus, flags stale positions and clears the display after the trip. Verified 84 backend tests, 16 Playwright tests, both builds, and the demo with one assigned and one unassigned child. See [ADR 0027](adr/0027-assigned-bus-position.md).
 
 Signed GPS hardware ingestion, route and stop management, map and ETA, trip history, boarding notifications and simulator work remain open.
+
+## Q11 CCTV · IN PROGRESS
+
+Added a tenant-scoped camera inventory with encrypted RTSP connection settings, role-based access and audit events. Admin and Owner can register cameras, while Principal and Gate Operator can read the inventory. Verified 85 backend tests, 16 browser tests, both builds and the Gate Operator demo. See [ADR 0028](adr/0028-cctv-camera-registry.md).
+
+Stream conversion, signed playback, camera health monitoring, snapshots and retention controls remain open.
 
 ## Resume and ordering
 

@@ -101,7 +101,7 @@ def test_seeded_school_roles_follow_default_deny() -> None:
         "principal": {"school.exams.manage"},
         "coordinator": {"school.attendance.manage"},
         "nurse": set(),
-        "gate_operator": set(),
+        "gate_operator": {"school.cctv.read"},
         "canteen_vendor": {"school.shop.read", "school.shop.checkout"},
     }
     with tenant_scope(tenant.pk):
