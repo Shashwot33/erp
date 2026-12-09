@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q17 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q18 is queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -106,6 +106,12 @@ Blueprint-driven selection, question editing and taxonomy, import, DOCX and live
 ## Q16 Role experience and design · IN PROGRESS
 
 Added persistent system, light and dark appearance selection in the administration and family portals. Verified 18 browser tests and both frontend builds. Documented navigation paths for 20 demo workflows in [UX audit](ux-audit.md). Wider accessibility review, full localization checks and reference screenshots remain open.
+
+## Q17 Release hardening · IN PROGRESS
+
+Added PostgreSQL policy checks for 15 feature tables and append-only policy and trigger checks for wallet transactions, purchases, purchase lines and gate scans. A local restore into a disposable database matched 92 applied migrations, two tenants and record counts across six feature tables. The restored gate table retained forced RLS. Verified 90 backend tests, 18 Playwright tests and both builds.
+
+[Threat model](threat-model.md), [release blockers](release-blockers.md) and [performance scope](performance.md) document the current controls and remaining pilot validation. Staging restore, load benchmarks and the full query budget review remain open.
 
 ## Resume and ordering
 
