@@ -8,6 +8,7 @@ import { NotificationPreferences } from "./NotificationPreferences";
 import { HomeworkSubmission } from "./HomeworkSubmission";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
+import { WalletPanel } from "./WalletPanel";
 
 type FamilyRole = "parent" | "student";
 
@@ -18,7 +19,7 @@ async function startDemo(role: FamilyRole): Promise<Account> {
 }
 
 const base = "school/portal/";
-const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
+const tabs = ["overview", "fees", "wallet", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
 type Tab = typeof tabs[number];
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
@@ -297,6 +298,7 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
       {tab === "overview" && summary.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
       {tab === "fees" && <Fees key={child.id} path={path} account={account} request={request} />}
       {tab === "results" && <Results path={path} account={account} request={request} />}
+      {tab === "wallet" && <WalletPanel path={path} account={account} request={request} />}
       {(tab === "notices" || tab === "homework") && <Notices path={path} account={account} request={request} type={tab} />}
       {tab === "leave" && <Leave key={child.id} path={path} request={request} />}
       {tab === "messages" && <Messages key={child.id} path={path} student={child.id} account={account} request={request} />}

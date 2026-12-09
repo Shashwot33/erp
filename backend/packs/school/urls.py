@@ -5,8 +5,14 @@ from packs.school.admissions import views as admissions
 from packs.school.identity import views as identity
 from packs.school.students import directory_views
 from packs.school.students import views as students
+from packs.school.wallet.views import CashTopup
 
 urlpatterns = [
+    path(
+        "students/<uuid:student_id>/wallet/cash-topups/",
+        CashTopup.as_view(),
+        name="school-wallet-cash-topup",
+    ),
     path(
         "records/staff/<uuid:person_id>/account/",
         directory_views.StaffAccount.as_view(),

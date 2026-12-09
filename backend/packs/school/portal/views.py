@@ -39,6 +39,8 @@ from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
 from packs.school.students.views import StudentOutput
+from packs.school.wallet import selectors as wallet_selectors
+from packs.school.wallet.views import TopupOutput
 
 
 class FamilyView(APIView):
@@ -47,6 +49,32 @@ class FamilyView(APIView):
 
     def selected(self, request: Request, student_id: UUID) -> Any:
         return selectors.child(cast(User, request.user), student_id)
+
+
+class FamilyWalletOutput(InputSerializer):
+    enabled = serializers.BooleanField()
+    balance_tokens = serializers.CharField()
+    topups = TopupOutput(many=True)
+
+
+class FamilyWallet(FamilyView):
+    @extend_schema(responses=FamilyWalletOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        if not wallet_selectors.enabled():
+            return Response({"enabled": False, "balance_tokens": "0", "topups": []})
+        record("read_sensitive", "school_wallet.wallet", student.pk)
+        wallet = wallet_selectors.wallet_for(student)
+        if wallet is None:
+            return Response({"enabled": True, "balance_tokens": "0", "topups": []})
+        history = TopupOutput(wallet_selectors.recent_topups(wallet), many=True)
+        return Response(
+            {
+                "enabled": True,
+                "balance_tokens": str(wallet.balance_tokens),
+                "topups": history.data,
+            }
+        )
 
 
 class PortalDeliveryPreferencesInput(InputSerializer):

@@ -9,6 +9,7 @@ urlpatterns = [
         name="portal-delivery-preferences",
     ),
     path("children/", views.Children.as_view(), name="portal-children"),
+    path("children/<uuid:student_id>/wallet/", views.FamilyWallet.as_view(), name="portal-wallet"),
     path(
         "children/<uuid:student_id>/dashboard/", views.Dashboard.as_view(), name="portal-dashboard"
     ),

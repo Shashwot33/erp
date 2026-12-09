@@ -32,13 +32,19 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q05 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q06 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
 Students can submit text to the homework for their current enrollment. Teachers can accept late work and review submissions for their assigned classes. Guardians see submission status. Verified 77 backend tests, 14 browser tests, both builds and the demo student form. See [ADR 0020](adr/0020-homework-submission.md).
 
 Paper and file submissions, classroom streams, rubric and quiz grading, and a persistent offline submission queue remain open.
+
+## Q05 Token wallet · IN PROGRESS
+
+Implemented cash top-ups with idempotent receipts, row locking, matched finance journal entries, append-only wallet history and a family balance view. Verified 78 backend and 14 browser tests, both builds and a synthetic 100-token deposit in the local demo. See [ADR 0021](adr/0021-wallet-cash-topup.md).
+
+Cards, spending, credit limits, automated reconciliation and gateway top-ups remain open.
 
 ## Resume and ordering
 
