@@ -7,6 +7,7 @@ ALLOWED_HOSTS = [*ALLOWED_HOSTS, "backend"]
 TENANT_HEADER_ENABLED = True
 AUTH_FAKE_SMS_ENABLED = True
 SCHOOL_FAKE_GATEWAY_ENABLED = True
+SCHOOL_MAILBOX_FAKE_ENABLED = True
 FILE_FAKE_SCANNER_ENABLED = True
 if file_storage["endpoint_url"] is None:
     file_storage.update(

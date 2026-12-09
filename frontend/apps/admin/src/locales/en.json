@@ -232,5 +232,19 @@
   "demoRole_canteen_vendor": "Canteen Vendor",
   "demoRole_gate_operator": "Gate Operator",
   "demoRole_nurse": "Nurse",
-  "demoRole_receptionist": "Receptionist"
+  "demoRole_receptionist": "Receptionist",
+  "schoolIdentity": "School email",
+  "schoolEmailDomain": "School email domain",
+  "schoolMailboxQueue": "Queue unprovisioned accounts",
+  "schoolMailboxQueued": "Accounts queued: {{count}}",
+  "schoolMailboxInitialPassword": "Initial password shown once",
+  "schoolMailboxUnconfigured": "Google Workspace is not configured.",
+  "schoolMailboxStatus_pending": "Pending",
+  "schoolMailboxStatus_created": "Created",
+  "schoolMailboxStatus_failed": "Failed",
+  "schoolMailboxStatus_suspended": "Suspended",
+  "schoolMailboxRetry": "Retry",
+  "schoolMailboxClaim": "Show initial password",
+  "schoolDeparture": "Record departure",
+  "schoolDepartureConfirm": "Confirm departure"
 }

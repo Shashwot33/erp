@@ -37,6 +37,12 @@ def enrol_person(
     section: Section,
     number: str | None = None,
 ) -> StudentProfile:
+    Person.objects.select_for_update().get(pk=person.pk, is_void=False)
+    existing = StudentProfile.objects.filter(person=person, is_void=False).first()
+    if existing:
+        if existing.enrollments.filter(academic_year=year, section=section, is_void=False).exists():
+            return existing
+        raise ValidationError(_("This person already has a student profile."))
     TenantSetting.objects.get_or_create(
         key="id-admission",
         defaults={"value": {"prefix": "ADM", "format": "{prefix}-{year}-{seq:04d}"}},
@@ -181,3 +187,22 @@ def link_guardian(
         is_primary=primary,
         can_pickup=can_pickup,
     )
+
+
+@transaction.atomic
+def end_enrollment(student_id: UUID, status: str) -> StudentProfile:
+    allowed = {
+        StudentProfile.Status.TRANSFERRED,
+        StudentProfile.Status.GRADUATED,
+        StudentProfile.Status.DROPPED,
+    }
+    if status not in allowed:
+        raise ValidationError(_("Select a school departure status."))
+    student = StudentProfile.objects.select_for_update().get(pk=student_id, is_void=False)
+    if student.status == status:
+        return student
+    if student.status != StudentProfile.Status.ACTIVE:
+        raise ValidationError(_("This student has already left the school."))
+    student.status = status
+    student.save()
+    return student

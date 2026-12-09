@@ -99,6 +99,22 @@ class StudentDetail(APIView):
         return Response(StudentOutput(profile).data)
 
 
+class StudentDepartureInput(InputSerializer):
+    status = serializers.ChoiceField(choices=("transferred", "graduated", "dropped"))
+
+
+class StudentDeparture(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.students.manage"
+
+    @extend_schema(request=StudentDepartureInput, responses=StudentOutput)
+    def post(self, request: Request, student_id: UUID) -> Response:
+        student = services.end_enrollment(
+            student_id, data_for(StudentDepartureInput, request)["status"]
+        )
+        return Response(StudentOutput(student).data)
+
+
 class ImportInput(InputSerializer):
     file = serializers.FileField()
     year_id = serializers.UUIDField()

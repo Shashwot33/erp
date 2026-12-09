@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "packs.school.homework",
     "packs.school.portal",
     "packs.school.pilot",
+    "packs.school.identity",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -95,6 +96,7 @@ DEMO_ROLE_SWITCHER = env.bool("DEMO_ROLE_SWITCHER", default=False)
 DEV_ROLE_HOSTS = env.list("DEV_ROLE_HOSTS", default=["localhost", "127.0.0.1", "[::1]"])
 AUTH_FAKE_SMS_ENABLED = False
 SCHOOL_FAKE_GATEWAY_ENABLED = False
+SCHOOL_MAILBOX_FAKE_ENABLED = False
 ONBOARDING_CONTROL_TENANT = env("ONBOARDING_CONTROL_TENANT", default="")
 BACKUP_DATABASE_URL = env("BACKUP_DATABASE_URL", default="")
 RESTORE_DATABASE_URL = env("RESTORE_DATABASE_URL", default="")
@@ -128,6 +130,10 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
 CELERY_BEAT_SCHEDULE = {
+    "school-mailbox-provisioning": {
+        "task": "packs.school.identity.tasks.dispatch_school_mailboxes",
+        "schedule": 60.0,
+    },
     "nightly-postgres-backup": {
         "task": "packs.school.pilot.tasks.nightly_backup",
         "schedule": crontab(hour=1, minute=30),
@@ -210,6 +216,9 @@ SPECTACULAR_SETTINGS = {
 }
 
 TENANT_FEATURE_ROUTES = {
-    **{code: f"/api/v1/school/{code}/" for code in ("attendance", "fees", "exams", "portal")},
+    **{
+        code: f"/api/v1/school/{code}/"
+        for code in ("attendance", "fees", "exams", "portal", "identity")
+    },
     "assistant": "/api/v1/assistant/",
 }

@@ -2,9 +2,22 @@ from django.urls import path
 
 from packs.school.academics import views as academics
 from packs.school.admissions import views as admissions
+from packs.school.identity import views as identity
 from packs.school.students import views as students
 
 urlpatterns = [
+    path("identity/domain/", identity.Domain.as_view(), name="school-identity-domain"),
+    path("identity/queue/", identity.Queue.as_view(), name="school-identity-queue"),
+    path(
+        "identity/queue/<uuid:mailbox_id>/retry/",
+        identity.Retry.as_view(),
+        name="school-identity-retry",
+    ),
+    path(
+        "identity/queue/<uuid:mailbox_id>/claim/",
+        identity.Claim.as_view(),
+        name="school-identity-claim",
+    ),
     path("academic-years/", academics.Years.as_view(), name="school-years"),
     path("sections/", academics.Sections.as_view(), name="school-sections"),
     path("subjects/", academics.Subjects.as_view(), name="school-subjects"),
@@ -41,6 +54,11 @@ urlpatterns = [
         "students/<uuid:student_id>/transfer/",
         students.TransferPdf.as_view(),
         name="school-transfer",
+    ),
+    path(
+        "students/<uuid:student_id>/departure/",
+        students.StudentDeparture.as_view(),
+        name="school-student-departure",
     ),
     path("students/import/", students.StudentImport.as_view(), name="school-student-import"),
     path("promotions/", students.Promotion.as_view(), name="school-promotions"),

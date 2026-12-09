@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 0 | Baseline stabilization | Done |
 | 1 | Demo role switcher | Done |
-| 2 | Automatic school identity | Not started |
+| 2 | Automatic school identity | In progress |
 | 3 | Records and ID cards | Not started |
 | 4 | Cashless wallet | Not started |
 | 5 | Attendance automation | Not started |
@@ -26,6 +26,10 @@ The current assistant branch already includes the migrations, RLS policies, and 
 ## Phase 1
 
 Added development-only demo sign-in from both apps, an idempotent 30-student demo seed, and distinct teacher and family navigation. Production startup refuses the flag and disabling it revokes demo session usage. Run the instructions in [demo-mode.md](demo-mode.md). Ruff, mypy, Import Linter, migrations, OpenAPI, 64 pytest cases, frontend lint, Vitest, both builds, and eight Playwright cases passed locally.
+
+## Phase 2
+
+Reuse the existing tenant-configurable student identifier. Build a tenant-scoped mailbox provisioning queue with a database-backed fake service, claim-once credentials, and suspension on school departure. Google Workspace activation depends on verified school credentials.
 
 ## Running and resuming
 

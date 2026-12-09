@@ -232,5 +232,19 @@
   "demoRole_canteen_vendor": "क्यान्टिन विक्रेता",
   "demoRole_gate_operator": "गेट सञ्चालक",
   "demoRole_nurse": "नर्स",
-  "demoRole_receptionist": "स्वागत कर्मचारी"
+  "demoRole_receptionist": "स्वागत कर्मचारी",
+  "schoolIdentity": "विद्यालय इमेल",
+  "schoolEmailDomain": "विद्यालयको इमेल डोमेन",
+  "schoolMailboxQueue": "बाँकी खाताहरू लाममा राख्नुहोस्",
+  "schoolMailboxQueued": "लाममा भएका खाता: {{count}}",
+  "schoolMailboxInitialPassword": "एक पटक देखाइने सुरुको पासवर्ड",
+  "schoolMailboxUnconfigured": "Google Workspace सेट गरिएको छैन।",
+  "schoolMailboxStatus_pending": "बाँकी",
+  "schoolMailboxStatus_created": "बनाइएको",
+  "schoolMailboxStatus_failed": "असफल",
+  "schoolMailboxStatus_suspended": "निलम्बित",
+  "schoolMailboxRetry": "फेरि प्रयास गर्नुहोस्",
+  "schoolMailboxClaim": "सुरुको पासवर्ड देखाउनुहोस्",
+  "schoolDeparture": "विद्यार्थीको बिदाइ दर्ता गर्नुहोस्",
+  "schoolDepartureConfirm": "बिदाइ पुष्टि गर्नुहोस्"
 }

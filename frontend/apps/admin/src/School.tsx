@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { action, control } from "./controls";
@@ -8,6 +8,8 @@ import { FinanceDesk } from "./FinanceDesk";
 import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./SchoolOperations";
 import type { RequestApi } from "./useSession";
 import { TeacherTools } from "./TeacherTools";
+
+const SchoolIdentity = lazy(() => import("./SchoolIdentity").then((module) => ({ default: module.SchoolIdentity })));
 
 type Page<T> = { count: number; results: T[] };
 type Named = { id: string; name: string };
@@ -158,6 +160,11 @@ function Students({ request }: { request: RequestApi }) {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
   const [student, setStudent] = useState<Student | null>(null);
+  const [departure, setDeparture] = useState("");
+  const departureMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => request<Student>(`students/${id}/departure/`, { status }),
+    onSuccess: (updated) => { setStudent(updated); setDeparture(""); void students.refetch(); },
+  });
   const [tab, setTab] = useState<"profile" | "guardians" | "documents" | "attendance" | "fees">("profile");
   const students = useQuery({
     queryKey: ["school", "students", term, status],
@@ -173,7 +180,7 @@ function Students({ request }: { request: RequestApi }) {
 
   if (student) return (
     <section className="rounded-lg border border-border bg-background p-5">
-      <button className={control} onClick={() => setStudent(null)}>{t("back")}</button>
+      <button className={control} onClick={() => { setStudent(null); setDeparture(""); departureMutation.reset(); }}>{t("back")}</button>
       <h2 className="mt-4 text-xl font-semibold">{student.first_name} {student.last_name}</h2>
       <div className="my-4 flex flex-wrap gap-2">
         {(["profile", "guardians", "documents", "attendance", "fees"] as const).map((item) => (
@@ -181,6 +188,21 @@ function Students({ request }: { request: RequestApi }) {
         ))}
       </div>
       {tab === "profile" && <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("admissionNumber")}</dt><dd>{student.number}</dd><dt>{t("dob")}</dt><dd>{student.dob || t("unspecified")}</dd><dt>{t("status")}</dt><dd>{t(`student_${student.status}`)}</dd></dl>}
+      {tab === "profile" && student.status === "active" && (
+        <form className="my-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          if (departure) departureMutation.mutate({ id: student.id, status: departure });
+        }}>
+          <label>{t("schoolDeparture")}
+            <select className={control} value={departure} onChange={(event) => setDeparture(event.target.value)} required>
+              <option value="">{t("unspecified")}</option>
+              {["transferred", "graduated", "dropped"].map((item) => <option key={item} value={item}>{t(`student_${item}`)}</option>)}
+            </select>
+          </label>
+          <button className={control} disabled={!departure || departureMutation.isPending}>{t("schoolDepartureConfirm")}</button>
+          {departureMutation.isError && <p role="alert">{t("requestFailed")}</p>}
+        </form>
+      )}
       {(tab === "guardians" || tab === "documents") && (
         related.isError ? <p role="alert">{t("requestFailed")}</p> : related.data?.length
           ? <ul>{related.data.map((item) => <li key={item.id}>{item.title || `${item.first_name} ${item.last_name}`}</li>)}</ul>
@@ -215,7 +237,7 @@ function Students({ request }: { request: RequestApi }) {
   );
 }
 
-export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools"] as const;
+export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity"] as const;
 export type SchoolPage = typeof schoolPages[number];
 
 export function School({
@@ -252,6 +274,7 @@ export function School({
       )}
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
+      {page === "schoolIdentity" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolIdentity request={schoolRequest} /></Suspense>}
       {page === "teacherTools" && <TeacherTools request={request} />}
     </div>
   );

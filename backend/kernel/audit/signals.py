@@ -12,6 +12,8 @@ from kernel.tenancy.models import BaseModel
 EXCLUDED_MODELS = {"accounts.challenge", "accounts.devicesession", "accounts.ratelimit"}
 EXCLUDED_FIELDS = {
     "bank_details",
+    "credential_envelope",
+    "initial_password_hash",
     "national_id",
     "value",
     "updated_at",
