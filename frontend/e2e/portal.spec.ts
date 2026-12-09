@@ -119,3 +119,17 @@ test("submits a homework answer and shows the saved status", async ({ page }) =>
   await page.getByRole("button", { name: "Submit homework" }).click();
   await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
 });
+
+test("shows the linked student's assigned bus and latest position", async ({ page }) => {
+  await page.route("**/api/v1/school/portal/children/*/bus/", (route) => route.fulfill({
+    json: {
+      bus: "Example bus", stop: "Example stop", active: true,
+      latitude: "27.700000", longitude: "85.300000", seen_at: new Date().toISOString(),
+    },
+  }));
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Bus tracker", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Example bus" })).toBeVisible();
+  await expect(page.getByText(/Example stop/)).toBeVisible();
+  await expect(page.getByText("27.700000, 85.300000")).toBeVisible();
+});

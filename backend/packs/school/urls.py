@@ -6,9 +6,31 @@ from packs.school.identity import views as identity
 from packs.school.shop import views as shop
 from packs.school.students import directory_views
 from packs.school.students import views as students
+from packs.school.transport import views as transport
 from packs.school.wallet.views import BlockCard, CashTopup, IssueCard
 
 urlpatterns = [
+    path("transport/buses/", transport.BusRegister.as_view(), name="school-transport-bus"),
+    path(
+        "transport/buses/<uuid:bus_id>/riders/",
+        transport.RiderAssign.as_view(),
+        name="school-transport-rider",
+    ),
+    path(
+        "transport/buses/<uuid:bus_id>/trips/",
+        transport.TripStart.as_view(),
+        name="school-transport-start",
+    ),
+    path(
+        "transport/trips/<uuid:trip_id>/finish/",
+        transport.TripFinish.as_view(),
+        name="school-transport-finish",
+    ),
+    path(
+        "transport/trips/<uuid:trip_id>/position/",
+        transport.PositionReport.as_view(),
+        name="school-transport-position",
+    ),
     path("students/id-cards/", students.StudentIdCards.as_view(), name="school-student-id-cards"),
     path("pos/shops/<uuid:shop_id>/checkout/", shop.Checkout.as_view(), name="school-pos-checkout"),
     path(

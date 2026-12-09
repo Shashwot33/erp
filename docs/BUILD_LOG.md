@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q10 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q11 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -66,6 +66,12 @@ Added audited student ID printing as a single CR80 PDF and batch A4 sheets throu
 Added opt-in fee emails for a tenant-configured schedule and Nepal-time queue window. The primary guardian's email preference is checked before queueing and again at delivery. Repeated worker ticks use the same invoice, guardian and date key. Verified 83 backend tests, 15 browser tests and both builds. See [ADR 0026](adr/0026-scheduled-fee-email.md).
 
 Cross-channel fallback, weekly caps, provider-specific delivery handling and an admin reminder screen remain open.
+
+## Q10 Bus tracker · IN PROGRESS
+
+Added tenant-scoped buses, operators, rider assignments, trip start and finish, and authenticated coordinate reporting. The family portal shows only the assigned bus, flags stale positions and clears the display after the trip. Verified 84 backend tests, 16 Playwright tests, both builds, and the demo with one assigned and one unassigned child. See [ADR 0027](adr/0027-assigned-bus-position.md).
+
+Signed GPS hardware ingestion, route and stop management, map and ETA, trip history, boarding notifications and simulator work remain open.
 
 ## Resume and ordering
 

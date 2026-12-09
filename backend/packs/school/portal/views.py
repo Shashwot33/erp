@@ -42,7 +42,9 @@ from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
 from packs.school.shop.statements import WalletStatement, wallet_statement
+from packs.school.students.models import StudentProfile
 from packs.school.students.views import StudentOutput
+from packs.school.transport import selectors as transport_selectors
 from packs.school.wallet import selectors as wallet_selectors
 from packs.school.wallet.views import TopupOutput
 
@@ -53,6 +55,48 @@ class FamilyView(APIView):
 
     def selected(self, request: Request, student_id: UUID) -> Any:
         return selectors.child(cast(User, request.user), student_id)
+
+
+class FamilyBusOutput(InputSerializer):
+    bus = serializers.CharField(allow_null=True)
+    stop = serializers.CharField(allow_null=True)
+    active = serializers.BooleanField()
+    seen_at = serializers.DateTimeField(allow_null=True)
+    latitude = serializers.CharField(allow_null=True)
+    longitude = serializers.CharField(allow_null=True)
+
+
+class FamilyBus(FamilyView):
+    @extend_schema(responses=FamilyBusOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        rider = (
+            transport_selectors.rider_for(student)
+            if transport_selectors.enabled() and student.status == StudentProfile.Status.ACTIVE
+            else None
+        )
+        if rider is None:
+            return Response(
+                {
+                    "bus": None,
+                    "stop": None,
+                    "active": False,
+                    "seen_at": None,
+                    "latitude": None,
+                    "longitude": None,
+                }
+            )
+        trip = transport_selectors.active_trip(rider.bus).first()
+        record("read_sensitive", "school_transport.family_position", rider.bus_id)
+        data = {
+            "bus": rider.bus.name,
+            "stop": rider.stop,
+            "active": trip is not None,
+            "seen_at": trip.seen_at if trip else None,
+            "latitude": trip.latitude if trip else None,
+            "longitude": trip.longitude if trip else None,
+        }
+        return Response(FamilyBusOutput(data).data)
 
 
 class FamilyWalletOutput(InputSerializer):
