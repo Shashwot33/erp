@@ -1,0 +1,82 @@
+from datetime import date
+from typing import TypedDict
+
+from django.utils import timezone
+from kernel.i18n.calendars import convert_date
+
+from packs.school.shop.models import PurchaseLine
+from packs.school.students.models import StudentProfile
+
+
+class StatementLine(TypedDict):
+    date: date
+    shop: str
+    item: str
+    quantity: int
+    unit_price_paisa: str
+    total_paisa: str
+
+
+class WalletStatement(TypedDict):
+    month_bs: str
+    starts_on: date
+    ends_before: date
+    total_paisa: str
+    lines: list[StatementLine]
+
+
+def month_bounds(day: date) -> tuple[str, date, date]:
+    period = convert_date(day.isoformat(), "AD").bs[:7]
+    year, month = map(int, period.split("-"))
+    next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+    start = convert_date(f"{period}-01", "BS").ad
+    end = convert_date(f"{next_year:04d}-{next_month:02d}-01", "BS").ad
+    return period, start, end
+
+
+def wallet_statement(student: StudentProfile, day: date | None = None) -> WalletStatement:
+    period, start, end = month_bounds(day or timezone.localdate())
+    rows = (
+        PurchaseLine.objects.filter(
+            purchase__wallet_transaction__wallet__student=student,
+            purchase__wallet_transaction__journal__date__gte=start,
+            purchase__wallet_transaction__journal__date__lt=end,
+            purchase__is_void=False,
+            is_void=False,
+        )
+        .order_by(
+            "purchase__shop__name",
+            "purchase__wallet_transaction__journal__date",
+            "purchase_id",
+            "pk",
+        )
+        .values(
+            "purchase__wallet_transaction__journal__date",
+            "purchase__shop__name",
+            "item_name",
+            "quantity",
+            "unit_price_paisa",
+        )
+    )
+    lines: list[StatementLine] = []
+    total = 0
+    for row in rows:
+        amount = row["unit_price_paisa"] * row["quantity"]
+        total += amount
+        lines.append(
+            {
+                "date": row["purchase__wallet_transaction__journal__date"],
+                "shop": row["purchase__shop__name"],
+                "item": row["item_name"],
+                "quantity": row["quantity"],
+                "unit_price_paisa": str(row["unit_price_paisa"]),
+                "total_paisa": str(amount),
+            }
+        )
+    return {
+        "month_bs": period,
+        "starts_on": start,
+        "ends_before": end,
+        "total_paisa": str(total),
+        "lines": lines,
+    }

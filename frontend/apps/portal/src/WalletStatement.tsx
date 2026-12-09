@@ -1,0 +1,45 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { Account } from "./api";
+import type { RequestApi } from "./session";
+
+type Statement = {
+  month_bs: string;
+  starts_on: string;
+  ends_before: string;
+  total_paisa: string;
+  lines: { date: string; shop: string; item: string; quantity: number; unit_price_paisa: string; total_paisa: string }[];
+};
+
+export function WalletStatement({ path, account, request, money }: {
+  path: string;
+  account: Account;
+  request: RequestApi;
+  money: (paisa: string) => string;
+}) {
+  const { t } = useTranslation();
+  const [day, setDay] = useState("");
+  const route = `${path}wallet/statement/${day ? `?date=${encodeURIComponent(day)}` : ""}`;
+  const statement = useQuery({
+    queryKey: [account.namespace, route],
+    queryFn: () => request<Statement>(route),
+    retry: false,
+  });
+  return <section className="spaced">
+    <h3>{t("walletStatement")}</h3>
+    <label>{t("walletStatementDate")}<input type="date" value={day} onChange={(event) => setDay(event.currentTarget.value)} /></label>
+    {statement.isPending && <p role="status">{t("loading")}</p>}
+    {statement.isError && <p role="alert">{t("requestFailed")}</p>}
+    {statement.data && <>
+      <p>{t("walletStatementTotal", { month: statement.data.month_bs, amount: money(statement.data.total_paisa) })}</p>
+      {statement.data.lines.length === 0 && <p>{t("empty")}</p>}
+      <ul>{statement.data.lines.map((line, index) => <li key={index}>
+        <time dateTime={line.date}>{line.date}</time>
+        {" · "}{line.shop}{" · "}{line.item}{" · "}
+        {t("walletStatementLine", { count: line.quantity, price: money(line.unit_price_paisa), total: money(line.total_paisa) })}
+      </li>)}</ul>
+    </>}
+  </section>;
+}

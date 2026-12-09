@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q07 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q08 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -50,6 +50,12 @@ Q06 adds office-issued wallet cards, blocking and prepaid spending. Guardian spe
 Added tenant-scoped shops, vendor links, product prices and initial stock, and exact barcode lookup. The Canteen Vendor demo lands here and shows its assigned shop. Verified 79 backend tests, 15 Playwright tests, both builds and live demo barcode lookup. See [ADR 0022](adr/0022-canteen-pos-catalog.md).
 
 Card checkout now records itemized purchases, adjusts stock and debits the prepaid wallet with a matching journal entry. Verified with 80 backend and 15 Playwright tests and a local demo sale. Refunds, offline reconciliation, vendor settlement and low-stock alerts remain open. See [ADR 0023](adr/0023-prepaid-pos-checkout.md).
+
+## Q07 Monthly wallet usage · IN PROGRESS
+
+The family wallet shows prepaid purchases itemized within the selected BS month. It supports an authorized CSV export and audits reads. Existing prepaid activity remains informational. Verified 81 backend tests, 15 browser tests, both builds and the live demo statement. See [ADR 0024](adr/0024-prepaid-wallet-statement.md).
+
+Credit and postpaid invoice integration, reversals and dispute handling, and invoice PDF and email remain open.
 
 ## Resume and ordering
 

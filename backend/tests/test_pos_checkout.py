@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 from django.core.management import call_command
 from django.test import override_settings
+from django.utils import timezone
 from kernel.accounts.models import Membership
 from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import FeatureFlag, Tenant, TenantSetting
@@ -102,6 +103,25 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
     assert admin.post(f"{base}cards/{card_id}/block/").status_code == 204
     assert operator.post(checkout, second, format="json").status_code == 404
     assert operator.post(checkout, payload, format="json").json() == response.json()
+
+    statement_url = f"/api/v1/school/portal/children/{student_id}/wallet/statement/"
+    statement = parent.get(statement_url)
+    assert statement.status_code == 200, statement.content
+    data = statement.json()
+    assert data["total_paisa"] == "5000"
+    assert data["lines"] == [
+        {
+            "date": timezone.localdate().isoformat(),
+            "shop": "Lunch",
+            "item": "Notebook",
+            "quantity": 2,
+            "unit_price_paisa": "2500",
+            "total_paisa": "5000",
+        }
+    ]
+    assert parent.get(statement_url, {"date": data["ends_before"]}).json()["lines"] == []
+    assert b"Lunch,Notebook,2,2500,5000" in parent.get(f"{statement_url}export/").content
+    assert operator.get(statement_url).status_code == 403
     with tenant_scope(school.pk):
         item.refresh_from_db()
         assert item.stock == 1

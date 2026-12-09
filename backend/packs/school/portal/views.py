@@ -3,6 +3,8 @@ from uuid import UUID
 
 from django.core.files.storage import storages
 from django.db import transaction
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import Membership, User
 from kernel.accounts.serializers import InputSerializer
@@ -21,6 +23,7 @@ from shared.finance.serializers import PaymentOutput
 from shared.finance.tasks import generate_finance_pdf
 from shared.notify.selectors import delivery_preferences
 from shared.notify.services import set_delivery_preferences
+from shared.reports.exports import csv_response
 
 from packs.school.academics.models import TeacherAssignment
 from packs.school.academics.views import IdOutput
@@ -38,6 +41,7 @@ from packs.school.homework.services import submit_text
 from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
+from packs.school.shop.statements import WalletStatement, wallet_statement
 from packs.school.students.views import StudentOutput
 from packs.school.wallet import selectors as wallet_selectors
 from packs.school.wallet.views import TopupOutput
@@ -74,6 +78,62 @@ class FamilyWallet(FamilyView):
                 "balance_tokens": str(wallet.balance_tokens),
                 "topups": history.data,
             }
+        )
+
+
+class WalletStatementFilter(InputSerializer):
+    date = serializers.DateField(required=False)
+
+
+class WalletStatementLineOutput(InputSerializer):
+    date = serializers.DateField()
+    shop = serializers.CharField()
+    item = serializers.CharField()
+    quantity = serializers.IntegerField()
+    unit_price_paisa = serializers.CharField()
+    total_paisa = serializers.CharField()
+
+
+class WalletStatementOutput(InputSerializer):
+    month_bs = serializers.CharField()
+    starts_on = serializers.DateField()
+    ends_before = serializers.DateField()
+    total_paisa = serializers.CharField()
+    lines = WalletStatementLineOutput(many=True)
+
+
+class WalletStatementBase(FamilyView):
+    def statement(self, request: Request, student_id: UUID) -> WalletStatement:
+        student = self.selected(request, student_id)
+        if not wallet_selectors.enabled():
+            raise PermissionDenied()
+        filters = WalletStatementFilter(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        result = wallet_statement(student, filters.validated_data.get("date"))
+        record(
+            "read_sensitive",
+            "school_wallet.statement",
+            student.pk,
+            after={"month": result["month_bs"]},
+        )
+        return result
+
+
+class WalletStatementView(WalletStatementBase):
+    @extend_schema(parameters=[WalletStatementFilter], responses=WalletStatementOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        return Response(WalletStatementOutput(dict(self.statement(request, student_id))).data)
+
+
+class WalletStatementCsv(WalletStatementBase):
+    @extend_schema(
+        parameters=[WalletStatementFilter], responses={(200, "text/csv"): OpenApiTypes.BINARY}
+    )
+    def get(self, request: Request, student_id: UUID) -> HttpResponse:
+        result = self.statement(request, student_id)
+        columns = ("date", "shop", "item", "quantity", "unit_price_paisa", "total_paisa")
+        return csv_response(
+            f"wallet-{result['month_bs']}", columns, [dict(row) for row in result["lines"]]
         )
 
 
