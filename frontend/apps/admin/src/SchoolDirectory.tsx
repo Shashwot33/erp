@@ -24,6 +24,7 @@ export function SchoolDirectory({ request, download }: {
   const [page, setPage] = useState(1);
   const [expiryPage, setExpiryPage] = useState(1);
   const [watch, setWatch] = useState(false);
+  const [review, setReview] = useState(false);
   const [person, setPerson] = useState<Person | null>(null);
   const base = `school/records/${kind}/`;
   const filters = new URLSearchParams({ q: search, page: String(page) });
@@ -36,6 +37,11 @@ export function SchoolDirectory({ request, download }: {
     queryKey: ["directory-documents-expiring", expiryPage],
     queryFn: () => request<{ results: { id: string; title: string; first_name: string; last_name: string; expires_on: string }[]; next: string | null; previous: string | null }>(`school/records/document-expiry/?page=${expiryPage}`),
     enabled: watch, retry: false,
+  });
+  const duplicateSignals = useQuery({
+    queryKey: ["directory-duplicate-signals"],
+    queryFn: () => request<{ channel: "phone" | "email"; value: string; matches: number }[]>("school/records/duplicate-signals/"),
+    enabled: review, retry: false,
   });
   const detail = useQuery({
     queryKey: ["directory", kind, person?.id],
@@ -95,6 +101,19 @@ export function SchoolDirectory({ request, download }: {
         <ul>{expiry.data?.results.map((row) => <li key={row.id}>{row.first_name} {row.last_name} · {row.title} · <time dateTime={row.expires_on}>{row.expires_on}</time></li>)}</ul>
         {expiry.data?.previous && <button type="button" className={control} onClick={() => setExpiryPage(expiryPage - 1)}>{t("back")}</button>}
         {expiry.data?.next && <button type="button" className={control} onClick={() => setExpiryPage(expiryPage + 1)}>{t("next")}</button>}
+      </section>}
+      <button type="button" className={control} aria-expanded={review} onClick={() => setReview(!review)}>{t("directoryDuplicates")}</button>
+      {review && <section>
+        {duplicateSignals.isPending && <p role="status">{t("loading")}</p>}
+        {duplicateSignals.isError && <p role="alert">{t("requestFailed")}</p>}
+        {duplicateSignals.data?.length === 0 && <p>{t("emptyRecords")}</p>}
+        {!!duplicateSignals.data?.length && <p>{t("directoryDuplicateHint")}</p>}
+        <ul>{duplicateSignals.data?.map((row) => (
+          <li key={`${row.channel}:${row.value}`} className="flex items-center gap-2">
+            <span>{t("directoryDuplicateCount", { count: row.matches })}</span>
+            <button type="button" className={control} onClick={() => { setSearch(row.value); setPage(1); setPerson(null); }}>{row.value}</button>
+          </li>
+        ))}</ul>
       </section>}
       {detail.data && (
         <article className="grid gap-2 rounded border border-border p-3">

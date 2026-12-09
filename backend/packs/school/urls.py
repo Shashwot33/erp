@@ -8,6 +8,11 @@ from packs.school.students import views as students
 
 urlpatterns = [
     path(
+        "records/duplicate-signals/",
+        directory_views.DuplicateSignals.as_view(),
+        name="school-record-duplicates",
+    ),
+    path(
         "records/document-expiry/",
         students.DocumentWatch.as_view(),
         name="school-record-document-expiry",

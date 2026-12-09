@@ -279,5 +279,8 @@
   "documentKind_consent": "Consent",
   "documentKind_other": "Other",
   "documentExpiry": "Expiry date",
-  "documentPdf": "PDF document"
+  "documentPdf": "PDF document",
+  "directoryDuplicates": "Possible duplicates",
+  "directoryDuplicateHint": "Shared contact details are a review signal. Check the records before treating them as the same person.",
+  "directoryDuplicateCount": "{{count}} matching records"
 }

@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from shared.reports.exports import csv_response
 
-from packs.school.students import directory
+from packs.school.students import directory, duplicates
 
 GRANTS = {
     "staff": "people.read",
@@ -113,3 +113,19 @@ class DirectoryExport(DirectoryScope, APIView):
         records = list(rows(request, kind).values(*columns)[:2000])
         record("export", "school_records.directory", after={"kind": kind, "count": len(records)})
         return csv_response(f"school-{kind}-directory", columns, records)
+
+
+class DuplicateSignalOutput(InputSerializer):
+    channel = serializers.ChoiceField(choices=("phone", "email"))
+    value = serializers.CharField()
+    matches = serializers.IntegerField(min_value=2)
+
+
+class DuplicateSignals(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "people.read"
+
+    @extend_schema(responses=DuplicateSignalOutput(many=True))
+    def get(self, request: Request) -> Response:
+        record("read_sensitive", "school_records.duplicate_signals")
+        return Response(duplicates.possible_duplicates())

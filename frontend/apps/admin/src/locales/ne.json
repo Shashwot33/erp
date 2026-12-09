@@ -279,5 +279,8 @@
   "documentKind_consent": "सहमति",
   "documentKind_other": "अन्य",
   "documentExpiry": "म्याद सकिने मिति",
-  "documentPdf": "PDF कागजात"
+  "documentPdf": "PDF कागजात",
+  "directoryDuplicates": "सम्भावित दोहोरिएका विवरण",
+  "directoryDuplicateHint": "एउटै सम्पर्क विवरण भएका रेकर्ड जाँच गर्नुहोस्। व्यक्ति एउटै हो भन्ने निर्णय जाँचपछि गर्नुहोस्।",
+  "directoryDuplicateCount": "मिल्दो रेकर्ड: {{count}}"
 }

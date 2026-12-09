@@ -47,3 +47,17 @@ def test_school_directory_access_sibling_search_and_csv() -> None:
     outsider = tenant_client(other)
     authenticate(outsider, "directory-outsider@example.test")
     assert outsider.get(f"{base}guardian/{guardian.pk}/").status_code == 404
+
+    duplicate_view = f"{base}duplicate-signals/"
+    assert teacher.get(duplicate_view).status_code == 403
+    with tenant_scope(other.pk):
+        unrelated = create_person({"first_name": "Other", "last_name": "School"})
+        add_contact(unrelated.pk, phone="+9779800000011", email="", whatsapp=False)
+    assert admin.get(duplicate_view).json() == []
+    with tenant_scope(school.pk):
+        duplicate = create_person({"first_name": "Possible", "last_name": "Duplicate"})
+        add_contact(duplicate.pk, phone="+9779800000011", email="", whatsapp=False)
+        add_contact(duplicate.pk, phone="+9779800000011", email="", whatsapp=False)
+    assert admin.get(duplicate_view).json() == [
+        {"channel": "phone", "value": "+9779800000011", "matches": 2}
+    ]
