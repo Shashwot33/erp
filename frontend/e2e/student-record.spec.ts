@@ -17,12 +17,15 @@ test("opens a student record with attendance and fee balance", async ({ page }) 
       expect(route.request().postDataJSON()).toEqual({ student_ids: ["student"], layout: "card", language: "en" });
       return route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" });
     }
+    if (path === "/api/v1/school/students/student/wallet/cards/") {
+      return route.fulfill({ json: { id: "example-wallet-card" } });
+    }
     if (path.endsWith("/record/")) {
       return route.fulfill({
         json: {
           academic_year: "Example year", class_name: "Grade 7", section: "A",
           attendance: { present: 18, absent: 2 }, fee_balance_paisa: "12500000",
-          results: [], history: [], can_print_id: true,
+          results: [], history: [], can_print_id: true, can_manage_wallet_card: true,
         },
       });
     }
@@ -38,6 +41,8 @@ test("opens a student record with attendance and fee balance", async ({ page }) 
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download student ID card" }).click();
   expect((await downloaded).suggestedFilename()).toBe("student-id-card.pdf");
+  await page.getByRole("button", { name: "Show or issue card" }).click();
+  await expect(page.getByText("example-wallet-card", { exact: true })).toBeVisible();
   const panel = page.getByRole("main");
   await panel.getByRole("button", { name: "Attendance", exact: true }).last().click();
   await expect(panel.getByRole("heading", { name: "Attendance this month" })).toBeVisible();

@@ -35,6 +35,9 @@ from packs.school.exams.views import ResultOutput
 from packs.school.fees.selectors import due_bills
 from packs.school.fees.services import start_checkout
 from packs.school.fees.views import BillOutput, CheckoutInput, CheckoutOutput
+from packs.school.gate import selectors as gate_selectors
+from packs.school.gate.models import BiometricConsent
+from packs.school.gate.services import set_consent
 from packs.school.homework import selectors as homework_selectors
 from packs.school.homework.models import Homework, Submission
 from packs.school.homework.services import submit_text
@@ -55,6 +58,48 @@ class FamilyView(APIView):
 
     def selected(self, request: Request, student_id: UUID) -> Any:
         return selectors.child(cast(User, request.user), student_id)
+
+
+class FamilyConsentInput(InputSerializer):
+    granted = serializers.BooleanField()
+
+
+class FamilyConsentOutput(FamilyConsentInput):
+    available = serializers.BooleanField()
+
+
+class FamilyConsent(FamilyView):
+    @extend_schema(responses=FamilyConsentOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        user = cast(User, request.user)
+        guardian = gate_selectors.primary_guardians(user, student.pk).exists()
+        granted = (
+            guardian
+            and BiometricConsent.objects.filter(
+                student=student, guardian=user, granted=True, is_void=False
+            ).exists()
+        )
+        available = guardian and (granted or gate_selectors.enabled("school-biometric-consent"))
+        if available:
+            record("read_sensitive", "school_gate.biometric_consent", student.pk)
+        return Response(
+            {"available": available, "granted": granted}, headers={"Cache-Control": "no-store"}
+        )
+
+    @extend_schema(request=FamilyConsentInput, responses=FamilyConsentOutput)
+    def post(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        values = data_for(FamilyConsentInput, request)
+        if values["granted"] and not gate_selectors.enabled("school-biometric-consent"):
+            raise PermissionDenied()
+        consent = set_consent(cast(User, request.user), student.pk, **values)
+        return Response(
+            {
+                "available": gate_selectors.enabled("school-biometric-consent"),
+                "granted": consent.granted,
+            }
+        )
 
 
 class FamilyBusOutput(InputSerializer):

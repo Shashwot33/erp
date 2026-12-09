@@ -6,7 +6,7 @@ import type { RequestApi } from "./useSession";
 
 export function WalletCardControls({ student, request }: { student: string; request: RequestApi }) {
   const { t } = useTranslation();
-  const path = `school/students/${student}/wallet/cards/`;
+  const path = `students/${student}/wallet/cards/`;
   const issue = useMutation({ mutationFn: () => request<{ id: string }>(path, {}) });
   const block = useMutation({
     mutationFn: (id: string) => request(`${path}${id}/block/`, {}),

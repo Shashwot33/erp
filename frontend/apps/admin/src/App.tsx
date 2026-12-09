@@ -22,7 +22,7 @@ const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
   coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
   accountant: ["finance", "fees"],
   canteen_vendor: [],
-  gate_operator: ["cameraRegistry"],
+  gate_operator: ["gateDesk", "cameraRegistry"],
   nurse: [],
   receptionist: [],
 };

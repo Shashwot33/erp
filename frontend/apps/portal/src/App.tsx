@@ -3,6 +3,7 @@ import { AssistantChat, DemoRolePicker, NepaliDigits, type AssistantAnswer } fro
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BiometricConsent } from "./BiometricConsent";
 import { BusPanel } from "./BusPanel";
 import { cachedRead, rpc, type Account, type Tokens } from "./api";
 import { NotificationPreferences } from "./NotificationPreferences";
@@ -20,7 +21,7 @@ async function startDemo(role: FamilyRole): Promise<Account> {
 }
 
 const base = "school/portal/";
-const tabs = ["overview", "fees", "wallet", "busTracker", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
+const tabs = ["overview", "fees", "wallet", "busTracker", "biometricConsent", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
 type Tab = typeof tabs[number];
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
@@ -299,6 +300,7 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
       {tab === "overview" && summary.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
       {tab === "fees" && <Fees key={child.id} path={path} account={account} request={request} />}
       {tab === "results" && <Results path={path} account={account} request={request} />}
+      {tab === "biometricConsent" && <BiometricConsent key={child.id} path={path} account={account} request={request} />}
       {tab === "busTracker" && <BusPanel path={path} account={account} request={request} />}
       {tab === "wallet" && <WalletPanel path={path} account={account} request={request} />}
       {(tab === "notices" || tab === "homework") && <Notices path={path} account={account} request={request} type={tab} />}
