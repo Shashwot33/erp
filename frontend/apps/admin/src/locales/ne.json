@@ -282,5 +282,10 @@
   "documentPdf": "PDF कागजात",
   "directoryDuplicates": "सम्भावित दोहोरिएका विवरण",
   "directoryDuplicateHint": "एउटै सम्पर्क विवरण भएका रेकर्ड जाँच गर्नुहोस्। व्यक्ति एउटै हो भन्ने निर्णय जाँचपछि गर्नुहोस्।",
-  "directoryDuplicateCount": "मिल्दो रेकर्ड: {{count}}"
+  "directoryDuplicateCount": "मिल्दो रेकर्ड: {{count}}",
+  "directoryGroupPair": "मुख्य {{primary}} · समूहमा {{secondary}}",
+  "directoryUndoGroup": "समूह छुट्याउनुहोस्",
+  "directoryGroupingHelp": "यो विवरण निर्देशिकामा मुख्य रहन्छ। समूह बनाउँदा दुवैको विवरण र पहुँच सुरक्षित रहन्छ।",
+  "directorySecondary": "समूहमा राख्ने विवरण",
+  "directoryGroupConfirm": "समूह पुष्टि गर्नुहोस्"
 }

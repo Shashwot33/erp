@@ -12,6 +12,7 @@ from kernel.tenancy.models import TenantSetting
 
 from packs.school.academics.models import AcademicYear, Section
 from packs.school.students.models import (
+    DirectoryLink,
     Enrollment,
     GuardianLink,
     PromotionBatch,
@@ -206,3 +207,36 @@ def end_enrollment(student_id: UUID, status: str) -> StudentProfile:
     student.status = status
     student.save()
     return student
+
+
+@transaction.atomic
+def link_directory_records(kind: str, source_id: UUID, primary_id: UUID) -> DirectoryLink:
+    from packs.school.students.directory import people
+
+    if source_id == primary_id:
+        raise ValidationError(_("Choose two different directory records."))
+    ids = (source_id, primary_id)
+    locked = list(
+        Person.objects.select_for_update().filter(pk__in=ids, is_void=False).order_by("pk")
+    )
+    if len(locked) != 2 or people(kind, "").filter(pk__in=ids).count() != 2:
+        raise Person.DoesNotExist()
+    links = DirectoryLink.objects.filter(kind=kind, is_void=False)
+    existing = links.filter(source_id=source_id).first()
+    if existing and existing.primary_id == primary_id:
+        return existing
+    if (
+        existing
+        or links.filter(source_id=primary_id).exists()
+        or links.filter(primary_id=source_id).exists()
+    ):
+        raise ValidationError(_("Undo the existing grouping before linking these records."))
+    return DirectoryLink.objects.create(kind=kind, source_id=source_id, primary_id=primary_id)
+
+
+@transaction.atomic
+def unlink_directory_records(kind: str, link_id: UUID) -> None:
+    link = DirectoryLink.objects.select_for_update().get(pk=link_id, kind=kind)
+    if not link.is_void:
+        link.is_void = True
+        link.save()

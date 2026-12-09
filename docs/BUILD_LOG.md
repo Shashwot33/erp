@@ -24,7 +24,9 @@ The student profile now shows active enrollment, monthly attendance, published r
 
 Added permission-scoped search across students, guardians and staff, sibling lists, active staff contracts, and audited CSV export. Added scanned PDF attachment, document type and expiry, an expiry watch, and opt-in daily in-app reminders. The duplicate review lists exact shared phone numbers and case-insensitive email matches without changing person records. Verified locally with 71 backend tests, 12 Playwright tests, and both builds. See [school records](school-records.md).
 
-Resume with a reversible merge workflow that preserves references and history. Staff qualifications and assignments, guardian communication preferences, and more detailed access-controlled records remain open. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
+Added reversible directory grouping with a primary record, explicit confirmation, undo, tenant RLS, and audited links. Original profiles, exports, relationships and sign-in access are preserved. Verified 72 backend tests and 12 Playwright tests. See [ADR 0017](adr/0017-directory-record-grouping.md).
+
+Resume with staff qualifications and assignments, guardian communication preferences, and more detailed access-controlled records. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
 
 ## Resume and ordering
 

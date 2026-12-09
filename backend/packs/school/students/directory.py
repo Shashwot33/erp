@@ -3,7 +3,7 @@ from django.utils import timezone
 from kernel.people.models import Person, PersonContact
 from shared.hr.models import Contract, Employee
 
-from packs.school.students.models import GuardianLink, StudentProfile
+from packs.school.students.models import DirectoryLink, GuardianLink, StudentProfile
 
 
 def people(kind: str, search: str) -> QuerySet[Person]:
@@ -40,6 +40,7 @@ def detail(person: Person, kind: str) -> dict[str, object]:
         "code": person.code,
         "first_name": person.first_name,
         "last_name": person.last_name,
+        "links": directory_links(person, kind),
         "contacts": [
             {"phone": item.phone, "email": item.email}
             for item in person.contacts.filter(is_void=False).order_by("pk")
@@ -91,3 +92,32 @@ def detail(person: Person, kind: str) -> dict[str, object]:
                 "ends_on": contract.ends_on,
             }
     return data
+
+
+def without_secondaries(rows: QuerySet[Person], kind: str) -> QuerySet[Person]:
+    links = DirectoryLink.objects.filter(
+        kind=kind,
+        source_id=OuterRef("pk"),
+        is_void=False,
+        primary_id__in=people(kind, "").values("pk"),
+    )
+    return rows.filter(~Exists(links))
+
+
+def directory_links(person: Person, kind: str) -> list[dict[str, object]]:
+    links = (
+        DirectoryLink.objects.filter(kind=kind, is_void=False)
+        .filter(Q(primary=person) | Q(source=person))
+        .select_related("source", "primary")
+        .order_by("pk")
+    )
+    return [
+        {
+            "id": link.pk,
+            "primary_id": link.primary_id,
+            "source_id": link.source_id,
+            "primary_code": link.primary.code,
+            "source_code": link.source.code,
+        }
+        for link in links
+    ]

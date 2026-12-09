@@ -5,18 +5,21 @@ from django.db.models import QuerySet
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
+from kernel.accounts.views import data_for
 from kernel.audit.services import record
 from kernel.people.models import Person
 from kernel.rbac.permissions import RequiresPermission
+from kernel.rbac.services import has_permission
 from rest_framework import generics, serializers
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from shared.reports.exports import csv_response
 
-from packs.school.students import directory, duplicates
+from packs.school.students import directory, duplicates, services
 
 GRANTS = {
     "staff": "people.read",
@@ -53,12 +56,22 @@ class DirectoryContract(InputSerializer):
     ends_on = serializers.DateField(allow_null=True)
 
 
+class DirectoryLinkOutput(InputSerializer):
+    id = serializers.UUIDField()
+    primary_id = serializers.UUIDField()
+    source_id = serializers.UUIDField()
+    primary_code = serializers.CharField()
+    source_code = serializers.CharField()
+
+
 class DirectoryDetail(InputSerializer):
     id = serializers.UUIDField()
     code = serializers.CharField()
     first_name = serializers.CharField()
     last_name = serializers.CharField()
     contacts = DirectoryContact(many=True)
+    links = DirectoryLinkOutput(many=True)
+    can_group = serializers.BooleanField()
     children = DirectoryChild(many=True, required=False)
     contract = DirectoryContract(required=False)
 
@@ -86,7 +99,11 @@ class DirectoryList(DirectoryScope, generics.ListAPIView[Person]):
     def get_queryset(self) -> QuerySet[Person]:
         if getattr(self, "swagger_fake_view", False):
             return Person.objects.none()
-        return rows(self.request, self.kwargs["kind"])
+        kind = self.kwargs["kind"]
+        items = rows(self.request, kind)
+        if not self.request.query_params.get("q", "").strip():
+            return directory.without_secondaries(items, kind)
+        return items
 
     @extend_schema(parameters=[DirectoryFilter])
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -101,7 +118,9 @@ class DirectoryRecord(DirectoryScope, APIView):
     def get(self, request: Request, kind: str, person_id: UUID) -> Response:
         person = rows(request, kind).get(pk=person_id)
         record("read_sensitive", "school_records.directory", person.pk, after={"kind": kind})
-        return Response(DirectoryDetail(directory.detail(person, kind)).data)
+        data = directory.detail(person, kind)
+        data["can_group"] = has_permission(cast(User, request.user), "people.write")
+        return Response(DirectoryDetail(data).data)
 
 
 class DirectoryExport(DirectoryScope, APIView):
@@ -129,3 +148,40 @@ class DuplicateSignals(APIView):
     def get(self, request: Request) -> Response:
         record("read_sensitive", "school_records.duplicate_signals")
         return Response(duplicates.possible_duplicates())
+
+
+class LinkDirectoryInput(InputSerializer):
+    source_id = serializers.UUIDField()
+    primary_id = serializers.UUIDField()
+
+
+class LinkDirectoryResult(InputSerializer):
+    id = serializers.UUIDField()
+
+
+class DirectoryLinkView(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "people.write"
+
+    def check_directory(self, request: Request, kind: str) -> None:
+        code = GRANTS.get(kind)
+        if code is None:
+            raise NotFound()
+        if not has_permission(cast(User, request.user), code):
+            raise PermissionDenied()
+
+
+class LinkDirectory(DirectoryLinkView):
+    @extend_schema(request=LinkDirectoryInput, responses={200: LinkDirectoryResult})
+    def post(self, request: Request, kind: str) -> Response:
+        self.check_directory(request, kind)
+        link = services.link_directory_records(kind, **data_for(LinkDirectoryInput, request))
+        return Response({"id": link.pk})
+
+
+class UnlinkDirectory(DirectoryLinkView):
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request: Request, kind: str, link_id: UUID) -> Response:
+        self.check_directory(request, kind)
+        services.unlink_directory_records(kind, link_id)
+        return Response(status=204)

@@ -96,3 +96,27 @@ class TransferCertificate(BaseModel):
     file = models.OneToOneField(FileAsset, on_delete=models.PROTECT)
     reason = models.CharField(max_length=150)
     issued_on = models.DateField()
+
+
+class DirectoryLink(BaseModel):
+    class Kind(models.TextChoices):
+        STUDENT = "student", _("Student")
+        GUARDIAN = "guardian", _("Guardian")
+        STAFF = "staff", _("Staff")
+
+    kind = models.CharField(max_length=8, choices=Kind)
+    source = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    primary = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(source=models.F("primary")),
+                name="school_directory_link_distinct",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "kind", "source"],
+                condition=models.Q(is_void=False),
+                name="school_directory_link_active_source",
+            ),
+        ]

@@ -282,5 +282,10 @@
   "documentPdf": "PDF document",
   "directoryDuplicates": "Possible duplicates",
   "directoryDuplicateHint": "Shared contact details are a review signal. Check the records before treating them as the same person.",
-  "directoryDuplicateCount": "{{count}} matching records"
+  "directoryDuplicateCount": "{{count}} matching records",
+  "directoryGroupPair": "Primary {{primary}} · grouped {{secondary}}",
+  "directoryUndoGroup": "Undo grouping",
+  "directoryGroupingHelp": "This record stays primary in the directory. Grouping preserves both people’s records and access.",
+  "directorySecondary": "Record to group",
+  "directoryGroupConfirm": "Confirm grouping"
 }

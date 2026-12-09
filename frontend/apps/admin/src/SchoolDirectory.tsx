@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +8,10 @@ import type { RequestApi } from "./useSession";
 const kinds = ["student", "guardian", "staff"] as const;
 type Kind = typeof kinds[number];
 type Person = { id: string; code: string; first_name: string; last_name: string };
+type DirectoryLink = { id: string; primary_code: string; source_code: string };
 type RecordDetail = Person & {
+  can_group?: boolean;
+  links?: DirectoryLink[];
   contacts: { phone: string; email: string }[];
   children?: (Omit<Person, "code"> & { number: string })[];
   contract?: { title: string; starts_on: string; ends_on: string | null };
@@ -19,6 +22,8 @@ export function SchoolDirectory({ request, download }: {
   download?: (path: string, data: unknown, method?: string) => Promise<Blob>;
 }) {
   const { t } = useTranslation();
+  const client = useQueryClient();
+  const [secondary, setSecondary] = useState("");
   const [kind, setKind] = useState<Kind>("student");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -48,6 +53,12 @@ export function SchoolDirectory({ request, download }: {
     queryFn: () => request<RecordDetail>(`${base}${person?.id}/`),
     enabled: Boolean(person),
     retry: false,
+  });
+  const changeGrouping = useMutation({
+    mutationFn: (change: { source: string; primary: string } | { link: string }) =>
+      "link" in change ? request(`${base}links/${change.link}/`, undefined, "DELETE")
+        : request(`${base}links/`, { source_id: change.source, primary_id: change.primary }),
+    onSuccess: () => { setSecondary(""); void client.invalidateQueries({ queryKey: ["directory"] }); },
   });
   const exportRecords = useMutation({
     mutationFn: () => {
@@ -85,7 +96,7 @@ export function SchoolDirectory({ request, download }: {
       {results.data?.results.length === 0 && <p>{t("emptyRecords")}</p>}
       <ul>{results.data?.results.map((row) => (
         <li key={row.id} className="flex flex-wrap justify-between gap-2 border-b border-border py-2">
-          <button type="button" className="text-primary underline" onClick={() => setPerson(row)}>{row.first_name} {row.last_name}</button>
+          <button type="button" className="text-primary underline" onClick={() => { setPerson(row); setSecondary(""); changeGrouping.reset(); }}>{row.first_name} {row.last_name}</button>
           <span>{row.code}</span>
         </li>
       ))}</ul>
@@ -122,6 +133,32 @@ export function SchoolDirectory({ request, download }: {
           {!!detail.data.children?.length && <section><h4>{t("directoryChildren")}</h4>
             <ul>{detail.data.children.map((child) => <li key={child.id}>{child.first_name} {child.last_name} · {child.number}</li>)}</ul>
           </section>}
+          {!!detail.data.links?.length && <ul>{detail.data.links.map((link) => (
+            <li className="flex flex-wrap items-center gap-2" key={link.id}>
+              <span>{t("directoryGroupPair", { primary: link.primary_code, secondary: link.source_code })}</span>
+              {detail.data?.can_group && <button type="button" className={control} disabled={changeGrouping.isPending}
+                onClick={() => changeGrouping.mutate({ link: link.id })}>{t("directoryUndoGroup")}</button>}
+            </li>
+          ))}</ul>}
+          {detail.data.can_group && search.trim() && (results.data?.results.length ?? 0) > 1 && (
+            <form className="grid gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const primary = detail.data?.id;
+              if (primary && secondary) changeGrouping.mutate({ primary, source: secondary });
+            }}>
+              <p>{t("directoryGroupingHelp")}</p>
+              <label>{t("directorySecondary")}
+                <select className={control} value={secondary} required onChange={(event) => setSecondary(event.currentTarget.value)}>
+                  <option value="">{t("unspecified")}</option>
+                  {results.data?.results.filter((row) => row.id !== person?.id).map((row) => (
+                    <option key={row.id} value={row.id}>{row.first_name} {row.last_name} · {row.code}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className={control} disabled={!secondary || changeGrouping.isPending}>{t("directoryGroupConfirm")}</button>
+            </form>
+          )}
+          {changeGrouping.isError && <p role="alert">{t("requestFailed")}</p>}
           {detail.data.contract && <p>{detail.data.contract.title} · <time>{detail.data.contract.starts_on}</time>
             {detail.data.contract.ends_on && <> · <time>{detail.data.contract.ends_on}</time></>}
           </p>}

@@ -8,7 +8,7 @@ An authorized manager can attach a PDF that has passed the file scanner to a stu
 
 ## Duplicate review
 
-Open Possible duplicates to review exact phone or case-insensitive email matches. The report counts distinct active people in the current tenant. Shared contact details are common within families. Review the records before deciding whether they represent the same person. The report does not alter profiles or links.
+Open Possible duplicates to review exact phone or case-insensitive email matches. The report counts distinct active people in the current tenant. Shared contact details are common within families. Review the records before deciding whether they represent the same person. Open the primary profile from the search results. Select the secondary profile and use Confirm grouping. Use Undo grouping from either profile to restore both entries in the default listing. Original profiles stay searchable, and the grouping records remain available in the audit log. See [the grouping decision](adr/0017-directory-record-grouping.md).
 
 ## In-app reminders
 

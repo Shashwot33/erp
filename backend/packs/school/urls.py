@@ -8,6 +8,16 @@ from packs.school.students import views as students
 
 urlpatterns = [
     path(
+        "records/<slug:kind>/links/",
+        directory_views.LinkDirectory.as_view(),
+        name="school-directory-link",
+    ),
+    path(
+        "records/<slug:kind>/links/<uuid:link_id>/",
+        directory_views.UnlinkDirectory.as_view(),
+        name="school-directory-unlink",
+    ),
+    path(
         "records/duplicate-signals/",
         directory_views.DuplicateSignals.as_view(),
         name="school-record-duplicates",
