@@ -9,7 +9,7 @@
     "dev": "npm run dev -w @sansar/admin",
     "build": "npm run build -w @sansar/admin -w @sansar/portal",
     "lint": "eslint .",
-    "test": "vitest run --exclude e2e/**",
+    "test": "vitest run --exclude \"e2e/**\"",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
