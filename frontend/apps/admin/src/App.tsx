@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type Tokens } from "./api";
+import { api, staffDemoRoles, type StaffDemoRole, type Tokens } from "./api";
 import { control } from "./controls";
 import { People } from "./People";
 import { PilotConsole } from "./PilotConsole";
@@ -11,25 +11,39 @@ import { School, schoolPages, type SchoolPage } from "./School";
 import { SignIn } from "./SignIn";
 import { useSession } from "./useSession";
 
+type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile";
+
+const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
+  teacher: ["teacherTools", "attendance", "exams"],
+  admin: schoolPages,
+  super_admin: schoolPages,
+  principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
+  coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
+  accountant: ["finance", "fees"],
+  canteen_vendor: [],
+  gate_operator: [],
+  nurse: [],
+  receptionist: [],
+};
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "ne" ? "ne" : "en";
   const title = t("product");
   const connection = useSession();
   const [queryClient] = useState(() => new QueryClient());
-  const [screen, setScreen] = useState<"people" | "school" | "pilotTools" | "assistant">("school");
+  const [screen, setScreen] = useState<Screen>("school");
   const [schoolPage, setSchoolPage] = useState<SchoolPage>("students");
 
-  const demoEnabled = import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
+  const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
   const demoRole = connection.session?.demoRole;
-  const pages = demoRole === "teacher"
-    ? (["attendance", "exams", "teacherTools"] as const)
-    : schoolPages;
-  const navigation = demoRole === "teacher"
-    ? (["school", "assistant"] as const)
+  const pages = demoRole ? demoPages[demoRole] : schoolPages;
+  const navigation: readonly Screen[] = !demoRole || demoRole === "super_admin"
+    ? ["school", "people", "pilotTools", "assistant"]
     : demoRole === "admin"
-      ? (["school", "people", "assistant"] as const)
-      : (["school", "people", "pilotTools", "assistant"] as const);
+      ? ["school", "people", "assistant"]
+      : pages.length ? ["school", "assistant"] : ["demoProfile"];
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -38,6 +52,7 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      {demoEnabled && <p className="bg-red-800 px-5 py-2 text-center font-bold text-white">{t("demoBanner")}</p>}
       <div className="min-h-screen bg-muted md:grid md:grid-cols-[16rem_1fr]">
         <aside className="bg-[#0F172A] px-6 py-5 text-slate-50 md:py-9">
           <p className="text-xl font-semibold tracking-tight">{title}</p>
@@ -71,7 +86,7 @@ export default function App() {
                 </select>
               </label>
               {connection.session && (
-                <button type="button" className={control} onClick={() => { queryClient.clear(); connection.update(null); }}>{t("signOut")}</button>
+                <button type="button" className={control} onClick={() => { queryClient.clear(); connection.update(null); }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>
               )}
             </div>
           </header>
@@ -79,7 +94,12 @@ export default function App() {
             {connection.session
               ? screen === "people" ? <People request={connection.request} />
                 : screen === "pilotTools" ? <PilotConsole request={connection.request} download={connection.download} />
-                  : screen === "assistant" ? (
+                  : screen === "demoProfile" ? (
+                  <section className="rounded-lg border border-border bg-background p-5">
+                    <h1 className="text-xl font-semibold">{t("demoProfile")}</h1>
+                    <p>{t("demoTitle")} · {t(`demoRole_${demoRole}`)}</p>
+                  </section>
+                ) : screen === "assistant" ? (
                     <AssistantChat
                       labels={{
                         title: t("assistant"), intro: t("assistantIntro"), question: t("assistantQuestion"),
@@ -98,8 +118,8 @@ export default function App() {
                   ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} pages={pages} />
               : <div className="grid gap-5">
                 {demoEnabled && (
-                  <DemoRolePicker
-                    roles={["parent", "student", "teacher", "admin", "super_admin"] as const}
+                  <DemoRolePicker rememberKey={location.origin + ":demo-role"}
+                    roles={["parent", "student", ...staffDemoRoles] as const}
                     title={t("demoTitle")} label={t("demoRole")} submitLabel={t("demoEnter")}
                     pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
                     describe={(role) => t(`demoRole_${role}`)}
@@ -110,20 +130,21 @@ export default function App() {
                         window.location.assign(portal);
                         return;
                       }
-                      const tokens = await api<Tokens>("demo/switch-role/", "demo-school", undefined, { role });
+                      const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role });
                       queryClient.clear();
-                      setScreen("school");
-                      setSchoolPage(role === "teacher" ? "teacherTools" : "students");
+                      const landing = demoPages[role][0];
+                      setScreen(role === "super_admin" ? "pilotTools" : landing ? "school" : "demoProfile");
+                      if (landing) setSchoolPage(landing);
                       connection.update({ ...tokens, tenant: "demo-school", demoRole: role });
                     }}
                   />
                 )}
-                <SignIn onSignIn={(session) => {
+                {!demoOnly && <SignIn onSignIn={(session) => {
                   queryClient.clear();
                   setScreen("school");
                   setSchoolPage("students");
                   connection.update(session);
-                }} />
+                }} />}
               </div>}
           </main>
         </div>

@@ -33,3 +33,4 @@ nav button[aria-pressed="true"] { border-color: var(--action); color: var(--acti
 .meta { font-size: .88rem; }
 .item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .spaced { margin-top: 1rem; }
+.demo-mode-banner { margin: 0; padding: .5rem 1rem; background: #991b1b; color: #fff; text-align: center; font-weight: 700; }

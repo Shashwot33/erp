@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 
 export function DemoRolePicker<Role extends string>({
-  roles, title, label, submitLabel, pendingLabel, failureLabel, describe, enter,
+  roles, title, label, submitLabel, pendingLabel, failureLabel, describe, enter, rememberKey,
 }: {
   roles: readonly Role[];
+  rememberKey?: string;
   title: string;
   label: string;
   submitLabel: string;
@@ -12,7 +13,10 @@ export function DemoRolePicker<Role extends string>({
   describe: (role: Role) => string;
   enter: (role: Role) => Promise<void>;
 }) {
-  const [selected, setSelected] = useState<Role>(roles[0]);
+  const [selected, setSelected] = useState<Role>(() => {
+    const previous = rememberKey && localStorage.getItem(rememberKey);
+    return roles.find((role) => role === previous) ?? roles[0];
+  });
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -21,6 +25,7 @@ export function DemoRolePicker<Role extends string>({
     setPending(true);
     setFailed(false);
     try {
+      if (rememberKey) localStorage.setItem(rememberKey, selected);
       await enter(selected);
     } catch {
       setFailed(true);

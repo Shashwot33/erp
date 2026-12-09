@@ -67,6 +67,7 @@ services:
       dockerfile: infra/frontend.Dockerfile
     environment:
       API_PROXY_TARGET: http://backend:8000
+      VITE_DEV_ROLE_SWITCH: ${DEV_ROLE_SWITCH:-0}
       VITE_DEMO_ROLE_SWITCHER: ${VITE_DEMO_ROLE_SWITCHER:-false}
       VITE_DEMO_PORTAL_URL: ${VITE_DEMO_PORTAL_URL:-http://localhost:5174}
     ports: ["127.0.0.1:5173:5173"]
@@ -87,6 +88,7 @@ services:
       dockerfile: infra/frontend.Dockerfile
     environment:
       API_PROXY_TARGET: http://backend:8000
+      VITE_DEV_ROLE_SWITCH: ${DEV_ROLE_SWITCH:-0}
       VITE_DEMO_ROLE_SWITCHER: ${VITE_DEMO_ROLE_SWITCHER:-false}
       VITE_WEB_PUSH_KEY: ${VITE_WEB_PUSH_KEY:-}
     command: ["sh", "-ec", "npm run build -w @sansar/portal && npm run preview -w @sansar/portal"]

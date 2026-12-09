@@ -15,11 +15,16 @@ from packs.school.homework.models import Homework
 from packs.school.students.models import StudentProfile
 from test_kernel import tenant_client
 
-SWITCH = "/api/v1/demo/switch-role/"
+SWITCH = "/api/v1/dev/role-login/"
 
 
 @pytest.mark.django_db
-@override_settings(DEBUG=True, DEMO_ROLE_SWITCHER=True)
+@override_settings(
+    DEBUG=True,
+    DEV_ROLE_SWITCH=True,
+    DEV_ROLE_HOSTS=["testserver"],
+    ALLOWED_HOSTS=["testserver", "untrusted.example.test"],
+)
 def test_demo_seed_role_sessions_and_tenant_isolation() -> None:
     call_command("seed_demo_school")
     call_command("seed_demo_school")
@@ -32,6 +37,14 @@ def test_demo_seed_role_sessions_and_tenant_isolation() -> None:
         )
 
     client = tenant_client(tenant)
+    assert (
+        client.post(
+            SWITCH, {"role": "teacher"}, format="json", HTTP_HOST="untrusted.example.test"
+        ).status_code
+        == 404
+    )
+    with override_settings(DEBUG=False):
+        assert client.post(SWITCH, {"role": "teacher"}, format="json").status_code == 404
     parent = client.post(SWITCH, {"role": "parent"}, format="json")
     assert parent.status_code == 200, parent.content
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {parent.json()['access']}")
@@ -55,7 +68,7 @@ def test_demo_seed_role_sessions_and_tenant_isolation() -> None:
     other_client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
     assert other_client.get("/api/v1/finance/accounts/").status_code == 401
 
-    with override_settings(DEMO_ROLE_SWITCHER=False):
+    with override_settings(DEV_ROLE_SWITCH=False, DEMO_ROLE_SWITCHER=False):
         assert client.post(SWITCH, {"role": "unknown"}, format="json").status_code == 404
         assert client.get("/api/v1/finance/accounts/").status_code == 401
         assert (
@@ -70,7 +83,7 @@ def test_production_refuses_demo_role_switching() -> None:
     backend = Path(__file__).resolve().parents[1]
     result = subprocess.run(
         [sys.executable, str(backend / "manage.py"), "check", "--settings=config.settings.prod"],
-        env={**os.environ, "DEMO_ROLE_SWITCHER": "true"},
+        env={**os.environ, "DEV_ROLE_SWITCH": "1"},
         capture_output=True,
         text=True,
         check=False,

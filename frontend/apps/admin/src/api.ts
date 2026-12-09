@@ -1,5 +1,7 @@
 export type Tokens = { access: string; refresh: string };
-export type Session = Tokens & { tenant: string; demoRole?: "teacher" | "admin" | "super_admin" };
+export const staffDemoRoles = ["teacher", "admin", "super_admin", "principal", "coordinator", "accountant", "canteen_vendor", "gate_operator", "nurse", "receptionist"] as const;
+export type StaffDemoRole = typeof staffDemoRoles[number];
+export type Session = Tokens & { tenant: string; demoRole?: StaffDemoRole };
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {

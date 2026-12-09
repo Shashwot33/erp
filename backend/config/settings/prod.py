@@ -1,9 +1,9 @@
 from django.core.exceptions import ImproperlyConfigured
 
 from config.settings.base import *  # noqa: F403
-from config.settings.base import DEMO_ROLE_SWITCHER, env
+from config.settings.base import DEMO_ROLE_SWITCHER, DEV_ROLE_SWITCH, env
 
-if DEMO_ROLE_SWITCHER:
+if DEV_ROLE_SWITCH or DEMO_ROLE_SWITCHER:
     raise ImproperlyConfigured("Demo role switching cannot be enabled in production.")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")

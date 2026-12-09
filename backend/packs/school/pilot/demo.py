@@ -1,12 +1,18 @@
 from datetime import date, time, timedelta
 from uuid import UUID
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from kernel.accounts.demo import DEMO_EMAIL_DOMAIN, DEMO_PLAN, DEMO_SLUG, available, eligible
+from kernel.accounts.demo import (
+    DEMO_EMAIL_DOMAIN,
+    DEMO_PLAN,
+    DEMO_SLUG,
+    available,
+    eligible,
+    enabled,
+)
 from kernel.accounts.models import Membership, User
 from kernel.accounts.services import set_actor
 from kernel.people.services import create_person
@@ -37,15 +43,19 @@ from packs.school.homework.models import Homework
 from packs.school.students.models import StudentProfile
 from packs.school.students.services import link_guardian, register_student
 
-DEMO_ENTRY_ROLES = ("parent", "student", "teacher", "admin", "super_admin")
-DEMO_ROLES = (
-    *DEMO_ENTRY_ROLES,
+DEMO_ENTRY_ROLES = (
+    "parent",
+    "student",
+    "teacher",
+    "admin",
+    "super_admin",
     "principal",
     "accountant",
     "coordinator",
     "canteen_vendor",
     "gate_operator",
     "nurse",
+    "receptionist",
 )
 
 
@@ -72,12 +82,19 @@ def demo_user(role: str) -> User:
 def seed_members() -> dict[str, Membership]:
     seed_default_roles()
     members = {}
-    for role in DEMO_ROLES:
+    for role in DEMO_ENTRY_ROLES:
         email = f"{role}@{DEMO_EMAIL_DOMAIN}"
-        if User.objects.filter(email=email).exists():
-            raise ValidationError(_("A reserved demo account already exists."))
-        user = User.objects.create_user(email)
-        member = Membership.objects.create(user=user, display_name=f"Demo {role.replace('_', ' ')}")
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            user = User.objects.create_user(email)
+            member = Membership.objects.create(
+                user=user, display_name=f"Demo {role.replace('_', ' ')}"
+            )
+        else:
+            existing = Membership.objects.filter(user=user, is_void=False).first()
+            if existing is None or not eligible(user):
+                raise ValidationError(_("A reserved demo account already exists."))
+            member = existing
         assign_role(member.pk, Role.objects.get(code=role, is_system=True).pk)
         members[role] = member
     return members
@@ -115,7 +132,7 @@ def seed_fees(year_id: UUID, room_id: UUID, students: list[StudentProfile], toda
 
 @transaction.atomic
 def seed_demo_school() -> Tenant:
-    if not settings.DEBUG or not settings.DEMO_ROLE_SWITCHER:
+    if not enabled():
         raise ValidationError(_("Enable the local demo role switcher before seeding."))
     tenant, _created = Tenant.objects.select_for_update().get_or_create(
         slug=DEMO_SLUG, defaults={"name": "ShikshaOS Demo School", "plan": DEMO_PLAN}
@@ -123,9 +140,9 @@ def seed_demo_school() -> Tenant:
     if tenant.plan != DEMO_PLAN or tenant.status != Tenant.Status.ACTIVE:
         raise ValidationError(_("The reserved slug is occupied by a different school."))
     with tenant_scope(tenant.pk):
+        members = seed_members()
         if TenantSetting.objects.filter(key="demo-fixture", value=True, is_void=False).exists():
             return tenant
-        members = seed_members()
         set_actor(members["admin"].user)
         today = timezone.localdate()
         year = create_year(

@@ -11,7 +11,7 @@ type FamilyRole = "parent" | "student";
 
 async function startDemo(role: FamilyRole): Promise<Account> {
   const tenant = "demo-school";
-  const tokens = await rpc<Tokens>("demo/switch-role/", tenant, undefined, { role });
+  const tokens = await rpc<Tokens>("dev/role-login/", tenant, undefined, { role });
   return { ...tokens, tenant, namespace: crypto.randomUUID(), demoRole: role };
 }
 
@@ -330,7 +330,8 @@ export function App() {
   const { t, i18n } = useTranslation();
   const session = useSession();
   const client = useQueryClient();
-  const demoEnabled = import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
+  const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
   const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
   const update = session.update;
   useEffect(() => {
@@ -345,12 +346,13 @@ export function App() {
   useEffect(() => { document.documentElement.lang = language; document.title = t("portal"); }, [language, t]);
   return (
     <>
+      {demoEnabled && <p className="demo-mode-banner">{t("demoBanner")}</p>}
       <header><strong>{t("product")}</strong>
         <div className="row">
           <select aria-label={t("language")} value={language} onChange={(event) => {
             localStorage.setItem("portal-language", event.target.value); void i18n.changeLanguage(event.target.value);
           }}><option value="en" lang="en">English</option><option value="ne" lang="ne">नेपाली</option></select>
-          {session.account && <button type="button" onClick={() => { session.update(null); client.clear(); }}>{t("signOut")}</button>}
+          {session.account && <button type="button" onClick={() => { session.update(null); client.clear(); }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>}
         </div>
       </header>
       <main>
@@ -358,7 +360,7 @@ export function App() {
           ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} />
           : <>
             {demoEnabled && (
-              <DemoRolePicker
+              <DemoRolePicker rememberKey={location.origin + ":demo-role"}
                 roles={["parent", "student"] as const} title={t("demoTitle")}
                 label={t("demoRole")} submitLabel={t("demoEnter")}
                 pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
@@ -371,7 +373,7 @@ export function App() {
               />
             )}
             {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
-            <Login onLogin={(account) => { client.clear(); session.update(account); }} />
+            {!demoOnly && <Login onLogin={(account) => { client.clear(); session.update(account); }} />}
           </>}
       </main>
     </>

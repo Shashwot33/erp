@@ -82,5 +82,15 @@
   "demoRole_student": "Student",
   "demoRole_teacher": "Teacher",
   "demoRole_admin": "Admin",
-  "demoRole_super_admin": "Super Admin"
+  "demoRole_super_admin": "Super Admin",
+  "demoBanner": "DEV MODE",
+  "demoSwitch": "Switch role",
+  "demoProfile": "Demo profile",
+  "demoRole_principal": "Principal",
+  "demoRole_coordinator": "Coordinator",
+  "demoRole_accountant": "Accountant",
+  "demoRole_canteen_vendor": "Canteen Vendor",
+  "demoRole_gate_operator": "Gate Operator",
+  "demoRole_nurse": "Nurse",
+  "demoRole_receptionist": "Receptionist"
 }

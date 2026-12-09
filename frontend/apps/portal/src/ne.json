@@ -82,5 +82,15 @@
   "demoRole_student": "विद्यार्थी",
   "demoRole_teacher": "शिक्षक",
   "demoRole_admin": "प्रशासक",
-  "demoRole_super_admin": "मुख्य प्रशासक"
+  "demoRole_super_admin": "मुख्य प्रशासक",
+  "demoBanner": "विकास मोड",
+  "demoSwitch": "भूमिका बदल्नुहोस्",
+  "demoProfile": "नमुना प्रोफाइल",
+  "demoRole_principal": "प्रधानाध्यापक",
+  "demoRole_coordinator": "संयोजक",
+  "demoRole_accountant": "लेखापाल",
+  "demoRole_canteen_vendor": "क्यान्टिन विक्रेता",
+  "demoRole_gate_operator": "गेट सञ्चालक",
+  "demoRole_nurse": "नर्स",
+  "demoRole_receptionist": "स्वागत कर्मचारी"
 }

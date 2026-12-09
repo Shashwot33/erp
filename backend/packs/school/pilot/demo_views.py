@@ -1,5 +1,5 @@
 from drf_spectacular.utils import extend_schema
-from kernel.accounts.demo import available
+from kernel.accounts.demo import available, host_allowed
 from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.services import new_session
 from kernel.accounts.views import data_for
@@ -29,7 +29,7 @@ class DemoRoleSwitch(APIView):
 
     @extend_schema(request=DemoRoleInput, responses=DemoRoleOutput)
     def post(self, request: Request) -> Response:
-        if not available():
+        if not available() or not host_allowed(request.get_host()):
             raise NotFound()
         user = demo_user(data_for(DemoRoleInput, request)["role"])
         return Response(new_session(user, "Demo role switch", demo=True))

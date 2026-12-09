@@ -90,7 +90,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="").strip(".").lower()
 TENANT_HEADER_ENABLED = False
+DEV_ROLE_SWITCH = env.bool("DEV_ROLE_SWITCH", default=False)
 DEMO_ROLE_SWITCHER = env.bool("DEMO_ROLE_SWITCHER", default=False)
+DEV_ROLE_HOSTS = env.list("DEV_ROLE_HOSTS", default=["localhost", "127.0.0.1", "[::1]"])
 AUTH_FAKE_SMS_ENABLED = False
 SCHOOL_FAKE_GATEWAY_ENABLED = False
 ONBOARDING_CONTROL_TENANT = env("ONBOARDING_CONTROL_TENANT", default="")
