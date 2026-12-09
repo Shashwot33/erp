@@ -99,6 +99,8 @@ test("vendor finds a product by barcode and checks out", async ({ page }) => {
   await expect(page.getByText(/Rs\. 25\.00.*12 in stock/)).toBeVisible();
   await page.getByRole("button", { name: "Add to cart" }).click();
   await page.getByLabel("Scan or enter student wallet card").fill("00000000-0000-4000-8000-000000000001");
+  await page.getByLabel("Scan or enter student wallet card").press("Enter");
+  await expect(page.getByRole("button", { name: "Charge wallet" })).toBeVisible();
   await page.getByRole("button", { name: "Charge wallet" }).click();
   await expect(page.getByRole("status")).toContainText("Receipt sample-receipt");
 });

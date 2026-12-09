@@ -98,7 +98,9 @@ export function CanteenPos({ request }: { request: RequestApi }) {
       </li>)}</ul>
       <p>{formatNpr(total.toString(), locale)}</p>
       <label className="grid gap-2">{t("posCard")}<input className={control} value={card} maxLength={36}
-        required disabled={checkout.isPending} onChange={(event) => {
+        required autoComplete="off" disabled={checkout.isPending} onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }} onChange={(event) => {
           setCard(event.currentTarget.value);
           setKey(crypto.randomUUID());
           checkout.reset();
