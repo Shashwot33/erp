@@ -1,3 +1,19 @@
+# ShikshaOS status report
+
+## Verified baseline · 2026-12-09
+
+Local checks on the assistant stack with the baseline isolation and seeded-role tests:
+
+- PostgreSQL 16 fresh test schema and migration drift check passed.
+- Ruff lint and format, mypy, Import Linter, and OpenAPI validation passed.
+- Pytest passed 63 tests. WeasyPrint still emits a HarfBuzz-Subset deprecation warning on PDF rendering.
+- Frontend ESLint, one Vitest test, both production builds, and six Chromium Playwright tests passed.
+- Accountant, Teacher, Parent, Principal and Coordinator receive their existing module grants. Nurse, Gate Operator and Canteen Vendor have default-deny roles with no applicable module grants at this baseline.
+
+## Historical report
+
+The previous investigation is retained below for context.
+
 # School ERP Status Report
 
 Date: 2026-12-08

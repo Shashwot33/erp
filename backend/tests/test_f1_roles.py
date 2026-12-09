@@ -3,7 +3,9 @@ from unittest.mock import patch
 
 import pyotp
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
+from kernel.rbac.models import Role
 from kernel.rbac.registry import permissions
 from kernel.rbac.services import DEFAULT_ROLES, default_grants, has_permission
 from kernel.tenancy.context import tenant_scope
@@ -87,3 +89,26 @@ def test_finance_changes_require_recent_totp() -> None:
         assert rotated.status_code == 200
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {rotated.json()['access']}")
         assert client.post(path, {}, format="json").status_code == 403
+
+
+def test_seeded_school_roles_follow_default_deny() -> None:
+    tenant = Tenant.objects.create(name="Grant review", slug="grant-review")
+    call_command("seed_roles", tenant.slug)
+    expected = {
+        "accountant": {"finance.read"},
+        "teacher": {"school.attendance.mark"},
+        "parent": {"school.portal.read"},
+        "principal": {"school.exams.manage"},
+        "coordinator": {"school.attendance.manage"},
+        "nurse": set(),
+        "gate_operator": set(),
+        "canteen_vendor": set(),
+    }
+    with tenant_scope(tenant.pk):
+        for code, grants in expected.items():
+            actual = set(Role.objects.get(code=code, is_system=True).grants)
+            assert actual == default_grants(code)
+            if grants:
+                assert grants <= actual
+            else:
+                assert not actual
