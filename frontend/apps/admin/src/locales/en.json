@@ -288,5 +288,11 @@
   "directoryUndoGroup": "Undo grouping",
   "directoryGroupingHelp": "This record stays primary in the directory. Grouping preserves both people’s records and access.",
   "directorySecondary": "Record to group",
-  "directoryGroupConfirm": "Confirm grouping"
+  "directoryGroupConfirm": "Confirm grouping",
+  "staffQualifications": "Qualifications",
+  "staffQualificationTitle": "Qualification title",
+  "staffQualificationInstitution": "Institution",
+  "staffQualificationDate": "Award date",
+  "staffQualificationAdd": "Add qualification",
+  "staffQualificationArchive": "Archive"
 }

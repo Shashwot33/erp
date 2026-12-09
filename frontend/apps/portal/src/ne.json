@@ -92,5 +92,10 @@
   "demoRole_canteen_vendor": "क्यान्टिन विक्रेता",
   "demoRole_gate_operator": "गेट सञ्चालक",
   "demoRole_nurse": "नर्स",
-  "demoRole_receptionist": "स्वागत कर्मचारी"
+  "demoRole_receptionist": "स्वागत कर्मचारी",
+  "notificationPreferences": "सूचना प्राथमिकता",
+  "notificationPreferencesHelp": "तपाईंको खातामा विद्यालयका सम्झनाहरू कसरी प्राप्त गर्ने भन्ने छान्नुहोस्।",
+  "notificationChannel_sms": "एसएमएस सम्झना",
+  "notificationChannel_email": "इमेल सम्झना",
+  "notificationPreferencesSaved": "प्राथमिकता सुरक्षित भयो।"
 }

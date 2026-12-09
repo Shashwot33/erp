@@ -92,5 +92,10 @@
   "demoRole_canteen_vendor": "Canteen Vendor",
   "demoRole_gate_operator": "Gate Operator",
   "demoRole_nurse": "Nurse",
-  "demoRole_receptionist": "Receptionist"
+  "demoRole_receptionist": "Receptionist",
+  "notificationPreferences": "Notification preferences",
+  "notificationPreferencesHelp": "Choose how to receive school reminders sent to your account.",
+  "notificationChannel_sms": "SMS reminders",
+  "notificationChannel_email": "Email reminders",
+  "notificationPreferencesSaved": "Preferences saved."
 }

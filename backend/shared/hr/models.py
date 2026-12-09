@@ -17,6 +17,13 @@ class Employee(BaseModel):
         ]
 
 
+class StaffQualification(BaseModel):
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="qualifications")
+    title = models.CharField(max_length=150)
+    institution = models.CharField(max_length=150, blank=True)
+    awarded_on = models.DateField(null=True, blank=True)
+
+
 class Contract(BaseModel):
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="contracts")
     starts_on = models.DateField()

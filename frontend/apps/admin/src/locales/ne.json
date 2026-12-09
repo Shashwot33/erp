@@ -288,5 +288,11 @@
   "directoryUndoGroup": "समूह छुट्याउनुहोस्",
   "directoryGroupingHelp": "यो विवरण निर्देशिकामा मुख्य रहन्छ। समूह बनाउँदा दुवैको विवरण र पहुँच सुरक्षित रहन्छ।",
   "directorySecondary": "समूहमा राख्ने विवरण",
-  "directoryGroupConfirm": "समूह पुष्टि गर्नुहोस्"
+  "directoryGroupConfirm": "समूह पुष्टि गर्नुहोस्",
+  "staffQualifications": "योग्यता",
+  "staffQualificationTitle": "योग्यताको शीर्षक",
+  "staffQualificationInstitution": "संस्था",
+  "staffQualificationDate": "प्राप्त मिति",
+  "staffQualificationAdd": "योग्यता थप्नुहोस्",
+  "staffQualificationArchive": "अभिलेखमा राख्नुहोस्"
 }

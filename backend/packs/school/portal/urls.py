@@ -3,6 +3,11 @@ from django.urls import path
 from packs.school.portal import views
 
 urlpatterns = [
+    path(
+        "notification-preferences/",
+        views.DeliveryPreferences.as_view(),
+        name="portal-delivery-preferences",
+    ),
     path("children/", views.Children.as_view(), name="portal-children"),
     path(
         "children/<uuid:student_id>/dashboard/", views.Dashboard.as_view(), name="portal-dashboard"

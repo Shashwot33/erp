@@ -1,0 +1,18 @@
+from typing import TypedDict
+from uuid import UUID
+
+from shared.notify.models import Channel, UserPreference
+
+
+class DeliveryPreferences(TypedDict):
+    sms: bool
+    email: bool
+
+
+def delivery_preferences(user_id: UUID) -> DeliveryPreferences:
+    stored = dict(
+        UserPreference.objects.filter(
+            user_id=user_id, channel__in=(Channel.SMS, Channel.EMAIL), is_void=False
+        ).values_list("channel", "enabled")
+    )
+    return {"sms": stored.get(Channel.SMS, True), "email": stored.get(Channel.EMAIL, True)}

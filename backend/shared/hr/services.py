@@ -22,6 +22,7 @@ from shared.hr.models import (
     PayrollRule,
     Payslip,
     SalaryStructure,
+    StaffQualification,
 )
 from shared.workflow.services import start_workflow
 
@@ -202,3 +203,31 @@ def lock_payslip(payslip_id: UUID) -> Payslip:
     slip.locked_at = timezone.now()
     slip.save()
     return slip
+
+
+@transaction.atomic
+def add_qualification(
+    person_id: UUID, *, title: str, institution: str, awarded_on: date | None
+) -> StaffQualification:
+    person = Employee.objects.select_for_update().get(
+        person_id=person_id, person__is_void=False, is_void=False
+    )
+    if awarded_on and awarded_on > timezone.localdate():
+        raise ValidationError(_("The qualification date cannot be in the future."))
+    qualification, _created = StaffQualification.objects.get_or_create(
+        employee=person, title=title, institution=institution, awarded_on=awarded_on, is_void=False
+    )
+    return qualification
+
+
+@transaction.atomic
+def void_qualification(person_id: UUID, qualification_id: UUID) -> None:
+    qualification = StaffQualification.objects.select_for_update().get(
+        pk=qualification_id,
+        employee__person_id=person_id,
+        employee__is_void=False,
+        employee__person__is_void=False,
+    )
+    if not qualification.is_void:
+        qualification.is_void = True
+        qualification.save()

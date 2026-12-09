@@ -8,6 +8,16 @@ from packs.school.students import views as students
 
 urlpatterns = [
     path(
+        "records/staff/<uuid:person_id>/qualifications/",
+        directory_views.StaffQualifications.as_view(),
+        name="school-staff-qualifications",
+    ),
+    path(
+        "records/staff/<uuid:person_id>/qualifications/<uuid:qualification_id>/",
+        directory_views.StaffQualificationDetail.as_view(),
+        name="school-staff-qualification",
+    ),
+    path(
         "records/<slug:kind>/links/",
         directory_views.LinkDirectory.as_view(),
         name="school-directory-link",

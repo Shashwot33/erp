@@ -26,7 +26,9 @@ Added permission-scoped search across students, guardians and staff, sibling lis
 
 Added reversible directory grouping with a primary record, explicit confirmation, undo, tenant RLS, and audited links. Original profiles, exports, relationships and sign-in access are preserved. Verified 72 backend tests and 12 Playwright tests. See [ADR 0017](adr/0017-directory-record-grouping.md).
 
-Resume with staff qualifications and assignments, guardian communication preferences, and more detailed access-controlled records. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
+Added account-level SMS and email preferences in the family portal and audited staff qualifications in the directory. Verified locally with 74 backend tests, 13 Playwright tests, and both builds. See [school records](school-records.md).
+
+Resume with explicit staff-to-teacher and class assignments and more detailed access-controlled records. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
 
 ## Resume and ordering
 

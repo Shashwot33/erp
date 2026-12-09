@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cachedRead, rpc, type Account, type Tokens } from "./api";
+import { NotificationPreferences } from "./NotificationPreferences";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
 
@@ -16,7 +17,7 @@ async function startDemo(role: FamilyRole): Promise<Account> {
 }
 
 const base = "school/portal/";
-const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages", "assistant"] as const;
+const tabs = ["overview", "fees", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
 type Tab = typeof tabs[number];
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
@@ -268,8 +269,18 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
       await request(`${base}push/`, { endpoint: payload.endpoint, ...payload.keys });
     },
   });
+  if (tab === "notificationPreferences") return (
+    <>
+      <h1>{t("portal")}</h1>
+      <button type="button" onClick={() => setTab("overview")}>{t("overview")}</button>
+      <NotificationPreferences account={account} request={request} />
+    </>
+  );
   if (children.isError) return <p role="alert" className="error">{t("requestFailed")}</p>;
-  if (!child) return <p role="status">{t(children.isPending ? "loading" : "empty")}</p>;
+  if (!child) return <>
+    <p role="status">{t(children.isPending ? "loading" : "empty")}</p>
+    <button type="button" onClick={() => setTab("notificationPreferences")}>{t("notificationPreferences")}</button>
+  </>;
   return (
     <>
       <h1>{t("portal")}</h1>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { StaffQualifications, type Qualification } from "./StaffQualifications";
 import { control } from "./controls";
 import type { RequestApi } from "./useSession";
 
@@ -11,6 +12,7 @@ type Person = { id: string; code: string; first_name: string; last_name: string 
 type DirectoryLink = { id: string; primary_code: string; source_code: string };
 type RecordDetail = Person & {
   can_group?: boolean;
+  qualifications?: Qualification[];
   links?: DirectoryLink[];
   contacts: { phone: string; email: string }[];
   children?: (Omit<Person, "code"> & { number: string })[];
@@ -159,6 +161,8 @@ export function SchoolDirectory({ request, download }: {
             </form>
           )}
           {changeGrouping.isError && <p role="alert">{t("requestFailed")}</p>}
+          {kind === "staff" && <StaffQualifications key={detail.data.id} personId={detail.data.id}
+            items={detail.data.qualifications ?? []} canEdit={detail.data.can_group ?? false} request={request} />}
           {detail.data.contract && <p>{detail.data.contract.title} · <time>{detail.data.contract.starts_on}</time>
             {detail.data.contract.ends_on && <> · <time>{detail.data.contract.ends_on}</time></>}
           </p>}

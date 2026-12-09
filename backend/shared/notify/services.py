@@ -161,3 +161,17 @@ def deliver(message_id: UUID) -> bool:
         message=message, attempt=message.attempts, status=outcome, reference=reference
     )
     return outcome != "retry"
+
+
+@transaction.atomic
+def set_delivery_preferences(user_id: UUID, *, sms: bool, email: bool) -> None:
+    Membership.objects.select_for_update().get(user_id=user_id, is_void=False)
+    for channel, enabled in ((Channel.SMS, sms), (Channel.EMAIL, email)):
+        item, created = UserPreference.objects.get_or_create(
+            user_id=user_id, channel=channel, defaults={"enabled": enabled}
+        )
+        if item.is_void:
+            raise ValidationError(_("This notification preference is closed."))
+        if not created and item.enabled != enabled:
+            item.enabled = enabled
+            item.save()

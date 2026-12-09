@@ -17,6 +17,8 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from shared.hr.models import StaffQualification
+from shared.hr.services import add_qualification, void_qualification
 from shared.reports.exports import csv_response
 
 from packs.school.students import directory, duplicates, services
@@ -64,6 +66,18 @@ class DirectoryLinkOutput(InputSerializer):
     source_code = serializers.CharField()
 
 
+class StaffQualificationInput(InputSerializer):
+    title = serializers.CharField(max_length=150)
+    institution = serializers.CharField(max_length=150, default="", allow_blank=True)
+    awarded_on = serializers.DateField(default=None, allow_null=True)
+
+
+class StaffQualificationOutput(serializers.ModelSerializer[StaffQualification]):
+    class Meta:
+        model = StaffQualification
+        fields = ("id", "title", "institution", "awarded_on")
+
+
 class DirectoryDetail(InputSerializer):
     id = serializers.UUIDField()
     code = serializers.CharField()
@@ -74,6 +88,7 @@ class DirectoryDetail(InputSerializer):
     can_group = serializers.BooleanField()
     children = DirectoryChild(many=True, required=False)
     contract = DirectoryContract(required=False)
+    qualifications = StaffQualificationOutput(many=True, required=False)
 
 
 class DirectoryScope:
@@ -184,4 +199,25 @@ class UnlinkDirectory(DirectoryLinkView):
     def delete(self, request: Request, kind: str, link_id: UUID) -> Response:
         self.check_directory(request, kind)
         services.unlink_directory_records(kind, link_id)
+        return Response(status=204)
+
+
+class StaffQualifications(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "people.write"
+
+    @extend_schema(request=StaffQualificationInput, responses={200: StaffQualificationOutput})
+    def post(self, request: Request, person_id: UUID) -> Response:
+        values = data_for(StaffQualificationInput, request)
+        result = add_qualification(person_id, **values)
+        return Response(StaffQualificationOutput(result).data)
+
+
+class StaffQualificationDetail(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "people.write"
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request: Request, person_id: UUID, qualification_id: UUID) -> Response:
+        void_qualification(person_id, qualification_id)
         return Response(status=204)

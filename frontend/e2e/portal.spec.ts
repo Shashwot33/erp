@@ -78,3 +78,22 @@ test.describe("offline shell", () => {
     await expect(page.getByRole("heading", { name: "Parent sign in" })).toBeVisible();
   });
 });
+
+
+test("saves the account SMS preference", async ({ page }) => {
+  await page.route("**/api/v1/school/portal/notification-preferences/", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ sms: false, email: true });
+      return route.fulfill({ json: { sms: false, email: true } });
+    }
+    return route.fulfill({ json: { sms: true, email: true } });
+  });
+  await signIn(page);
+  await page.getByRole("button", { name: "Notification preferences", exact: true }).click();
+  const sms = page.getByRole("checkbox", { name: "SMS reminders" });
+  await expect(sms).toBeChecked();
+  await sms.click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await expect(sms).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Email reminders" })).toBeChecked();
+});

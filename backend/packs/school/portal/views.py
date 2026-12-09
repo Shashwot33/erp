@@ -18,6 +18,8 @@ from rest_framework.views import APIView
 from shared.finance.documents import read_document
 from shared.finance.serializers import PaymentOutput
 from shared.finance.tasks import generate_finance_pdf
+from shared.notify.selectors import delivery_preferences
+from shared.notify.services import set_delivery_preferences
 
 from packs.school.academics.models import TeacherAssignment
 from packs.school.academics.views import IdOutput
@@ -42,6 +44,26 @@ class FamilyView(APIView):
 
     def selected(self, request: Request, student_id: UUID) -> Any:
         return selectors.child(cast(User, request.user), student_id)
+
+
+class PortalDeliveryPreferencesInput(InputSerializer):
+    sms = serializers.BooleanField()
+    email = serializers.BooleanField()
+
+
+class DeliveryPreferences(FamilyView):
+    @extend_schema(responses=PortalDeliveryPreferencesInput)
+    def get(self, request: Request) -> Response:
+        user = cast(User, request.user)
+        record("read_sensitive", "school_portal.delivery_preferences", user.pk)
+        return Response(delivery_preferences(user.pk))
+
+    @extend_schema(request=PortalDeliveryPreferencesInput, responses=PortalDeliveryPreferencesInput)
+    def post(self, request: Request) -> Response:
+        values = data_for(PortalDeliveryPreferencesInput, request)
+        user = cast(User, request.user)
+        set_delivery_preferences(user.pk, **values)
+        return Response(delivery_preferences(user.pk))
 
 
 class Children(FamilyView):

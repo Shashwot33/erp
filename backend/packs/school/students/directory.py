@@ -1,7 +1,7 @@
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from kernel.people.models import Person, PersonContact
-from shared.hr.models import Contract, Employee
+from shared.hr.models import Contract, Employee, StaffQualification
 
 from packs.school.students.models import DirectoryLink, GuardianLink, StudentProfile
 
@@ -73,6 +73,13 @@ def detail(person: Person, kind: str) -> dict[str, object]:
             for row in children
         ]
     elif kind == "staff":
+        data["qualifications"] = list(
+            StaffQualification.objects.filter(
+                employee__person=person, employee__is_void=False, is_void=False
+            )
+            .order_by("-awarded_on", "title", "pk")
+            .values("id", "title", "institution", "awarded_on")
+        )
         today = timezone.localdate()
         contract = (
             Contract.objects.filter(
