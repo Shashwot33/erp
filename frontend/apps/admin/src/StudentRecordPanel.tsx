@@ -2,12 +2,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { formatNpr } from "./formatNpr";
+import { StudentProgress } from "./StudentProgress";
 import { WalletCardControls } from "./WalletCardControls";
 import type { RequestApi } from "./useSession";
 
 type RecordData = {
   can_manage_wallet_card?: boolean;
   can_print_id?: boolean;
+  can_view_analytics?: boolean;
   academic_year: string | null;
   class_name: string | null;
   section: string | null;
@@ -75,6 +77,7 @@ export function StudentRecordPanel({ student, tab, request, download }: {
         ))}</ul>
       </section>
     )}
+    {data.can_view_analytics && <StudentProgress key={student} student={student} request={request} />}
     {data.can_print_id && download && <div>
       <button type="button" className="rounded-md border border-border px-3 py-2" disabled={print.isPending}
         onClick={() => print.mutate()}>{t("studentIdDownload")}</button>

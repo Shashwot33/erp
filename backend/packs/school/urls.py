@@ -12,6 +12,11 @@ from packs.school.transport import views as transport
 from packs.school.wallet.views import BlockCard, CashTopup, IssueCard
 
 urlpatterns = [
+    path(
+        "students/<uuid:student_id>/progress/",
+        students.StudentProgress.as_view(),
+        name="school-student-progress",
+    ),
     path("gate/scans/", gate.RecordGateScan.as_view(), name="school-gate-scan"),
     path("cctv/cameras/", cctv.CameraRegistry.as_view(), name="school-cctv-registry"),
     path("cctv/cameras/register/", cctv.CameraRegister.as_view(), name="school-cctv-register"),

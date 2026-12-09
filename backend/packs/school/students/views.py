@@ -4,7 +4,7 @@ from uuid import UUID
 from django.core.files.storage import storages
 from django.db import transaction
 from django.db.models import QuerySet
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import User
@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from packs.school.academics.views import IdOutput
-from packs.school.students import accounts, id_cards, records, selectors, services
+from packs.school.students import accounts, analytics, id_cards, records, selectors, services
 from packs.school.students.documents import attach_document, certificate_key, expiring_documents
 from packs.school.students.imports import import_students
 from packs.school.students.models import (
@@ -152,6 +152,7 @@ class StudentRecordOutput(InputSerializer):
     history = RecordHistoryOutput(many=True)
     can_manage_wallet_card = serializers.BooleanField()
     can_print_id = serializers.BooleanField()
+    can_view_analytics = serializers.BooleanField()
 
 
 class StudentRecord(APIView):
@@ -163,6 +164,9 @@ class StudentRecord(APIView):
         user = cast(User, request.user)
         profile = selectors.visible_students(user).get(pk=student_id)
         summary = records.student_record(user, profile)
+        summary["can_view_analytics"] = (
+            has_permission(user, "school.analytics.student") and analytics.enabled()
+        )
         summary["can_print_id"] = (
             profile.status == StudentProfile.Status.ACTIVE
             and has_permission(user, "school.students.print_id")
@@ -176,6 +180,42 @@ class StudentRecord(APIView):
         )
         record("read_sensitive", "school_students.studentprofile", student_id)
         return Response(StudentRecordOutput(summary).data)
+
+
+class StudentAttendanceTrend(InputSerializer):
+    month = serializers.DateField()
+    status = serializers.CharField()
+    total = serializers.IntegerField()
+
+
+class StudentExamTrend(InputSerializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    published_on = serializers.DateField()
+    score_basis_points = serializers.IntegerField()
+
+
+class StudentProgressOutput(InputSerializer):
+    attendance = StudentAttendanceTrend(many=True)
+    results = StudentExamTrend(many=True)
+    homework_assigned = serializers.IntegerField()
+    homework_submitted = serializers.IntegerField()
+
+
+class StudentProgress(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.analytics.student"
+
+    @extend_schema(responses=StudentProgressOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        if not analytics.enabled():
+            raise Http404
+        profile = selectors.visible_students(cast(User, request.user)).get(pk=student_id)
+        record("read_sensitive", "school_students.progress", profile.pk)
+        return Response(
+            StudentProgressOutput(analytics.student_progress(profile)).data,
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 class StudentIdCardsInput(InputSerializer):
