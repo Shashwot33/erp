@@ -102,12 +102,14 @@ def test_seeded_school_roles_follow_default_deny() -> None:
         "coordinator": {"school.attendance.manage"},
         "nurse": set(),
         "gate_operator": set(),
-        "canteen_vendor": set(),
+        "canteen_vendor": {"school.shop.read"},
     }
     with tenant_scope(tenant.pk):
         for code, grants in expected.items():
             actual = set(Role.objects.get(code=code, is_system=True).grants)
             assert actual == default_grants(code)
+            if code == "canteen_vendor":
+                assert actual == grants
             if grants:
                 assert grants <= actual
             else:

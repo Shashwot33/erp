@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, staffDemoRoles, type StaffDemoRole, type Tokens } from "./api";
+import { CanteenPos } from "./CanteenPos";
 import { control } from "./controls";
 import { People } from "./People";
 import { PilotConsole } from "./PilotConsole";
@@ -11,7 +12,7 @@ import { School, schoolPages, type SchoolPage } from "./School";
 import { SignIn } from "./SignIn";
 import { useSession } from "./useSession";
 
-type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile";
+type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile" | "canteenPos";
 
 const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
   teacher: ["teacherTools", "attendance", "exams"],
@@ -40,10 +41,10 @@ export default function App() {
   const demoRole = connection.session?.demoRole;
   const pages = demoRole ? demoPages[demoRole] : schoolPages;
   const navigation: readonly Screen[] = !demoRole || demoRole === "super_admin"
-    ? ["school", "people", "pilotTools", "assistant"]
+    ? ["school", "people", "pilotTools", "canteenPos", "assistant"]
     : demoRole === "admin"
-      ? ["school", "people", "assistant"]
-      : pages.length ? ["school", "assistant"] : ["demoProfile"];
+      ? ["school", "people", "canteenPos", "assistant"]
+      : demoRole === "canteen_vendor" ? ["canteenPos"] : pages.length ? ["school", "assistant"] : ["demoProfile"];
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -94,6 +95,7 @@ export default function App() {
             {connection.session
               ? screen === "people" ? <People request={connection.request} />
                 : screen === "pilotTools" ? <PilotConsole request={connection.request} download={connection.download} />
+                  : screen === "canteenPos" ? <CanteenPos request={connection.request} />
                   : screen === "demoProfile" ? (
                   <section className="rounded-lg border border-border bg-background p-5">
                     <h1 className="text-xl font-semibold">{t("demoProfile")}</h1>
@@ -134,7 +136,7 @@ export default function App() {
                       const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role: sessionRole });
                       queryClient.clear();
                       const landing = demoPages[sessionRole][0];
-                      setScreen(sessionRole === "super_admin" ? "pilotTools" : landing ? "school" : "demoProfile");
+                      setScreen(sessionRole === "super_admin" ? "pilotTools" : sessionRole === "canteen_vendor" ? "canteenPos" : landing ? "school" : "demoProfile");
                       if (landing) setSchoolPage(landing);
                       connection.update({ ...tokens, tenant: "demo-school", demoRole: sessionRole });
                     }}

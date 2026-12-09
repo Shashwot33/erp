@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "packs.school.notices",
     "packs.school.homework",
     "packs.school.wallet",
+    "packs.school.shop",
     "packs.school.portal",
     "packs.school.pilot",
     "packs.school.identity",

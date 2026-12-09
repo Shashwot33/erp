@@ -55,7 +55,7 @@ test("each staff role has its own landing and the switcher remembers it", async 
   for (const [role, landing] of [
     ["admin", "Students"], ["principal", "Students"], ["coordinator", "Students"],
     ["accountant", "Finance"], ["super_admin", "Pilot tools"],
-    ["canteen_vendor", "Demo profile"], ["gate_operator", "Demo profile"],
+    ["canteen_vendor", "Canteen POS"], ["gate_operator", "Demo profile"],
     ["nurse", "Demo profile"], ["receptionist", "Demo profile"],
   ] as const) {
     await picker.selectOption(role);
@@ -64,4 +64,29 @@ test("each staff role has its own landing and the switcher remembers it", async 
     await page.getByRole("button", { name: "Switch role" }).click();
     await expect(picker).toHaveValue(role);
   }
+});
+
+test("vendor finds a product by its complete barcode", async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/dev/role-login/")) {
+      return route.fulfill({ json: { access: "demo", refresh: "demo-refresh" } });
+    }
+    if (url.pathname.endsWith("/pos/shops/")) {
+      return route.fulfill({ json: [{ id: "canteen-fixture", name: "Canteen" }] });
+    }
+    if (url.pathname.endsWith("/products/") && url.searchParams.get("barcode") === "001234") {
+      return route.fulfill({ json: [{
+        id: "sample", name: "Notebook", barcode: "001234", price_paisa: "2500", stock: 12, category: "Stationery",
+      }] });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption("canteen_vendor");
+  await page.getByRole("button", { name: "Enter demo" }).click();
+  await page.getByLabel("Product barcode").fill("001234");
+  await page.getByLabel("Product barcode").press("Enter");
+  await expect(page.getByText("Notebook", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Rs\. 25\.00.*12 in stock/)).toBeVisible();
 });

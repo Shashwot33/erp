@@ -6,11 +6,10 @@
 No provider or business behavior changes. Nurse, Gate Operator and Canteen Vendor have no module grants until scoped endpoints exist.
 No human input needed to reproduce local checks. See [status report](status-report.md).
 
-## Q01 Dev role switcher · BLOCKED on Q06 POS landing
+## Q01 Dev role switcher · DONE
 
 The localhost-gated endpoint, production startup refusal, 12 seeded demo roles, banner and role switching work. Local checks include 65 pytest cases and ten Playwright cases.
-Existing staff and family routes open. Vendor, gate and nurse land on their profile while their modules are pending.
-Revisit the vendor POS landing after Q06. No external credentials are needed for demo sign-in.
+Existing staff and family routes open. Vendor now lands on the Canteen POS catalog. Gate and nurse land on their profiles while their modules are pending. No external credentials are needed for demo sign-in.
 
 ## Q02 School identity · BLOCKED on live Workspace and deletion policy
 
@@ -32,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q06 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q07 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -45,6 +44,12 @@ Paper and file submissions, classroom streams, rubric and quiz grading, and a pe
 Implemented cash top-ups with idempotent receipts, row locking, matched finance journal entries, append-only wallet history and a family balance view. Verified 78 backend and 14 browser tests, both builds and a synthetic 100-token deposit in the local demo. See [ADR 0021](adr/0021-wallet-cash-topup.md).
 
 Cards, spending, credit limits, automated reconciliation and gateway top-ups remain open.
+
+## Q06 Canteen POS · IN PROGRESS
+
+Added tenant-scoped shops, vendor links, product prices and initial stock, and exact barcode lookup. The Canteen Vendor demo lands here and shows its assigned shop. Verified 79 backend tests, 15 Playwright tests, both builds and live demo barcode lookup. See [ADR 0022](adr/0022-canteen-pos-catalog.md).
+
+Checkout, card scan, stock changes, refunds and offline reconciliation remain open. Q07 itemized invoices require persisted purchases and the wallet spending ledger.
 
 ## Resume and ordering
 

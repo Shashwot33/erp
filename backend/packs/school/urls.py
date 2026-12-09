@@ -3,11 +3,22 @@ from django.urls import path
 from packs.school.academics import views as academics
 from packs.school.admissions import views as admissions
 from packs.school.identity import views as identity
+from packs.school.shop import views as shop
 from packs.school.students import directory_views
 from packs.school.students import views as students
 from packs.school.wallet.views import CashTopup
 
 urlpatterns = [
+    path("pos/shops/", shop.ShopRead.as_view(), name="school-pos-shops"),
+    path("pos/shops/create/", shop.ShopCreate.as_view(), name="school-pos-shop-create"),
+    path(
+        "pos/shops/<uuid:shop_id>/products/", shop.ProductRead.as_view(), name="school-pos-products"
+    ),
+    path(
+        "pos/shops/<uuid:shop_id>/products/create/",
+        shop.ProductCreate.as_view(),
+        name="school-pos-product-create",
+    ),
     path(
         "students/<uuid:student_id>/wallet/cash-topups/",
         CashTopup.as_view(),
