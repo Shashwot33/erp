@@ -234,6 +234,7 @@
   "demoRole_principal": "प्रधानाध्यापक",
   "demoRole_coordinator": "संयोजक",
   "demoRole_accountant": "लेखापाल",
+  "attendanceGateSource": "गेट स्क्यानबाट",
   "gateDesk": "गेट प्रवेश अभिलेख",
   "gateDirection": "दिशा",
   "gateIn": "आगमन",

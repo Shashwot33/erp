@@ -6,7 +6,7 @@ import { action, control } from "./controls";
 import type { RequestApi } from "./useSession";
 
 type Scope = { year_id: string; section_id: string; year: string; section: string };
-type Mark = { id: string; first_name: string; last_name: string; status: string };
+type Mark = { id: string; first_name: string; last_name: string; status: string; mark_source?: string };
 type Bill = {
   id: string; customer_id: string; invoice_id: string; number: string; student: string;
   surname: string; due_on: string; due: number;
@@ -35,7 +35,7 @@ function Roster({ request, scope, day, period }: { request: RequestApi; scope: S
     <ul className="my-4 grid gap-2">
       {roster.data?.map((student) => (
         <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
-          <span>{student.first_name} {student.last_name}</span>
+          <span>{student.first_name} {student.last_name}{student.mark_source === "gate" && <small className="ml-2">{t("attendanceGateSource")}</small>}</span>
           <select className={control} aria-label={`${t("attendance")} ${student.first_name} ${student.last_name}`}
             value={changes[student.id] ?? student.status}
             onChange={(event) => setChanges((previous) => ({ ...previous, [student.id]: event.target.value }))}>

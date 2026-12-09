@@ -234,6 +234,7 @@
   "demoRole_principal": "Principal",
   "demoRole_coordinator": "Coordinator",
   "demoRole_accountant": "Accountant",
+  "attendanceGateSource": "From gate scan",
   "gateDesk": "Gate check-in",
   "gateDirection": "Direction",
   "gateIn": "Arrival",

@@ -85,7 +85,9 @@ def mark_attendance(
             is_void=False,
             defaults={"status": marks[enrollment.pk], "source": source},
         )
-        if not created and row.status != marks[enrollment.pk]:
+        if not created and (
+            row.status != marks[enrollment.pk] or (row.source == "gate" and source == "manual")
+        ):
             row.status = marks[enrollment.pk]
             row.source = source
             row.save()

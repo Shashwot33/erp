@@ -48,6 +48,7 @@ class RosterRow(IdOutput):
     first_name = serializers.CharField()
     last_name = serializers.CharField()
     status = serializers.CharField(allow_blank=True)
+    mark_source = serializers.CharField(allow_blank=True)
 
 
 class Roster(APIView):
@@ -62,21 +63,23 @@ class Roster(APIView):
             data["year_id"],
             data["section_id"],
         )
-        marks = dict(
-            AttendanceRecord.objects.filter(
+        marks = {
+            enrollment_id: (status, source)
+            for enrollment_id, status, source in AttendanceRecord.objects.filter(
                 enrollment_id__in=[row.pk for row in enrollments],
                 day=data["day"],
                 period=data["period"],
                 is_void=False,
-            ).values_list("enrollment_id", "status")
-        )
+            ).values_list("enrollment_id", "status", "source")
+        }
         return Response(
             [
                 {
                     "id": row.pk,
                     "first_name": row.student.person.first_name,
                     "last_name": row.student.person.last_name,
-                    "status": marks.get(row.pk, ""),
+                    "status": marks.get(row.pk, ("", ""))[0],
+                    "mark_source": marks.get(row.pk, ("", ""))[1],
                 }
                 for row in enrollments
             ]

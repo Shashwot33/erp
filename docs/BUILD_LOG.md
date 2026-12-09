@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q13 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q14 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -84,6 +84,12 @@ Stream conversion, signed playback, camera health monitoring, snapshots and rete
 Added an audited wallet-card gate desk with idempotent arrivals and departures, and a separate guardian consent and withdrawal control. Each feature is independently off by default. The local demo verified both paths. See [ADR 0015](adr/0015-face-recognition.md).
 
 Face enrollment, encrypted embeddings, retention and deletion, and the camera recognition adapter remain open.
+
+## Q13 Automatic attendance · IN PROGRESS
+
+Added opt-in projection of first gate arrivals into present and late daily marks with a tenant cutoff. Approved leave and teacher marks take precedence. The roster labels gate-derived marks. Verified 87 backend tests, 16 browser tests, both builds and the demo teacher roster. See [ADR 0029](adr/0029-gate-attendance-projection.md).
+
+Grace-period absence candidates, teacher attendance, substitute matching and attendance dashboards remain open.
 
 ## Resume and ordering
 
