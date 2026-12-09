@@ -6,6 +6,7 @@ from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import Tenant
 
 from packs.school.attendance.services import absent_alerts
+from packs.school.fees.reminders import queue_fee_email
 from packs.school.fees.services import send_fee_reminders
 
 
@@ -15,6 +16,7 @@ def school_notifications(tenant: str) -> None:
         moment = timezone.localtime()
         absent_alerts(moment)
         send_fee_reminders(moment)
+        queue_fee_email(moment)
 
 
 @shared_task  # type: ignore[untyped-decorator]
