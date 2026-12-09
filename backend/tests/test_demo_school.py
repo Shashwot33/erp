@@ -56,6 +56,11 @@ def test_demo_seed_role_sessions_and_tenant_isolation() -> None:
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {student.json()['access']}")
     assert len(client.get("/api/v1/school/portal/children/").json()) == 1
 
+    owner = client.post(SWITCH, {"role": "owner"}, format="json")
+    assert owner.status_code == 200, owner.content
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner.json()['access']}")
+    assert client.get("/api/v1/finance/accounts/").status_code == 200
+
     super_admin = client.post(SWITCH, {"role": "super_admin"}, format="json")
     assert super_admin.status_code == 200, super_admin.content
     pair = super_admin.json()

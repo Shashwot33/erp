@@ -53,7 +53,7 @@ test("each staff role has its own landing and the switcher remembers it", async 
   await page.goto("/");
   const picker = page.getByRole("combobox", { name: "Demo role", exact: true });
   for (const [role, landing] of [
-    ["admin", "Students"], ["principal", "Students"], ["coordinator", "Students"],
+    ["admin", "Students"], ["owner", "Students"], ["principal", "Students"], ["coordinator", "Students"],
     ["accountant", "Finance"], ["super_admin", "Pilot tools"],
     ["canteen_vendor", "Canteen POS"], ["gate_operator", "Gate check-in"],
     ["nurse", "Demo profile"], ["receptionist", "Demo profile"],
@@ -115,3 +115,30 @@ test("persists the admin display theme across reload", async ({ page }) => {
   await theme.selectOption("light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+for (const [role, tokenRole, landing] of [
+  ["teacher", "teacher", "Teacher tools"],
+  ["owner", "owner", "Students"],
+  ["pilot", "super_admin", "Pilot tools"],
+  ["gate_operator", "gate_operator", "Gate check-in"],
+] as const) {
+  test(`family portal can open the ${role} demo workspace`, async ({ page }) => {
+    await page.route("**/api/v1/**", async (route) => {
+      if (route.request().url().endsWith("/dev/role-login/")) {
+        expect(route.request().postDataJSON()).toEqual({ role: tokenRole });
+        return route.fulfill({ json: { access: "staff-demo-access", refresh: "staff-demo-refresh" } });
+      }
+      if (new URL(route.request().url()).pathname.endsWith("/students/")) {
+        return route.fulfill({ json: { results: [] } });
+      }
+      return route.fulfill({ json: [] });
+    });
+    await page.goto("http://localhost:5194/");
+    const picker = page.getByRole("combobox", { name: "Demo role", exact: true });
+    await expect(picker.locator("option")).toHaveCount(14);
+    await picker.selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    await expect(page.getByRole("button", { name: landing, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL("http://localhost:5193/");
+  });
+}

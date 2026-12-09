@@ -90,6 +90,7 @@ services:
       API_PROXY_TARGET: http://backend:8000
       VITE_DEV_ROLE_SWITCH: ${DEV_ROLE_SWITCH:-0}
       VITE_DEMO_ROLE_SWITCHER: ${VITE_DEMO_ROLE_SWITCHER:-false}
+      VITE_DEMO_ADMIN_URL: ${VITE_DEMO_ADMIN_URL:-http://localhost:5173}
       VITE_WEB_PUSH_KEY: ${VITE_WEB_PUSH_KEY:-}
     command: ["sh", "-ec", "npm run build -w @sansar/portal && npm run preview -w @sansar/portal"]
     ports: ["127.0.0.1:5174:5174"]

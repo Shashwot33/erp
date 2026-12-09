@@ -225,6 +225,7 @@
   "demoRole_parent": "Parent",
   "demoRole_student": "Student",
   "demoRole_teacher": "Teacher",
+  "demoRole_owner": "Owner",
   "demoRole_admin": "Admin",
   "demoRole_pilot": "Pilot (Super Admin)",
   "demoRole_super_admin": "Super Admin",

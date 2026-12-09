@@ -1,9 +1,9 @@
-import { AssistantChat, DemoRolePicker, ThemePicker, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, demoRoles, DemoRolePicker, type StaffDemoRole, ThemePicker, type AssistantAnswer } from "@sansar/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, staffDemoRoles, type StaffDemoRole, type Tokens } from "./api";
+import { api, type Tokens } from "./api";
 import { CanteenPos } from "./CanteenPos";
 import { control } from "./controls";
 import { People } from "./People";
@@ -17,6 +17,7 @@ type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile" |
 const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
   teacher: ["teacherTools", "attendance", "exams", "questionBank"],
   admin: schoolPages,
+  owner: schoolPages,
   super_admin: schoolPages,
   principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "cameraRegistry", "questionBank"],
   coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "questionBank"],
@@ -35,6 +36,8 @@ export default function App() {
   const [queryClient] = useState(() => new QueryClient());
   const [screen, setScreen] = useState<Screen>("school");
   const [schoolPage, setSchoolPage] = useState<SchoolPage>("students");
+  const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
+  const updateSession = connection.update;
 
   const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
   const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
@@ -42,9 +45,27 @@ export default function App() {
   const pages = demoRole ? demoPages[demoRole] : schoolPages;
   const navigation: readonly Screen[] = !demoRole || demoRole === "super_admin"
     ? ["school", "people", "pilotTools", "canteenPos", "assistant"]
-    : demoRole === "admin"
+    : demoRole === "admin" || demoRole === "owner"
       ? ["school", "people", "canteenPos", "assistant"]
       : demoRole === "canteen_vendor" ? ["canteenPos"] : pages.length ? ["school", "assistant"] : ["demoProfile"];
+
+  const openStaffDemo = useCallback(async (role: StaffDemoRole | "pilot") => {
+    const sessionRole = role === "pilot" ? "super_admin" : role;
+    const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role: sessionRole });
+    queryClient.clear();
+    const landing = demoPages[sessionRole][0];
+    setScreen(sessionRole === "super_admin" ? "pilotTools" : sessionRole === "canteen_vendor" ? "canteenPos" : landing ? "school" : "demoProfile");
+    if (landing) setSchoolPage(landing);
+    updateSession({ ...tokens, tenant: "demo-school", demoRole: sessionRole });
+  }, [queryClient, updateSession]);
+
+  useEffect(() => {
+    if (!demoEnabled || !window.location.hash.startsWith("#demo-")) return;
+    const role = demoRoles.find((item) => item === window.location.hash.slice(6));
+    if (!role || role === "parent" || role === "student") return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    void openStaffDemo(role).catch(() => setDemoRedirectFailed(true));
+  }, [demoEnabled, openStaffDemo]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -122,7 +143,7 @@ export default function App() {
               : <div className="grid gap-5">
                 {demoEnabled && (
                   <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}
-                    roles={["student", "admin", "pilot", "parent", ...staffDemoRoles.filter((role) => role !== "admin")] as const}
+                    roles={demoRoles}
                     title={t("demoTitle")} label={t("demoRole")} submitLabel={t("demoEnter")}
                     pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
                     describe={(role) => t(`demoRole_${role}`)}
@@ -133,16 +154,11 @@ export default function App() {
                         window.location.assign(portal);
                         return;
                       }
-                      const sessionRole = role === "pilot" ? "super_admin" : role;
-                      const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role: sessionRole });
-                      queryClient.clear();
-                      const landing = demoPages[sessionRole][0];
-                      setScreen(sessionRole === "super_admin" ? "pilotTools" : sessionRole === "canteen_vendor" ? "canteenPos" : landing ? "school" : "demoProfile");
-                      if (landing) setSchoolPage(landing);
-                      connection.update({ ...tokens, tenant: "demo-school", demoRole: sessionRole });
+                      await openStaffDemo(role);
                     }}
                   />
                 )}
+                {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
                 {!demoOnly && <SignIn onSignIn={(session) => {
                   queryClient.clear();
                   setScreen("school");

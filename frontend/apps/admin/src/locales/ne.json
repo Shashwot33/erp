@@ -225,6 +225,7 @@
   "demoRole_parent": "अभिभावक",
   "demoRole_student": "विद्यार्थी",
   "demoRole_teacher": "शिक्षक",
+  "demoRole_owner": "विद्यालय सञ्चालक",
   "demoRole_admin": "प्रशासक",
   "demoRole_pilot": "पाइलट (मुख्य प्रशासक)",
   "demoRole_super_admin": "मुख्य प्रशासक",

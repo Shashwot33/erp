@@ -1,6 +1,6 @@
+import type { StaffDemoRole } from "@sansar/ui";
+
 export type Tokens = { access: string; refresh: string };
-export const staffDemoRoles = ["teacher", "admin", "super_admin", "principal", "coordinator", "accountant", "canteen_vendor", "gate_operator", "nurse", "receptionist"] as const;
-export type StaffDemoRole = typeof staffDemoRoles[number];
 export type Session = Tokens & { tenant: string; demoRole?: StaffDemoRole };
 
 export class ApiError extends Error {

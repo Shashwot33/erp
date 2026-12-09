@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AssistantChat, DemoRolePicker, NepaliDigits, ThemePicker, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, demoRoles, DemoRolePicker, NepaliDigits, ThemePicker, type AssistantAnswer } from "@sansar/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -380,12 +380,18 @@ export function App() {
           ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} />
           : <>
             {demoEnabled && (
-              <DemoRolePicker rememberKey={location.origin + ":demo-role"}
-                roles={["parent", "student"] as const} title={t("demoTitle")}
+              <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}
+                roles={demoRoles} title={t("demoTitle")}
                 label={t("demoRole")} submitLabel={t("demoEnter")}
                 pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
                 describe={(role) => t(`demoRole_${role}`)}
                 enter={async (role) => {
+                  if (role !== "parent" && role !== "student") {
+                    const admin = new URL(import.meta.env.VITE_DEMO_ADMIN_URL || "http://localhost:5173");
+                    admin.hash = `demo-${role}`;
+                    window.location.assign(admin);
+                    return;
+                  }
                   const account = await startDemo(role);
                   client.clear();
                   update(account);

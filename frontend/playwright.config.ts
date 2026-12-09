@@ -15,7 +15,7 @@ export default defineConfig({
     {
       command: "npm run build -w @sansar/portal && npm run preview -w @sansar/portal -- --port 5194 --strictPort",
       url: "http://localhost:5194",
-      env: { VITE_DEMO_ROLE_SWITCHER: "true" },
+      env: { VITE_DEMO_ROLE_SWITCHER: "true", VITE_DEMO_ADMIN_URL: "http://localhost:5193" },
       reuseExistingServer: false,
       timeout: 60000,
     },

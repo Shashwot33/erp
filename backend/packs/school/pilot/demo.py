@@ -49,6 +49,7 @@ DEMO_ENTRY_ROLES = (
     "student",
     "teacher",
     "admin",
+    "owner",
     "super_admin",
     "principal",
     "accountant",
