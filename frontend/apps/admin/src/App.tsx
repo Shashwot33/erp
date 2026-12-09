@@ -118,8 +118,8 @@ export default function App() {
                   ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} pages={pages} />
               : <div className="grid gap-5">
                 {demoEnabled && (
-                  <DemoRolePicker rememberKey={location.origin + ":demo-role"}
-                    roles={["parent", "student", ...staffDemoRoles] as const}
+                  <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}
+                    roles={["student", "admin", "pilot", "parent", ...staffDemoRoles.filter((role) => role !== "admin")] as const}
                     title={t("demoTitle")} label={t("demoRole")} submitLabel={t("demoEnter")}
                     pendingLabel={t("demoPending")} failureLabel={t("demoFailed")}
                     describe={(role) => t(`demoRole_${role}`)}
@@ -130,12 +130,13 @@ export default function App() {
                         window.location.assign(portal);
                         return;
                       }
-                      const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role });
+                      const sessionRole = role === "pilot" ? "super_admin" : role;
+                      const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role: sessionRole });
                       queryClient.clear();
-                      const landing = demoPages[role][0];
-                      setScreen(role === "super_admin" ? "pilotTools" : landing ? "school" : "demoProfile");
+                      const landing = demoPages[sessionRole][0];
+                      setScreen(sessionRole === "super_admin" ? "pilotTools" : landing ? "school" : "demoProfile");
                       if (landing) setSchoolPage(landing);
-                      connection.update({ ...tokens, tenant: "demo-school", demoRole: role });
+                      connection.update({ ...tokens, tenant: "demo-school", demoRole: sessionRole });
                     }}
                   />
                 )}

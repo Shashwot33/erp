@@ -5,7 +5,7 @@ Use a development instance dedicated to synthetic data. The demo selector issues
 1. Set `DEV_ROLE_SWITCH=1` in the local `.env`.
 2. Run `docker compose up -d --build --wait`.
 3. Run `docker compose exec -T backend python backend/manage.py seed_demo_roles`.
-4. Open the admin app on port 5173 and choose a role. Parent and Student go to the portal on port 5174. The portal also offers direct Parent and Student entry.
+4. Open the admin app on port 5173 and choose a role to open it immediately. Parent and Student go to the portal on port 5174. Pilot opens Pilot tools using the seeded Super Admin account. The portal also offers direct Parent and Student entry.
 
 The command creates `demo-school`, one login identity per seeded role, 30 students, two sections, example fees, timetable slots, exams and homework. It reuses an already-seeded demo school. The reserved slug cannot be repurposed when it already belongs to another school. If the portal uses a different local origin, set `VITE_DEMO_PORTAL_URL` for the admin Vite process.
 
