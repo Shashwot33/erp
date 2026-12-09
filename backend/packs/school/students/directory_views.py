@@ -18,7 +18,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from shared.hr.models import StaffQualification
-from shared.hr.services import add_qualification, void_qualification
+from shared.hr.services import add_qualification, set_staff_membership, void_qualification
 from shared.reports.exports import csv_response
 
 from packs.school.students import directory, duplicates, services
@@ -78,6 +78,14 @@ class StaffQualificationOutput(serializers.ModelSerializer[StaffQualification]):
         fields = ("id", "title", "institution", "awarded_on")
 
 
+class TeachingAssignmentOutput(InputSerializer):
+    id = serializers.UUIDField()
+    year = serializers.CharField()
+    classroom = serializers.CharField()
+    section = serializers.CharField()
+    subject = serializers.CharField()
+
+
 class DirectoryDetail(InputSerializer):
     id = serializers.UUIDField()
     code = serializers.CharField()
@@ -88,6 +96,9 @@ class DirectoryDetail(InputSerializer):
     can_group = serializers.BooleanField()
     children = DirectoryChild(many=True, required=False)
     contract = DirectoryContract(required=False)
+    can_link_staff_account = serializers.BooleanField(required=False)
+    staff_account_linked = serializers.BooleanField(required=False)
+    teaching_assignments = TeachingAssignmentOutput(many=True, required=False)
     qualifications = StaffQualificationOutput(many=True, required=False)
 
 
@@ -135,6 +146,10 @@ class DirectoryRecord(DirectoryScope, APIView):
         record("read_sensitive", "school_records.directory", person.pk, after={"kind": kind})
         data = directory.detail(person, kind)
         data["can_group"] = has_permission(cast(User, request.user), "people.write")
+        if kind == "staff":
+            data["can_link_staff_account"] = data["can_group"] and has_permission(
+                cast(User, request.user), "users.read"
+            )
         return Response(DirectoryDetail(data).data)
 
 
@@ -220,4 +235,20 @@ class StaffQualificationDetail(APIView):
     @extend_schema(request=None, responses={204: None})
     def delete(self, request: Request, person_id: UUID, qualification_id: UUID) -> Response:
         void_qualification(person_id, qualification_id)
+        return Response(status=204)
+
+
+class StaffAccountInput(InputSerializer):
+    identifier = serializers.CharField(max_length=254, allow_blank=True)
+
+
+class StaffAccount(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "people.write"
+
+    @extend_schema(request=StaffAccountInput, responses={204: None})
+    def post(self, request: Request, person_id: UUID) -> Response:
+        if not has_permission(cast(User, request.user), "users.read"):
+            raise PermissionDenied()
+        set_staff_membership(person_id, **data_for(StaffAccountInput, request))
         return Response(status=204)

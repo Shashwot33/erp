@@ -1,4 +1,5 @@
 from django.db import models
+from kernel.accounts.models import Membership
 from kernel.people.models import Person
 from kernel.tenancy.models import BaseModel
 
@@ -8,6 +9,7 @@ from shared.workflow.models import WorkflowInstance
 
 class Employee(BaseModel):
     person = models.OneToOneField(Person, on_delete=models.PROTECT)
+    membership = models.OneToOneField(Membership, on_delete=models.PROTECT, null=True, blank=True)
     code = models.SlugField(max_length=60)
     bank_details = models.TextField(blank=True, editable=False)
 

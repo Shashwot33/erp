@@ -2,6 +2,8 @@
 
 Open School, then School directory. Choose students, guardians or staff, then search by name, record code, phone or email. A guardian record shows the students linked to that person. Staff details show the active contract title and dates. Authorized staff can add qualifications and archive older entries. The audit log retains the archived entries. The filtered CSV contains names and record codes, with a cap of 2,000 rows.
 
+In a staff record, use Teaching assignments to link an active sign-in account from the same school by email or phone. The directory shows the account's existing subjects, classes, sections and academic years. Clearing the link removes those assignments from the staff record view. Use Academic setup to manage the assignments themselves. See [ADR 0018](adr/0018-staff-account-link.md).
+
 The school management permission covers student and guardian directories and the expiry watch. Staff directory access uses the people-read permission. Document metadata and downloads retain row and file authorization. Both queries and exports are audited. Payroll values, bank details, health data and document content are outside directory exports.
 
 An authorized manager can attach a PDF that has passed the file scanner to a student and give it a type and optional expiry date. The directory expiry view includes overdue documents and documents due in the next 30 days. A record can also use an explicit days filter through the API.

@@ -23,6 +23,7 @@ from kernel.tenancy.models import Tenant, TenantSetting
 from rest_framework.exceptions import NotFound
 from shared.finance.models import Account, ChargeItem
 from shared.finance.services import create_fiscal_year
+from shared.hr.models import Employee
 
 from packs.school.academics.services import (
     assign_teacher,
@@ -141,9 +142,14 @@ def seed_demo_school() -> Tenant:
         raise ValidationError(_("The reserved slug is occupied by a different school."))
     with tenant_scope(tenant.pk):
         members = seed_members()
+        set_actor(members["admin"].user)
+        if not Employee.objects.filter(code="demo-teacher").exists():
+            person = create_person({"first_name": "Demo", "last_name": "Teacher"})
+            Employee.objects.create(
+                person=person, code="demo-teacher", membership=members["teacher"]
+            )
         if TenantSetting.objects.filter(key="demo-fixture", value=True, is_void=False).exists():
             return tenant
-        set_actor(members["admin"].user)
         today = timezone.localdate()
         year = create_year(
             name="EXAMPLE academic year",

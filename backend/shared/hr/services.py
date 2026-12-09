@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from kernel.accounts.models import User
+from kernel.accounts.models import Membership, User
 from kernel.tenancy.context import tenant_id
 from kernel.tenancy.models import Tenant
 
@@ -25,6 +25,28 @@ from shared.hr.models import (
     StaffQualification,
 )
 from shared.workflow.services import start_workflow
+
+
+@transaction.atomic
+def set_staff_membership(person_id: UUID, identifier: str) -> None:
+    employee = Employee.objects.select_for_update().get(
+        person_id=person_id, person__is_void=False, is_void=False
+    )
+    member = None
+    if identifier:
+        members = Membership.objects.select_for_update(of=("self",)).filter(
+            is_void=False, user__is_active=True
+        )
+        member = members.filter(
+            Q(user__email=identifier.lower()) | Q(user__phone=identifier)
+        ).first()
+        if member is None:
+            raise ValidationError(_("Enter an active account from this school."))
+        if Employee.objects.filter(membership=member).exclude(pk=employee.pk).exists():
+            raise ValidationError(_("This account is already linked to a staff record."))
+    if employee.membership != member:
+        employee.membership = member
+        employee.save()
 
 
 @transaction.atomic

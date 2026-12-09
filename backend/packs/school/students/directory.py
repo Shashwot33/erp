@@ -3,6 +3,7 @@ from django.utils import timezone
 from kernel.people.models import Person, PersonContact
 from shared.hr.models import Contract, Employee, StaffQualification
 
+from packs.school.academics.models import TeacherAssignment
 from packs.school.students.models import DirectoryLink, GuardianLink, StudentProfile
 
 
@@ -73,6 +74,37 @@ def detail(person: Person, kind: str) -> dict[str, object]:
             for row in children
         ]
     elif kind == "staff":
+        members = Employee.objects.filter(
+            person=person,
+            is_void=False,
+            membership__is_void=False,
+            membership__user__is_active=True,
+        ).values("membership__user_id")
+        data["staff_account_linked"] = members.exists()
+        assignments = TeacherAssignment.objects.filter(
+            teacher_id__in=members,
+            is_void=False,
+            academic_year__is_void=False,
+            section__is_void=False,
+            section__classroom__is_void=False,
+            subject__is_void=False,
+        ).order_by(
+            "-academic_year__starts_on",
+            "section__classroom__name",
+            "section__name",
+            "subject__name",
+            "pk",
+        )
+        data["teaching_assignments"] = [
+            {
+                "id": item.pk,
+                "year": item.academic_year.name,
+                "classroom": item.section.classroom.name,
+                "section": item.section.name,
+                "subject": item.subject.name,
+            }
+            for item in assignments.select_related("academic_year", "section__classroom", "subject")
+        ]
         data["qualifications"] = list(
             StaffQualification.objects.filter(
                 employee__person=person, employee__is_void=False, is_void=False
