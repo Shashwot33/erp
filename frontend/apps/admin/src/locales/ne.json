@@ -249,5 +249,17 @@
   "schoolDepartureConfirm": "बिदाइ पुष्टि गर्नुहोस्",
   "printCredentialSlip": "प्रवेश विवरण छाप्नुहोस्",
   "studentAliasPattern": "विद्यार्थी इमेल ढाँचा", "staffAliasPattern": "कर्मचारी इमेल ढाँचा", "transliterateNames": "नेपाली नाम रोमन लिपिमा बदल्नुहोस्",
-  "mailboxGrace": "निलम्बनअघिका दिन", "mailboxReset": "पासवर्ड रिसेट गर्नुहोस्", "mailboxRestore": "इमेल खाता पुनः खोल्नुहोस्"
+  "mailboxGrace": "निलम्बनअघिका दिन", "mailboxReset": "पासवर्ड रिसेट गर्नुहोस्", "mailboxRestore": "इमेल खाता पुनः खोल्नुहोस्",
+  "studentRecordUnavailable": "तपाईंको भूमिका वा विद्यालयका लागि यो विवरण उपलब्ध छैन।",
+  "studentRecordBalance": "बाँकी शुल्क",
+  "studentRecordMonthlyAttendance": "यो महिनाको हाजिरी",
+  "studentRecordAttendance_present": "उपस्थित",
+  "studentRecordAttendance_absent": "अनुपस्थित",
+  "studentRecordAttendance_late": "ढिला",
+  "studentRecordAttendance_leave": "बिदामा",
+  "studentRecordPublishedResults": "प्रकाशित नतिजा",
+  "studentRecordChangeHistory": "विवरणको परिवर्तन",
+  "studentRecordAction_create": "विवरण बनाइएको",
+  "studentRecordAction_update": "विवरण अद्यावधिक",
+  "studentRecordAction_void": "विवरण बन्द"
 }

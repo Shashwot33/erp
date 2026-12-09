@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from packs.school.academics.views import IdOutput
-from packs.school.students import accounts, selectors, services
+from packs.school.students import accounts, records, selectors, services
 from packs.school.students.documents import certificate_key
 from packs.school.students.imports import import_students
 from packs.school.students.models import (
@@ -125,6 +125,40 @@ class StudentDetail(APIView):
         profile = selectors.visible_students(cast(User, request.user)).get(pk=student_id)
         record("read_sensitive", "school_students.studentprofile", student_id)
         return Response(StudentOutput(profile).data)
+
+
+class RecordExamOutput(InputSerializer):
+    name = serializers.CharField()
+    score_basis_points = serializers.IntegerField()
+    published_on = serializers.DateField()
+
+
+class RecordHistoryOutput(InputSerializer):
+    action = serializers.CharField()
+    at = serializers.DateTimeField()
+
+
+class StudentRecordOutput(InputSerializer):
+    academic_year = serializers.CharField(allow_null=True)
+    section = serializers.CharField(allow_null=True)
+    class_name = serializers.CharField(allow_null=True)
+    attendance = serializers.DictField(child=serializers.IntegerField(), allow_null=True)
+    fee_balance_paisa = serializers.CharField(allow_null=True)
+    results = RecordExamOutput(many=True)
+    history = RecordHistoryOutput(many=True)
+
+
+class StudentRecord(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.students.read"
+
+    @extend_schema(responses=StudentRecordOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        user = cast(User, request.user)
+        profile = selectors.visible_students(user).get(pk=student_id)
+        summary = records.student_record(user, profile)
+        record("read_sensitive", "school_students.studentprofile", student_id)
+        return Response(StudentRecordOutput(summary).data)
 
 
 class StudentDepartureInput(InputSerializer):

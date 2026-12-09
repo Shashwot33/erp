@@ -1,5 +1,7 @@
 # Autonomous School progress
 
+The combined queue now tracks active progress in [BUILD_LOG.md](BUILD_LOG.md). This document preserves the earlier phase history.
+
 ## Phase status
 
 | Phase | Work | Status |

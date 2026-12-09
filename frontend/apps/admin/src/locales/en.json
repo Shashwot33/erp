@@ -249,5 +249,17 @@
   "schoolDepartureConfirm": "Confirm departure",
   "printCredentialSlip": "Print credential slip",
   "studentAliasPattern": "Student address pattern", "staffAliasPattern": "Staff address pattern", "transliterateNames": "Transliterate Nepali names",
-  "mailboxGrace": "Days before suspension", "mailboxReset": "Reset password", "mailboxRestore": "Restore mailbox"
+  "mailboxGrace": "Days before suspension", "mailboxReset": "Reset password", "mailboxRestore": "Restore mailbox",
+  "studentRecordUnavailable": "This information is unavailable for your role or school.",
+  "studentRecordBalance": "Outstanding fees",
+  "studentRecordMonthlyAttendance": "Attendance this month",
+  "studentRecordAttendance_present": "Present",
+  "studentRecordAttendance_absent": "Absent",
+  "studentRecordAttendance_late": "Late",
+  "studentRecordAttendance_leave": "On leave",
+  "studentRecordPublishedResults": "Published results",
+  "studentRecordChangeHistory": "Profile changes",
+  "studentRecordAction_create": "Record created",
+  "studentRecordAction_update": "Record updated",
+  "studentRecordAction_void": "Record closed"
 }

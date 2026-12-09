@@ -9,6 +9,7 @@ import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./Schoo
 import type { RequestApi } from "./useSession";
 import { TeacherTools } from "./TeacherTools";
 
+const StudentRecordPanel = lazy(() => import("./StudentRecordPanel").then((module) => ({ default: module.StudentRecordPanel })));
 const SchoolIdentity = lazy(() => import("./SchoolIdentity").then((module) => ({ default: module.SchoolIdentity })));
 
 type Page<T> = { count: number; results: T[] };
@@ -222,7 +223,9 @@ function Students({ request }: { request: RequestApi }) {
           ? <ul>{related.data.map((item) => <li key={item.id}>{item.title || `${item.first_name} ${item.last_name}`}</li>)}</ul>
           : <p>{t("emptyRecords")}</p>
       )}
-      {(tab === "attendance" || tab === "fees") && <p>{t("emptyRecords")}</p>}
+      {(tab === "profile" || tab === "attendance" || tab === "fees") && (
+        <Suspense fallback={<p role="status">{t("loading")}</p>}><StudentRecordPanel student={student.id} tab={tab} request={request} /></Suspense>
+      )}
     </section>
   );
 

@@ -18,6 +18,12 @@ Student API and CSV enrollment, guardian reuse, Nepali aliases, fake provisionin
 The Google adapter still fails closed. Automatic deletion is deferred. Generated mailbox credentials do not sign users into the ERP.
 Supply a verified Workspace domain, delegated credentials and the school-approved retention and deletion policy. See [school identity operations](school-identity.md).
 
+## Q03 School records · IN PROGRESS
+
+The student profile now shows active enrollment, monthly attendance, published results, authorized fee balance and audit history. The API denies unrelated teacher, guardian and cross-tenant access. The local checkpoint passed 69 backend tests, 11 browser tests, and both builds.
+
+Resume with staff and guardian directories and permission-scoped search. Add document expiry and exports, then design reversible duplicate merges that preserve references and change history. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
+
 ## Resume and ordering
 
 Use [BUILD_QUEUE.md](BUILD_QUEUE.md) as the ordered driver. It combines the Vision Build Pack with the applicable details from the Autonomous School plan. Earlier commits remain available. Demo implementation starts from `bb139e6` and school identity from checkpoint `09d314a`. Reapply each onto its matching queue branch before filling the remaining acceptance criteria. See [blockers.md](blockers.md) for external inputs.
