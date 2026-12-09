@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q18 is queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -112,6 +112,12 @@ Added persistent system, light and dark appearance selection in the administrati
 Added PostgreSQL policy checks for 15 feature tables and append-only policy and trigger checks for wallet transactions, purchases, purchase lines and gate scans. A local restore into a disposable database matched 92 applied migrations, two tenants and record counts across six feature tables. The restored gate table retained forced RLS. Verified 90 backend tests, 18 Playwright tests and both builds.
 
 [Threat model](threat-model.md), [release blockers](release-blockers.md) and [performance scope](performance.md) document the current controls and remaining pilot validation. Staging restore, load benchmarks and the full query budget review remain open.
+
+## Q18 Workspace sync · IN PROGRESS
+
+Added a local fake adapter and audited Admin preview for Classroom course and roster synchronization and exam calendar events. The fake validates sample grades against the planned roster, rejects invalid scores and deduplicates coursework grades. Verified 91 backend tests, 18 browser tests, both builds and the demo with two courses, 30 roster entries and two exam events. See [ADR 0032](adr/0032-workspace-sync-preview.md).
+
+Workspace authorization, durable provider mappings, gradebook writes, broader calendar events and live Google integration remain open.
 
 ## Resume and ordering
 

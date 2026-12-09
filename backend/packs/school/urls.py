@@ -6,6 +6,7 @@ from packs.school.cctv import views as cctv
 from packs.school.exams import question_views
 from packs.school.gate import views as gate
 from packs.school.identity import views as identity
+from packs.school.identity import workspace_views
 from packs.school.shop import views as shop
 from packs.school.students import directory_views
 from packs.school.students import views as students
@@ -13,6 +14,11 @@ from packs.school.transport import views as transport
 from packs.school.wallet.views import BlockCard, CashTopup, IssueCard
 
 urlpatterns = [
+    path(
+        "workspace/preview/",
+        workspace_views.WorkspacePreview.as_view(),
+        name="school-workspace-preview",
+    ),
     path("questions/", question_views.QuestionBank.as_view(), name="school-question-bank"),
     path(
         "questions/<uuid:question_id>/approve/",

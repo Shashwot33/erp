@@ -13,3 +13,4 @@ class IdentityConfig(AppConfig):
         register_permissions(
             "school.identity.manage", default_roles=("owner", "admin", "principal")
         )
+        register_permissions("school.workspace.preview", default_roles=("owner", "admin"))

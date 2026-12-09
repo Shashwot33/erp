@@ -9,6 +9,7 @@ import { AttendanceBoard, CollectionCounter, MonthlyBillingAdmin } from "./Schoo
 import type { RequestApi } from "./useSession";
 import { TeacherTools } from "./TeacherTools";
 
+const WorkspacePreview = lazy(() => import("./WorkspacePreview").then((module) => ({ default: module.WorkspacePreview })));
 const QuestionBank = lazy(() => import("./QuestionBank").then((module) => ({ default: module.QuestionBank })));
 const GateDesk = lazy(() => import("./GateDesk").then((module) => ({ default: module.GateDesk })));
 const CameraRegistry = lazy(() => import("./CameraRegistry").then((module) => ({ default: module.CameraRegistry })));
@@ -260,7 +261,7 @@ function Students({ request, rootRequest, download }: { request: RequestApi; roo
   );
 }
 
-export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity", "schoolDirectory", "cameraRegistry", "gateDesk", "questionBank"] as const;
+export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity", "schoolDirectory", "cameraRegistry", "gateDesk", "questionBank", "workspacePreview"] as const;
 export type SchoolPage = typeof schoolPages[number];
 
 export function School({
@@ -298,6 +299,7 @@ export function School({
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
       {page === "schoolDirectory" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolDirectory request={request} download={download} /></Suspense>}
+      {page === "workspacePreview" && <Suspense fallback={<p role="status">{t("loading")}</p>}><WorkspacePreview request={request} /></Suspense>}
       {page === "questionBank" && <Suspense fallback={<p role="status">{t("loading")}</p>}><QuestionBank request={request} download={download} /></Suspense>}
       {page === "gateDesk" && <Suspense fallback={<p role="status">{t("loading")}</p>}><GateDesk request={request} /></Suspense>}
       {page === "cameraRegistry" && <Suspense fallback={<p role="status">{t("loading")}</p>}><CameraRegistry request={request} /></Suspense>}
