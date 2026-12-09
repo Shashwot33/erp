@@ -5,6 +5,7 @@ from django.db import connection
 @pytest.mark.django_db
 def test_recent_school_tables_enforce_postgresql_rls() -> None:
     tables = [
+        "events_outboxevent",
         "school_homework_submission",
         "school_wallet_wallet",
         "school_wallet_walletcard",

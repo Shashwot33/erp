@@ -4,6 +4,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 from kernel.accounts.models import User
+from kernel.events.catalogue import EventKind
+from kernel.events.services import publish
 
 from packs.school.gate.models import BiometricConsent, GateScan
 from packs.school.gate.selectors import primary_guardians
@@ -47,7 +49,7 @@ def scan_card(card_id: UUID, direction: str, request_id: UUID) -> GateScan:
         wallet__student__status=StudentProfile.Status.ACTIVE,
         wallet__student__is_void=False,
     )
-    scan, _created = GateScan.objects.get_or_create(
+    scan, created = GateScan.objects.get_or_create(
         request_id=request_id,
         defaults={
             "card": card,
@@ -55,4 +57,6 @@ def scan_card(card_id: UUID, direction: str, request_id: UUID) -> GateScan:
             "direction": direction,
         },
     )
+    if created:
+        publish(EventKind.GATE_SCANNED, scan.pk)
     return verify_replay(scan, card_id, direction)

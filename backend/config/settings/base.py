@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "kernel.tenancy",
     "kernel.rbac",
     "kernel.audit",
+    "kernel.events",
     "kernel.people",
     "kernel.settings",
     "kernel.files",
@@ -135,6 +136,10 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
 CELERY_BEAT_SCHEDULE = {
+    "event-outbox": {
+        "task": "config.tasks.schedule_outbox",
+        "schedule": 60.0,
+    },
     "school-document-reminders": {
         "task": "packs.school.students.tasks.schedule_document_reminders",
         "schedule": crontab(hour=8, minute=15),

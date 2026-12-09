@@ -1,19 +1,20 @@
 from datetime import datetime, time, timedelta
+from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Min
 from django.utils import timezone
+from kernel.events.catalogue import EventMessage
 from kernel.tenancy.models import FeatureFlag, TenantSetting
 
 from packs.school.attendance.models import AttendanceRecord, StudentLeave
-from packs.school.gate.models import GateScan
+from packs.school.gate.selectors import first_arrivals, gate_arrival
 from packs.school.students.models import Enrollment, StudentProfile
 
 SETTING = "school-gate-attendance"
 
 
 @transaction.atomic
-def import_gate_arrivals(now: datetime) -> int:
+def import_gate_arrivals(now: datetime, *, student_id: UUID | None = None) -> int:
     if not FeatureFlag.objects.filter(code=SETTING, enabled=True, is_void=False).exists():
         return 0
     policy = TenantSetting.objects.filter(key=SETTING, is_void=False).first()
@@ -32,18 +33,7 @@ def import_gate_arrivals(now: datetime) -> int:
     day = timezone.localtime(now, tz).date()
     start = timezone.make_aware(datetime.combine(day, time.min), tz)
     end = timezone.make_aware(datetime.combine(day + timedelta(days=1), time.min), tz)
-    arrivals = dict(
-        GateScan.objects.filter(
-            direction=GateScan.Direction.IN,
-            created_at__gte=start,
-            created_at__lt=end,
-            created_at__lte=now,
-            is_void=False,
-        )
-        .values("student_id")
-        .annotate(first=Min("created_at"))
-        .values_list("student_id", "first")
-    )
+    arrivals = first_arrivals(start, end, now, student_id)
     enrollments = (
         Enrollment.objects.select_for_update(of=("self",))
         .filter(
@@ -83,3 +73,10 @@ def import_gate_arrivals(now: datetime) -> int:
         )
         count += int(created)
     return count
+
+
+def project_gate_scan(event: EventMessage) -> None:
+    arrival = gate_arrival(event.aggregate_id)
+    if arrival is not None:
+        student_id, scanned_at = arrival
+        import_gate_arrivals(scanned_at, student_id=student_id)
