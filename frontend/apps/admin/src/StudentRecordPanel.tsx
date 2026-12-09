@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { formatNpr } from "./formatNpr";
 import type { RequestApi } from "./useSession";
 
 type RecordData = {
@@ -31,10 +32,7 @@ export function StudentRecordPanel({ student, tab, request }: {
   const data = record.data;
   if (tab === "fees") {
     if (data.fee_balance_paisa === null) return <p>{t("studentRecordUnavailable")}</p>;
-    const amount = BigInt(data.fee_balance_paisa);
-    const absolute = amount < 0n ? -amount : amount;
-    const decimals = new Intl.NumberFormat(language, { minimumIntegerDigits: 2 });
-    const balance = `Rs. ${amount < 0n ? "-" : ""}${integers.format(absolute / 100n)}.${decimals.format(absolute % 100n)}`;
+    const balance = formatNpr(data.fee_balance_paisa, language);
     return <dl><dt>{t("studentRecordBalance")}</dt><dd className="text-xl font-bold">{balance}</dd></dl>;
   }
   if (tab === "attendance") {

@@ -30,7 +30,9 @@ Added account-level SMS and email preferences in the family portal and audited s
 
 Added an audited link from staff records to active school accounts. The staff directory shows the linked account's subjects, classes, sections and academic years. The local demo teacher shows two assigned sections. Verified 75 backend tests, 13 browser tests and both builds. See [ADR 0018](adr/0018-staff-account-link.md).
 
-Resume with additional access-controlled staff and guardian records. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
+Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
+
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
 
 ## Resume and ordering
 

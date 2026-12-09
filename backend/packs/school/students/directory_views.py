@@ -86,6 +86,19 @@ class TeachingAssignmentOutput(InputSerializer):
     subject = serializers.CharField()
 
 
+class StaffAttendanceOutput(InputSerializer):
+    id = serializers.UUIDField()
+    recorded_at = serializers.DateTimeField()
+    direction = serializers.ChoiceField(choices=["in", "out"])
+
+
+class StaffPayrollOutput(InputSerializer):
+    month = serializers.DateField()
+    gross = serializers.CharField()
+    deductions = serializers.CharField()
+    net = serializers.CharField()
+
+
 class DirectoryDetail(InputSerializer):
     id = serializers.UUIDField()
     code = serializers.CharField()
@@ -96,6 +109,8 @@ class DirectoryDetail(InputSerializer):
     can_group = serializers.BooleanField()
     children = DirectoryChild(many=True, required=False)
     contract = DirectoryContract(required=False)
+    staff_attendance = StaffAttendanceOutput(many=True, required=False)
+    staff_payroll = StaffPayrollOutput(required=False)
     can_link_staff_account = serializers.BooleanField(required=False)
     staff_account_linked = serializers.BooleanField(required=False)
     teaching_assignments = TeachingAssignmentOutput(many=True, required=False)
@@ -145,11 +160,20 @@ class DirectoryRecord(DirectoryScope, APIView):
         person = rows(request, kind).get(pk=person_id)
         record("read_sensitive", "school_records.directory", person.pk, after={"kind": kind})
         data = directory.detail(person, kind)
-        data["can_group"] = has_permission(cast(User, request.user), "people.write")
+        actor = cast(User, request.user)
+        data["can_group"] = has_permission(actor, "people.write")
         if kind == "staff":
             data["can_link_staff_account"] = data["can_group"] and has_permission(
-                cast(User, request.user), "users.read"
+                actor, "users.read"
             )
+            if has_permission(actor, "hr.leave"):
+                record("read_sensitive", "hr.staff_attendance", person.pk)
+                data["staff_attendance"] = directory.staff_attendance(person)
+            if has_permission(actor, "hr.staff_summary"):
+                record("read_sensitive", "hr.staff_payroll", person.pk)
+                payroll = directory.staff_payroll(person)
+                if payroll is not None:
+                    data["staff_payroll"] = payroll
         return Response(DirectoryDetail(data).data)
 
 

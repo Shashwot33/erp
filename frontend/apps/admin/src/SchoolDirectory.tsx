@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { StaffSummary, type StaffAttendance, type StaffPayroll } from "./StaffSummary";
 import { StaffTeaching, type TeachingAssignment } from "./StaffTeaching";
 import { StaffQualifications, type Qualification } from "./StaffQualifications";
 import { control } from "./controls";
@@ -16,6 +17,8 @@ type RecordDetail = Person & {
   qualifications?: Qualification[];
   staff_account_linked?: boolean;
   can_link_staff_account?: boolean;
+  staff_attendance?: StaffAttendance[];
+  staff_payroll?: StaffPayroll;
   teaching_assignments?: TeachingAssignment[];
   links?: DirectoryLink[];
   contacts: { phone: string; email: string }[];
@@ -165,6 +168,7 @@ export function SchoolDirectory({ request, download }: {
             </form>
           )}
           {changeGrouping.isError && <p role="alert">{t("requestFailed")}</p>}
+          {kind === "staff" && <StaffSummary attendance={detail.data.staff_attendance} payroll={detail.data.staff_payroll} />}
           {kind === "staff" && <StaffTeaching key={`teaching-${detail.data.id}`} personId={detail.data.id}
             assignments={detail.data.teaching_assignments ?? []} linked={detail.data.staff_account_linked ?? false}
             canEdit={detail.data.can_link_staff_account ?? false} request={request} />}

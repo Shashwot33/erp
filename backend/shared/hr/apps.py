@@ -12,4 +12,5 @@ class HrConfig(AppConfig):
         register_permissions("hr.payroll", default_roles=("owner", "accountant"))
         register_permissions("hr.payroll.approve", default_roles=("owner", "principal"))
         register_permissions("hr.payroll.configure", default_roles=("owner",))
+        register_permissions("hr.staff_summary", default_roles=("owner", "admin"))
         register_permissions("hr.payroll.bank", default_roles=("owner", "accountant"))

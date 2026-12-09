@@ -4,6 +4,8 @@ Open School, then School directory. Choose students, guardians or staff, then se
 
 In a staff record, use Teaching assignments to link an active sign-in account from the same school by email or phone. The directory shows the account's existing subjects, classes, sections and academic years. Clearing the link removes those assignments from the staff record view. Use Academic setup to manage the assignments themselves. See [ADR 0018](adr/0018-staff-account-link.md).
 
+Staff records show up to 20 recent check-ins and check-outs to users with the HR leave grant. The separate `hr.staff_summary` grant shows the latest finalized payslip totals only. Owner and Admin receive this grant by default. For an existing school, run `python backend/manage.py seed_roles <tenant-slug>` to refresh system grants. Attendance and payroll reads are audited separately.
+
 The school management permission covers student and guardian directories and the expiry watch. Staff directory access uses the people-read permission. Document metadata and downloads retain row and file authorization. Both queries and exports are audited. Payroll values, bank details, health data and document content are outside directory exports.
 
 An authorized manager can attach a PDF that has passed the file scanner to a student and give it a type and optional expiry date. The directory expiry view includes overdue documents and documents due in the next 30 days. A record can also use an explicit days filter through the API.

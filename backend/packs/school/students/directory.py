@@ -1,7 +1,9 @@
+from collections.abc import Mapping
+
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from kernel.people.models import Person, PersonContact
-from shared.hr.models import Contract, Employee, StaffQualification
+from shared.hr.models import AttendanceLog, Contract, Employee, Payslip, StaffQualification
 
 from packs.school.academics.models import TeacherAssignment
 from packs.school.students.models import DirectoryLink, GuardianLink, StudentProfile
@@ -131,6 +133,30 @@ def detail(person: Person, kind: str) -> dict[str, object]:
                 "ends_on": contract.ends_on,
             }
     return data
+
+
+def staff_attendance(person: Person) -> list[Mapping[str, object]]:
+    return list(
+        AttendanceLog.objects.filter(
+            employee__person=person, employee__is_void=False, is_void=False
+        )
+        .order_by("-recorded_at", "pk")
+        .values("id", "recorded_at", "direction")[:20]
+    )
+
+
+def staff_payroll(person: Person) -> Mapping[str, object] | None:
+    return (
+        Payslip.objects.filter(
+            employee__person=person,
+            employee__is_void=False,
+            is_void=False,
+            status=Payslip.Status.LOCKED,
+        )
+        .order_by("-month", "pk")
+        .values("month", "gross", "deductions", "net")
+        .first()
+    )
 
 
 def without_secondaries(rows: QuerySet[Person], kind: str) -> QuerySet[Person]:
