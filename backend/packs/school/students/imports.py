@@ -12,6 +12,7 @@ from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.utils.exceptions import InvalidFileException  # type: ignore[import-untyped]
 
 from packs.school.academics.models import AcademicYear, Section
+from packs.school.students.accounts import attach_student
 from packs.school.students.models import StudentProfile
 from packs.school.students.services import register_student
 
@@ -90,6 +91,7 @@ def import_students(
     if not errors and not dry_run:
         for row in rows:
             number = row.pop("number") or None
-            register_student(row, year_id=year_id, section_id=section_id, number=number)
+            student = register_student(row, year_id=year_id, section_id=section_id, number=number)
+            attach_student(student)
             created += 1
     return {"valid_rows": len(rows), "created": created, "errors": errors, "dry_run": dry_run}

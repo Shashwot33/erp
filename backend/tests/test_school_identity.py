@@ -1,6 +1,10 @@
+from datetime import timedelta
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth.hashers import check_password
 from django.test import override_settings
+from django.utils import timezone
 from kernel.audit.models import AuditEvent
 from kernel.people.services import create_person
 from kernel.tenancy.context import tenant_scope
@@ -59,6 +63,10 @@ def test_mailbox_collision_replay_claim_suspension_and_tenant_isolation() -> Non
     password = client.post(url, {}, format="json")
     assert password.status_code == 200, password.content
     assert client.post(url, {}, format="json").status_code == 400
+    assert (
+        client.post(f"{queue}{primary.pk}/action/", {"action": "reset"}, format="json").status_code
+        == 204
+    )
     with tenant_scope(school.pk):
         fake = FakeMailbox.objects.get()
         assert fake.must_change_password
@@ -68,8 +76,16 @@ def test_mailbox_collision_replay_claim_suspension_and_tenant_isolation() -> Non
                 AuditEvent.objects.filter(object_type="school_identity.fakemailbox").values("after")
             )
         )
+        assert services.process(primary.pk) == "created"
+        assert not check_password(
+            password.json()["password"], FakeMailbox.objects.get().initial_password_hash
+        )
+        services.configure_domain("school.example.test", suspension_grace_days=2)
+        moment = timezone.now()
         end_enrollment(student.pk, "graduated")
-        assert services.process(primary.pk) == "suspended"
+        assert services.process(primary.pk) == "pending"
+        with patch("django.utils.timezone.now", return_value=moment + timedelta(days=3)):
+            assert services.process(primary.pk) == "suspended"
         assert FakeMailbox.objects.get().suspended
 
     other_client = tenant_client(other)

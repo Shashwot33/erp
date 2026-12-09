@@ -15,6 +15,8 @@ from openpyxl import load_workbook  # type: ignore[import-untyped]
 
 from packs.school.pilot import services
 
+GUARDIAN_COLUMNS = ("guardian_first_name", "guardian_last_name", "guardian_email", "guardian_phone")
+
 COLUMNS = {
     "students": (
         "first_name",
@@ -25,6 +27,7 @@ COLUMNS = {
         "section_id",
         "email",
         "phone",
+        *GUARDIAN_COLUMNS,
     ),
     "guardians": ("first_name", "last_name", "student_number", "email", "phone", "primary"),
     "staff": ("first_name", "last_name", "employee_code"),
@@ -36,7 +39,7 @@ OPERATIONS: dict[str, Callable[[dict[str, str]], None]] = {
     "staff": services.import_staff,
     "opening_balances": services.import_opening,
 }
-OPTIONAL = {"email", "phone", "dob", "primary"}
+OPTIONAL = {"email", "phone", "dob", "primary", "number", *GUARDIAN_COLUMNS}
 
 
 def table(file: UploadedFile) -> list[tuple[Any, ...]]:
@@ -79,6 +82,11 @@ def clean(columns: tuple[str, ...], cells: tuple[Any, ...]) -> dict[str, str]:
     }
     if any(not value for column, value in row.items() if column not in OPTIONAL):
         raise ValidationError(_("One or more required fields are empty."))
+    if row.get("guardian_email") or row.get("guardian_phone"):
+        if not row["guardian_first_name"] or not row["guardian_last_name"]:
+            raise ValidationError(_("Enter both guardian names."))
+        if row["guardian_email"]:
+            validate_email(row["guardian_email"])
     if row.get("email"):
         validate_email(row["email"])
     if row.get("phone") and not re.fullmatch(r"\+[1-9][0-9]{7,14}", row["phone"]):
@@ -102,6 +110,8 @@ def clean(columns: tuple[str, ...], cells: tuple[Any, ...]) -> dict[str, str]:
 def run_import(file: UploadedFile, *, kind: str, dry_run: bool) -> dict[str, Any]:
     columns = COLUMNS[kind]
     rows = table(file)
+    if rows and kind == "students" and rows[0] == columns[: -len(GUARDIAN_COLUMNS)]:
+        columns = columns[: -len(GUARDIAN_COLUMNS)]
     if not rows or rows[0] != columns or len(rows) > 2001:
         raise ValidationError(_("Use the import template and include at most 2,000 rows."))
     good = 0

@@ -6,6 +6,11 @@ from packs.school.identity import views as identity
 from packs.school.students import views as students
 
 urlpatterns = [
+    path(
+        "identity/queue/<uuid:mailbox_id>/action/",
+        identity.AccountAction.as_view(),
+        name="school-identity-action",
+    ),
     path("identity/domain/", identity.Domain.as_view(), name="school-identity-domain"),
     path("identity/queue/", identity.Queue.as_view(), name="school-identity-queue"),
     path(

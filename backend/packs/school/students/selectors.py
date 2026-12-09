@@ -7,7 +7,7 @@ from packs.school.students.models import Enrollment, StudentProfile
 
 
 def visible_students(user: User) -> QuerySet[StudentProfile]:
-    query = StudentProfile.objects.filter(is_void=False).select_related("person")
+    query = StudentProfile.objects.filter(is_void=False).select_related("person", "person__mailbox")
     if has_permission(user, "school.students.manage"):
         return query
     assignments = TeacherAssignment.objects.filter(

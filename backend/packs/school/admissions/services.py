@@ -16,6 +16,7 @@ from packs.school.admissions.models import (
     ApplicationForm,
     Inquiry,
 )
+from packs.school.students.accounts import GuardianDetails, attach_guardian, attach_student
 from packs.school.students.services import enrol_person
 
 
@@ -83,7 +84,7 @@ def decide_admission(application_id: UUID, accepted: bool, reason: str) -> Admis
 
 
 @transaction.atomic
-def admit(application_id: UUID) -> Admission:
+def admit(application_id: UUID, guardian: GuardianDetails | None = None) -> Admission:
     application = (
         Application.objects.select_for_update()
         .select_related("year", "section")
@@ -97,6 +98,9 @@ def admit(application_id: UUID) -> Admission:
         raise ValidationError(_("An accepted decision is required before admission."))
     person = create_person({"first_name": inquiry.first_name, "last_name": inquiry.last_name})
     student = enrol_person(person, application.year, application.section)
+    attach_student(student)
+    if guardian:
+        attach_guardian(student, guardian)
     admission = Admission.objects.create(
         application=application, student=student, date=timezone.localdate()
     )

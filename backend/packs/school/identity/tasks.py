@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from celery import shared_task
+from django.db.models import Q
 from django.utils import timezone
 from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import Tenant
@@ -13,7 +14,11 @@ from packs.school.identity.services import process
 def provision_school_mailboxes(tenant: str) -> None:
     with tenant_scope(UUID(tenant)):
         items = list(
-            Mailbox.objects.filter(status=Mailbox.Status.PENDING, is_void=False)
+            Mailbox.objects.filter(
+                Q(process_after__isnull=True) | Q(process_after__lte=timezone.now()),
+                status=Mailbox.Status.PENDING,
+                is_void=False,
+            )
             .order_by("created_at")
             .values_list("pk", flat=True)[:50]
         )

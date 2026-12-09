@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from packs.school.academics.views import IdOutput
 from packs.school.admissions import services
 from packs.school.admissions.models import ApplicationForm, Inquiry
+from packs.school.students.views import EnrollmentGuardianInput
 
 
 class InquiryInput(InputSerializer):
@@ -109,11 +110,15 @@ class AdmissionDecide(APIView):
         return Response({"id": result.pk}, status=201)
 
 
+class AdmitInput(InputSerializer):
+    guardian = EnrollmentGuardianInput(required=False)
+
+
 class Admit(APIView):
     permission_classes = [RequiresPermission]
     permission_code = "school.admissions.manage"
 
-    @extend_schema(request=None, responses={201: IdOutput})
+    @extend_schema(request=AdmitInput, responses={201: IdOutput})
     def post(self, request: Request, application_id: UUID) -> Response:
-        student = services.admit(application_id).student
+        student = services.admit(application_id, **data_for(AdmitInput, request)).student
         return Response({"id": student.pk}, status=201)

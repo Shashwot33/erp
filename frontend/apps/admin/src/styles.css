@@ -31,3 +31,10 @@
     @apply bg-background text-foreground tabular-nums antialiased;
   }
 }
+
+@media print {
+  body:has(.school-mailbox-slip) * { visibility: hidden; }
+  body .school-mailbox-slip, body .school-mailbox-slip * { visibility: visible; }
+  .school-mailbox-slip { position: absolute; inset: 1cm auto auto 1cm; color: #000; background: #fff; }
+  body .school-mailbox-slip button { display: none; }
+}

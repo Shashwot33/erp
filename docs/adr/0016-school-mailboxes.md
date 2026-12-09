@@ -2,11 +2,11 @@
 
 ## Decision
 
-Reuse the existing student admission number format stored per tenant. Provision a mailbox once per person through a durable queue created after school enrolment or staff record creation. Django saves the queue entry in the same transaction as the person record. Celery polls committed entries and locks each one before processing. A student departure queues suspension. Domain changes apply to future addresses.
+Reuse the existing student admission number format stored per tenant. Provision a mailbox once per person through a durable queue created after school enrolment or staff record creation. Django saves the queue entry in the same transaction as the person record. Celery polls committed entries and locks each one before processing. A student departure queues suspension after the school-configured grace period. Administrators can reset a provisioned password or request restoration for an active person. Domain changes apply to future addresses.
 
-Use a numeric suffix for students and to resolve staff address collisions. Names are transliterated locally. The adapter flag and database-backed fake keep development independent of a mail provider. The fake stores a password hash and a password-change requirement.
+Use the admission ID suffix for students and numeric counters for address collisions. Configure naming patterns and Nepali transliteration in School email. Single admission and student imports may attach known guardian contacts. Reuse a verified account membership within the tenant and require a separate invitation across tenants. The adapter flag and database-backed fake keep development independent of a mail provider. The fake stores a password hash and a password-change requirement.
 
-An authorized admin can claim the initial password once during a 24-hour window. The claim clears its encrypted envelope. Audit events omit the envelope, the password hash and the plaintext. The generated mailbox is a separate identity from the ERP account.
+An authorized admin can claim the initial password once during a 24-hour window. The claim clears its encrypted envelope. The admin screen can print the credential slip. Audit events omit the envelope, the password hash and the plaintext. The generated mailbox is a separate identity from the ERP account.
 
 ## Provider activation
 

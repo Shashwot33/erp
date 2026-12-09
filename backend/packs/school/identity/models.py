@@ -15,6 +15,8 @@ class Mailbox(BaseModel):
     address = models.EmailField()
     status = models.CharField(choices=Status.choices, max_length=12, default=Status.PENDING)
     suspend_requested = models.BooleanField(default=False)
+    pending_action = models.CharField(max_length=12, blank=True)
+    process_after = models.DateTimeField(null=True)
     credential_envelope = models.TextField(blank=True)
     credential_expires_at = models.DateTimeField(null=True)
     idempotency_key = models.CharField(max_length=100)

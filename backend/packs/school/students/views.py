@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from packs.school.academics.views import IdOutput
-from packs.school.students import selectors, services
+from packs.school.students import accounts, selectors, services
 from packs.school.students.documents import certificate_key
 from packs.school.students.imports import import_students
 from packs.school.students.models import (
@@ -34,10 +34,29 @@ class StudentOutput(serializers.ModelSerializer[StudentProfile]):
     first_name = serializers.CharField(source="person.first_name", read_only=True)
     last_name = serializers.CharField(source="person.last_name", read_only=True)
     dob = serializers.DateField(source="person.dob", read_only=True)
+    school_email = serializers.CharField(
+        source="person.mailbox.address", read_only=True, default=None
+    )
 
     class Meta:
         model = StudentProfile
-        fields = ("id", "person_id", "number", "status", "first_name", "last_name", "dob")
+        fields = (
+            "id",
+            "person_id",
+            "number",
+            "status",
+            "first_name",
+            "last_name",
+            "dob",
+            "school_email",
+        )
+
+
+class EnrollmentGuardianInput(InputSerializer):
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+    email = serializers.EmailField(default="", allow_blank=True)
+    phone = serializers.CharField(max_length=16, default="", allow_blank=True)
 
 
 class StudentInput(InputSerializer):
@@ -46,6 +65,9 @@ class StudentInput(InputSerializer):
     dob = serializers.DateField(required=False, allow_null=True)
     year_id = serializers.UUIDField()
     section_id = serializers.UUIDField()
+    email = serializers.EmailField(default="", allow_blank=True)
+    phone = serializers.CharField(max_length=16, default="", allow_blank=True)
+    guardian = EnrollmentGuardianInput(required=False)
 
 
 class StudentFilter(InputSerializer):
@@ -81,10 +103,16 @@ class StudentList(generics.ListCreateAPIView[StudentProfile]):
         return super().get(request, *args, **kwargs)
 
     @extend_schema(request=StudentInput, responses={201: StudentOutput})
+    @transaction.atomic
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         values = data_for(StudentInput, request)
         year, section = values.pop("year_id"), values.pop("section_id")
+        email, phone = values.pop("email"), values.pop("phone")
+        guardian = values.pop("guardian", None)
         profile = services.register_student(values, year_id=year, section_id=section)
+        accounts.attach_student(profile, email=email, phone=phone)
+        if guardian:
+            accounts.attach_guardian(profile, guardian)
         return Response(StudentOutput(profile).data, status=201)
 
 

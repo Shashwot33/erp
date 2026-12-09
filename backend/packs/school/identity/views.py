@@ -29,6 +29,10 @@ class QueueOutput(InputSerializer):
 
 class DomainInput(InputSerializer):
     domain = serializers.CharField(max_length=185, allow_blank=True)
+    student_alias = serializers.CharField(max_length=80, required=False)
+    staff_alias = serializers.CharField(max_length=80, required=False)
+    transliterate = serializers.BooleanField(required=False)
+    suspension_grace_days = serializers.IntegerField(required=False, min_value=0, max_value=365)
 
 
 class PasswordOutput(InputSerializer):
@@ -65,7 +69,7 @@ class Domain(IdentityView):
             .values_list("value", flat=True)
             .first()
         )
-        return Response({"domain": value or ""})
+        return Response({"domain": value or "", **services.mailbox_policy()})
 
     @extend_schema(request=DomainInput, responses=DomainInput)
     def put(self, request: Request) -> Response:
@@ -85,3 +89,14 @@ class Claim(IdentityView):
     @extend_schema(request=None, responses=PasswordOutput)
     def post(self, request: Request, mailbox_id: UUID) -> Response:
         return Response({"password": services.claim_password(mailbox_id)})
+
+
+class AccountActionInput(InputSerializer):
+    action = serializers.ChoiceField(choices=("reset", "restore"))
+
+
+class AccountAction(IdentityView):
+    @extend_schema(request=AccountActionInput, responses={204: None})
+    def post(self, request: Request, mailbox_id: UUID) -> Response:
+        services.request_account_action(mailbox_id, **data_for(AccountActionInput, request))
+        return Response(status=204)

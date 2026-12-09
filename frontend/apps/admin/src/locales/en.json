@@ -246,5 +246,8 @@
   "schoolMailboxRetry": "Retry",
   "schoolMailboxClaim": "Show initial password",
   "schoolDeparture": "Record departure",
-  "schoolDepartureConfirm": "Confirm departure"
+  "schoolDepartureConfirm": "Confirm departure",
+  "printCredentialSlip": "Print credential slip",
+  "studentAliasPattern": "Student address pattern", "staffAliasPattern": "Staff address pattern", "transliterateNames": "Transliterate Nepali names",
+  "mailboxGrace": "Days before suspension", "mailboxReset": "Reset password", "mailboxRestore": "Restore mailbox"
 }

@@ -12,6 +12,12 @@ The localhost-gated endpoint, production startup refusal, 12 seeded demo roles, 
 Existing staff and family routes open. Vendor, gate and nurse land on their profile while their modules are pending.
 Revisit the vendor POS landing after Q06. No external credentials are needed for demo sign-in.
 
+## Q02 School identity · BLOCKED on live Workspace and deletion policy
+
+Student API and CSV enrollment, guardian reuse, Nepali aliases, fake provisioning, printed claim-once credentials, reset and grace-based suspension are integrated. 68 backend and ten browser tests passed locally.
+The Google adapter still fails closed. Automatic deletion is deferred. Generated mailbox credentials do not sign users into the ERP.
+Supply a verified Workspace domain, delegated credentials and the school-approved retention and deletion policy. See [school identity operations](school-identity.md).
+
 ## Resume and ordering
 
 Use [BUILD_QUEUE.md](BUILD_QUEUE.md) as the ordered driver. It combines the Vision Build Pack with the applicable details from the Autonomous School plan. Earlier commits remain available. Demo implementation starts from `bb139e6` and school identity from checkpoint `09d314a`. Reapply each onto its matching queue branch before filling the remaining acceptance criteria. See [blockers.md](blockers.md) for external inputs.

@@ -15,6 +15,7 @@ type Page<T> = { count: number; results: T[] };
 type Named = { id: string; name: string };
 type Section = Named & { class_name: string };
 type Student = {
+  school_email?: string | null;
   id: string; number: string; first_name: string; last_name: string; dob: string | null; status: string;
 };
 type Stage = "new" | "applied" | "accepted" | "declined" | "admitted";
@@ -146,7 +147,20 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
             </div>
           )}
           {selected.stage === "accepted" && selected.application_id && (
-            <button className={action} disabled={save.isPending} onClick={() => save.mutate({ path: `applications/${selected.application_id}/admit/` })}>{t("admit")}</button>
+            <form className="mt-3 grid gap-3" onSubmit={(event) => {
+              const values = formValues(event);
+              const guardian = values.email || values.phone ? values : undefined;
+              save.mutate({ path: `applications/${selected.application_id}/admit/`, values: guardian ? { guardian } : {} });
+            }}>
+              <fieldset className="grid gap-2 md:grid-cols-2">
+                <legend>{t("guardians")}</legend>
+                <label>{t("first_name")}<input name="first_name" className={control} maxLength={100} /></label>
+                <label>{t("last_name")}<input name="last_name" className={control} maxLength={100} /></label>
+                <label>{t("email")}<input name="email" className={control} type="email" /></label>
+                <label>{t("phone")}<input name="phone" className={control} type="tel" maxLength={16} /></label>
+              </fieldset>
+              <button className={action} disabled={save.isPending}>{t("admit")}</button>
+            </form>
           )}
         </article>
       )}
@@ -187,7 +201,7 @@ function Students({ request }: { request: RequestApi }) {
           <button key={item} className={control} aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>
         ))}
       </div>
-      {tab === "profile" && <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("admissionNumber")}</dt><dd>{student.number}</dd><dt>{t("dob")}</dt><dd>{student.dob || t("unspecified")}</dd><dt>{t("status")}</dt><dd>{t(`student_${student.status}`)}</dd></dl>}
+      {tab === "profile" && <dl className="grid grid-cols-2 gap-2 text-sm"><dt>{t("admissionNumber")}</dt><dd>{student.number}</dd><dt>{t("dob")}</dt><dd>{student.dob || t("unspecified")}</dd><dt>{t("status")}</dt><dd>{t(`student_${student.status}`)}</dd>{student.school_email && <><dt>{t("schoolIdentity")}</dt><dd className="break-all">{student.school_email}</dd></>}</dl>}
       {tab === "profile" && student.status === "active" && (
         <form className="my-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
           event.preventDefault();

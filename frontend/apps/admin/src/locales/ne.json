@@ -246,5 +246,8 @@
   "schoolMailboxRetry": "फेरि प्रयास गर्नुहोस्",
   "schoolMailboxClaim": "सुरुको पासवर्ड देखाउनुहोस्",
   "schoolDeparture": "विद्यार्थीको बिदाइ दर्ता गर्नुहोस्",
-  "schoolDepartureConfirm": "बिदाइ पुष्टि गर्नुहोस्"
+  "schoolDepartureConfirm": "बिदाइ पुष्टि गर्नुहोस्",
+  "printCredentialSlip": "प्रवेश विवरण छाप्नुहोस्",
+  "studentAliasPattern": "विद्यार्थी इमेल ढाँचा", "staffAliasPattern": "कर्मचारी इमेल ढाँचा", "transliterateNames": "नेपाली नाम रोमन लिपिमा बदल्नुहोस्",
+  "mailboxGrace": "निलम्बनअघिका दिन", "mailboxReset": "पासवर्ड रिसेट गर्नुहोस्", "mailboxRestore": "इमेल खाता पुनः खोल्नुहोस्"
 }

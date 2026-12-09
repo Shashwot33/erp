@@ -6,10 +6,10 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
-from kernel.accounts.models import Membership, User
+from kernel.accounts.models import User
 from kernel.accounts.services import create_member
-from kernel.people.models import PersonContact, PersonRole
-from kernel.people.services import add_contact, add_role, create_person
+from kernel.people.models import PersonRole
+from kernel.people.services import add_role, create_person
 from kernel.rbac.models import Role
 from kernel.rbac.services import assign_role, seed_default_roles
 from kernel.tenancy.context import scope, tenant_scope
@@ -22,8 +22,9 @@ from shared.notify.services import add_sms_credit
 from packs.school.academics.services import create_year
 from packs.school.exams.setup import configure_policy
 from packs.school.pilot.models import OpeningBalance
+from packs.school.students.accounts import attach_guardian, attach_student
 from packs.school.students.models import StudentProfile
-from packs.school.students.services import link_guardian, register_student
+from packs.school.students.services import register_student
 
 OPTIONAL_MODULES = ("attendance", "fees", "exams", "portal", "assistant")
 
@@ -76,22 +77,6 @@ def onboard(actor: User, data: dict[str, Any]) -> Tenant:
     return tenant
 
 
-def ensure_contact_account(display_name: str, email: str, phone: str, role: str) -> Membership:
-    fields = {"phone": phone} if phone else {"email": email}
-    user = User.objects.filter(**fields).first()
-    if user:
-        if (email and user.email != email) or (phone and user.phone != phone):
-            raise ValidationError(_("The contact identifiers do not match the account."))
-        member = Membership.objects.filter(user=user, is_void=False).first()
-        if not member:
-            raise ValidationError(_("An existing cross-tenant account requires an invitation."))
-    else:
-        user = User.objects.create_user(email or None, phone=phone or None)
-        member = Membership.objects.create(user=user, display_name=display_name)
-    assign_role(member.pk, Role.objects.get(code=role, is_void=False).pk)
-    return member
-
-
 def import_student(row: dict[str, str]) -> None:
     student = register_student(
         {
@@ -101,37 +86,33 @@ def import_student(row: dict[str, str]) -> None:
         },
         year_id=UUID(row["year_id"]),
         section_id=UUID(row["section_id"]),
-        number=row["number"],
+        number=row["number"] or None,
     )
-    if row["phone"] or row["email"]:
-        account = ensure_contact_account(
-            f"{row['first_name']} {row['last_name']}",
-            row["email"].lower(),
-            row["phone"],
-            "student",
+    attach_student(student, email=row["email"], phone=row["phone"])
+    if row.get("guardian_phone") or row.get("guardian_email"):
+        attach_guardian(
+            student,
+            {
+                "first_name": row["guardian_first_name"],
+                "last_name": row["guardian_last_name"],
+                "email": row["guardian_email"],
+                "phone": row["guardian_phone"],
+            },
         )
-        student.account = account.user
-        student.save()
 
 
 def import_guardian(row: dict[str, str]) -> None:
     student = StudentProfile.objects.get(number=row["student_number"], is_void=False)
-    email, phone = row["email"].lower(), row["phone"]
-    if not (email or phone):
-        raise ValidationError(_("A guardian requires a phone number or email."))
-    member = ensure_contact_account(
-        f"{row['first_name']} {row['last_name']}", email, phone, "parent"
+    attach_guardian(
+        student,
+        {
+            "first_name": row["first_name"],
+            "last_name": row["last_name"],
+            "email": row["email"],
+            "phone": row["phone"],
+        },
+        primary=row["primary"].lower() == "true",
     )
-    contacts = PersonContact.objects.filter(is_void=False)
-    contacts = contacts.filter(phone=phone) if phone else contacts.filter(email=email)
-    previous = contacts.select_related("person").first()
-    if previous is None:
-        person = create_person({"first_name": row["first_name"], "last_name": row["last_name"]})
-        add_contact(person.pk, phone=phone, email=email, whatsapp=False)
-    else:
-        person = previous.person
-    if not student.guardians.filter(account=member.user, is_void=False).exists():
-        link_guardian(student.pk, person.pk, member.pk, primary=row["primary"].lower() == "true")
 
 
 def import_staff(row: dict[str, str]) -> None:
