@@ -15,11 +15,11 @@ import { useSession } from "./useSession";
 type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile" | "canteenPos";
 
 const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
-  teacher: ["teacherTools", "attendance", "exams"],
+  teacher: ["teacherTools", "attendance", "exams", "questionBank"],
   admin: schoolPages,
   super_admin: schoolPages,
-  principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "cameraRegistry"],
-  coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools"],
+  principal: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "cameraRegistry", "questionBank"],
+  coordinator: ["students", "admissions", "academicSetup", "attendance", "exams", "teacherTools", "questionBank"],
   accountant: ["finance", "fees"],
   canteen_vendor: [],
   gate_operator: ["gateDesk", "cameraRegistry"],

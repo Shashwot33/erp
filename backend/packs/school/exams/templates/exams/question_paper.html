@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>{{ title }}</title>
+<style>
+@page { size: A4; margin: 20mm; }
+body { font-family: "Noto Sans Devanagari", sans-serif; font-size: 11pt; }
+li { margin-bottom: 12pt; break-inside: avoid; }
+small { white-space: nowrap; }
+</style></head>
+<body><h1>{{ title }}</h1>
+<ol>{% for question in questions %}
+<li>{{ question.prompt }} <small>[{{ question.marks }}]</small></li>
+{% endfor %}</ol>
+</body></html>

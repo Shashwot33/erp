@@ -31,7 +31,7 @@ Added an audited link from staff records to active school accounts. The staff di
 
 Added audited staff attendance and finalized payroll summaries with independent grants. Verified 76 backend tests, 13 browser tests, both builds and a local staff directory smoke check. See [ADR 0019](adr/0019-staff-directory-hr-summary.md).
 
-Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q15 through Q18 are queued.
+Resume with staff documents and additional guardian preferences and consents. Reconciliation of underlying HR and financial records remains separate from directory grouping. Health, wallet and ID cards need their dependent modules. Q16 through Q18 are queued.
 
 ## Q04 Homework and classroom · IN PROGRESS
 
@@ -96,6 +96,12 @@ Grace-period absence candidates, teacher attendance, substitute matching and att
 Added a permission-scoped learning progress view with monthly daily attendance, published exam results and homework submission counts for the current enrollment. Verified 88 backend tests, 16 browser tests, both builds and the local student profile. See [ADR 0030](adr/0030-student-learning-progress.md).
 
 Cohort and subject dashboards, risk reasons and intervention workflows, and report exports remain open.
+
+## Q15 AI question maker · IN PROGRESS
+
+Added a fake question-draft provider, scoped question bank, independent reviewer approval and approved-only PDF export with duplicate and total-mark checks. Verified 89 backend tests, 16 browser tests, both builds and the teacher draft, Admin review and PDF in the local demo. See [ADR 0031](adr/0031-reviewed-question-papers.md).
+
+Blueprint-driven selection, question editing and taxonomy, import, DOCX and live AI provider integration remain open.
 
 ## Resume and ordering
 

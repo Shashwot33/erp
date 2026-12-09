@@ -151,3 +151,32 @@ class Rank(BaseModel):
 class MarksheetTemplate(BaseModel):
     name = models.CharField(max_length=150)
     layout = models.JSONField(default=dict)
+
+
+class QuestionDraft(BaseModel):
+    author = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    reviewed_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, related_name="+", null=True
+    )
+    subject = models.CharField(max_length=100)
+    chapter = models.CharField(max_length=120)
+    language = models.CharField(max_length=2)
+    prompt = models.CharField(max_length=500)
+    marks = models.PositiveSmallIntegerField()
+    fingerprint = models.CharField(max_length=64)
+
+    @property
+    def approved(self) -> bool:
+        return self.reviewed_by_id is not None
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "fingerprint"], name="school_question_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(marks__gt=0, language__in=("en", "ne"))
+                & ~models.Q(author=models.F("reviewed_by")),
+                name="school_question_validation",
+            ),
+        ]

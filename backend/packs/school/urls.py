@@ -3,6 +3,7 @@ from django.urls import path
 from packs.school.academics import views as academics
 from packs.school.admissions import views as admissions
 from packs.school.cctv import views as cctv
+from packs.school.exams import question_views
 from packs.school.gate import views as gate
 from packs.school.identity import views as identity
 from packs.school.shop import views as shop
@@ -12,6 +13,13 @@ from packs.school.transport import views as transport
 from packs.school.wallet.views import BlockCard, CashTopup, IssueCard
 
 urlpatterns = [
+    path("questions/", question_views.QuestionBank.as_view(), name="school-question-bank"),
+    path(
+        "questions/<uuid:question_id>/approve/",
+        question_views.QuestionApprove.as_view(),
+        name="school-question-approve",
+    ),
+    path("questions/paper/", question_views.PaperExport.as_view(), name="school-question-paper"),
     path(
         "students/<uuid:student_id>/progress/",
         students.StudentProgress.as_view(),
