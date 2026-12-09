@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AssistantChat, DemoRolePicker, NepaliDigits, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, DemoRolePicker, NepaliDigits, ThemePicker, type AssistantAnswer } from "@sansar/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -367,6 +367,7 @@ export function App() {
     <>
       {demoEnabled && <p className="demo-mode-banner">{t("demoBanner")}</p>}
       <header><strong>{t("product")}</strong>
+        <ThemePicker labels={{ theme: t("theme"), system: t("themeSystem"), light: t("themeLight"), dark: t("themeDark") }} />
         <div className="row">
           <select aria-label={t("language")} value={language} onChange={(event) => {
             localStorage.setItem("portal-language", event.target.value); void i18n.changeLanguage(event.target.value);

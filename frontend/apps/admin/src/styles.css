@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 210 40% 98%;
     --foreground: 222 46% 12%;
     --primary: 163 70% 22%;
@@ -14,17 +15,15 @@
     --radius: 0.75rem;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --background: 222 47% 11%;
-      --foreground: 210 40% 98%;
-      --primary: 158 64% 52%;
-      --primary-foreground: 222 47% 11%;
-      --border: 215 25% 27%;
-      --muted: 217 33% 17%;
-      --muted-foreground: 215 20% 75%;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --primary: 158 64% 52%;
+    --primary-foreground: 222 47% 11%;
+    --border: 215 25% 27%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 75%;
   }
 
   body {

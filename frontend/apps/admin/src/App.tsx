@@ -1,4 +1,4 @@
-import { AssistantChat, DemoRolePicker, type AssistantAnswer } from "@sansar/ui";
+import { AssistantChat, DemoRolePicker, ThemePicker, type AssistantAnswer } from "@sansar/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -71,6 +71,7 @@ export default function App() {
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-6 py-4">
             <p className="font-medium">{t("workspace")}</p>
             <div className="flex flex-wrap items-center gap-3">
+              <ThemePicker className={control} labels={{ theme: t("theme"), system: t("themeSystem"), light: t("themeLight"), dark: t("themeDark") }} />
               <label className="flex items-center gap-2 text-sm">
                 {t("language")}
                 <select

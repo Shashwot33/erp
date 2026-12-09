@@ -133,3 +133,12 @@ test("shows the linked student's assigned bus and latest position", async ({ pag
   await expect(page.getByText(/Example stop/)).toBeVisible();
   await expect(page.getByText("27.700000, 85.300000")).toBeVisible();
 });
+
+test("applies the family portal display theme", async ({ page }) => {
+  await signIn(page);
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  await theme.selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await theme.selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

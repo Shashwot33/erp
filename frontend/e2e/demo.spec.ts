@@ -104,3 +104,14 @@ test("vendor finds a product by barcode and checks out", async ({ page }) => {
   await page.getByRole("button", { name: "Charge wallet" }).click();
   await expect(page.getByRole("status")).toContainText("Receipt sample-receipt");
 });
+
+test("persists the admin display theme across reload", async ({ page }) => {
+  await page.goto("/");
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  await theme.selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(theme).toHaveValue("dark");
+  await theme.selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
