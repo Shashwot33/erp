@@ -72,6 +72,7 @@ def post_homework(
     instructions: str,
     due_on: date,
     file_id: UUID | None,
+    allow_late: bool = False,
 ) -> Homework:
     scoped_teacher(user, year_id, section_id, subject_id)
     year = AcademicYear.objects.get(pk=year_id, is_void=False)
@@ -89,6 +90,7 @@ def post_homework(
         instructions=instructions,
         due_on=due_on,
         file_id=file_id,
+        allow_late=allow_late,
     )
 
 

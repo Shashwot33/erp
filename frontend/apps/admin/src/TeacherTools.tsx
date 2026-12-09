@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TeacherSubmissions } from "./TeacherSubmissions";
 import { action, control } from "./controls";
 import type { RequestApi } from "./useSession";
 
@@ -64,9 +65,10 @@ export function TeacherTools({ request }: { request: RequestApi }) {
       }
       return request("school/portal/teacher/homework/", {
         ...details, subject_id: assignment.subject_id, instructions: String(form.get("message")),
-        due_on: String(form.get("day")), file_id: fileId,
+        due_on: String(form.get("day")), file_id: fileId, allow_late: form.has("allow_late"),
       });
     },
+    onSuccess: () => query.invalidateQueries({ queryKey: ["teacher-homework"] }),
   });
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: "long", timeZone: "UTC" });
   return (
@@ -105,11 +107,13 @@ export function TeacherTools({ request }: { request: RequestApi }) {
           <label className="grid gap-2">{t("teacherMessage")}<textarea className={control} name="message" required maxLength={10000} /></label>
           <label className="grid gap-2">{t("day")}<input className={control} type="date" name="day" required /></label>
           {mode === "homework" && <label className="grid gap-2">{t("attachment")}<input className={control} name="attachment" type="file" accept=".pdf,.png,.jpeg,.jpg" /></label>}
+          {mode === "homework" && <label><input type="checkbox" name="allow_late" /> {t("allowLateHomework")}</label>}
           <button className={action} disabled={submit.isPending}>{t(mode === "notice" ? "postNotice" : "postHomework")}</button>
         </form>
       )}
       {submit.isSuccess && <p role="status">{t("saved")}</p>}
       {(submit.isError || timetable.isError) && <p role="alert">{t("requestFailed")}</p>}
+      <TeacherSubmissions request={request} />
       {Boolean(discussions.data?.length) && (
         <div className="mt-6 border-t border-border pt-4">
           <label className="grid gap-2">{t("familyMessages")}

@@ -12,6 +12,7 @@ from kernel.files.models import FileAsset
 from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -31,7 +32,9 @@ from packs.school.exams.views import ResultOutput
 from packs.school.fees.selectors import due_bills
 from packs.school.fees.services import start_checkout
 from packs.school.fees.views import BillOutput, CheckoutInput, CheckoutOutput
-from packs.school.homework.models import Homework
+from packs.school.homework import selectors as homework_selectors
+from packs.school.homework.models import Homework, Submission
+from packs.school.homework.services import submit_text
 from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
@@ -210,18 +213,47 @@ class HomeworkOutput(serializers.ModelSerializer[Homework]):
 
     class Meta:
         model = Homework
-        fields = ("id", "title", "instructions", "due_on", "subject", "file_id")
+        fields: tuple[str, ...] = ("id", "title", "instructions", "due_on", "subject", "file_id")
+
+
+class ChildHomeworkOutput(HomeworkOutput):
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    submitted_late = serializers.BooleanField(allow_null=True)
+    can_submit = serializers.BooleanField()
+
+    class Meta(HomeworkOutput.Meta):
+        fields = HomeworkOutput.Meta.fields + ("submitted_at", "submitted_late", "can_submit")
 
 
 class ChildHomework(FamilyView):
-    @extend_schema(responses=HomeworkOutput(many=True))
+    @extend_schema(responses=ChildHomeworkOutput(many=True))
     def get(self, request: Request, student_id: UUID) -> Response:
-        enrollment = selectors.current_enrollment(self.selected(request, student_id))
-        return Response(
-            HomeworkOutput(selectors.homework_for(enrollment)[:100], many=True).data
-            if enrollment
-            else []
+        student = self.selected(request, student_id)
+        enrollment = selectors.current_enrollment(student)
+        if enrollment is None:
+            return Response([])
+        rows = homework_selectors.with_submission(
+            selectors.homework_for(enrollment),
+            student,
+            is_student=student.account_id == request.user.pk,
         )
+        return Response(ChildHomeworkOutput(rows[:100], many=True).data)
+
+
+class SubmissionInput(InputSerializer):
+    body = serializers.CharField(max_length=10000)
+
+
+class SubmitHomework(FamilyView):
+    @extend_schema(request=SubmissionInput, responses={201: IdOutput})
+    def post(self, request: Request, student_id: UUID, homework_id: UUID) -> Response:
+        user = cast(User, request.user)
+        if self.selected(request, student_id).account_id != user.pk:
+            raise PermissionDenied()
+        submission = submit_text(
+            user, student_id, homework_id, **data_for(SubmissionInput, request)
+        )
+        return Response({"id": submission.pk}, status=201)
 
 
 class HomeworkAttachment(FamilyView):
@@ -375,6 +407,7 @@ class HomeworkInput(InputSerializer):
     title = serializers.CharField(max_length=150)
     instructions = serializers.CharField(max_length=10000)
     due_on = serializers.DateField()
+    allow_late = serializers.BooleanField(default=False)
     file_id = serializers.UUIDField(default=None, allow_null=True)
 
 
@@ -382,10 +415,44 @@ class PostHomework(APIView):
     permission_classes = [RequiresPermission]
     permission_code = "school.teacher.tools"
 
+    @extend_schema(responses=HomeworkOutput(many=True))
+    def get(self, request: Request) -> Response:
+        rows = homework_selectors.assigned_homework(cast(User, request.user))
+        return Response(
+            HomeworkOutput(
+                rows.select_related("subject").order_by("-due_on", "pk")[:100], many=True
+            ).data
+        )
+
     @extend_schema(request=HomeworkInput, responses={201: IdOutput})
     def post(self, request: Request) -> Response:
         row = services.post_homework(cast(User, request.user), **data_for(HomeworkInput, request))
         return Response({"id": row.pk}, status=201)
+
+
+class TeacherSubmissionOutput(serializers.ModelSerializer[Submission]):
+    first_name = serializers.CharField(source="student.person.first_name")
+    last_name = serializers.CharField(source="student.person.last_name")
+    student_number = serializers.CharField(source="student.number")
+
+    class Meta:
+        model = Submission
+        fields = ("id", "first_name", "last_name", "student_number", "body", "late", "created_at")
+
+
+class TeacherSubmissions(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(responses=TeacherSubmissionOutput(many=True))
+    def get(self, request: Request, homework_id: UUID) -> Response:
+        homework = homework_selectors.assigned_homework(cast(User, request.user)).get(
+            pk=homework_id
+        )
+        record("read_sensitive", "school_homework.submissions", homework.pk)
+        return Response(
+            TeacherSubmissionOutput(homework_selectors.submissions_for(homework), many=True).data
+        )
 
 
 class TimetableRow(InputSerializer):

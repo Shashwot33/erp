@@ -97,3 +97,25 @@ test("saves the account SMS preference", async ({ page }) => {
   await expect(sms).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Email reminders" })).toBeChecked();
 });
+
+test("submits a homework answer and shows the saved status", async ({ page }) => {
+  let submitted = false;
+  await page.route("**/api/v1/school/portal/children/*/homework/**", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ body: "My homework answer" });
+      submitted = true;
+      return route.fulfill({ status: 201, json: { id: "submitted-work" } });
+    }
+    return route.fulfill({ json: [{
+      id: "assignment", title: "Number pairs", instructions: "Find three pairs.",
+      due_on: "2026-12-15", subject: "Mathematics", file_id: null,
+      can_submit: !submitted, submitted_at: submitted ? "2026-12-14T07:00:00Z" : null,
+      submitted_late: submitted ? false : null,
+    }] });
+  });
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Homework", exact: true }).click();
+  await page.getByLabel("Your answer").fill("My homework answer");
+  await page.getByRole("button", { name: "Submit homework" }).click();
+  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+});
