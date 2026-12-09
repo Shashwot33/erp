@@ -71,6 +71,8 @@ class StudentDocument(BaseModel):
     student = models.ForeignKey(StudentProfile, on_delete=models.PROTECT, related_name="documents")
     file = models.ForeignKey(FileAsset, on_delete=models.PROTECT)
     title = models.CharField(max_length=150)
+    kind = models.SlugField(max_length=40, blank=True)
+    expires_on = models.DateField(null=True, blank=True, db_index=True)
 
 
 class PromotionBatch(BaseModel):

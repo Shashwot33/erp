@@ -22,7 +22,9 @@ Supply a verified Workspace domain, delegated credentials and the school-approve
 
 The student profile now shows active enrollment, monthly attendance, published results, authorized fee balance and audit history. The API denies unrelated teacher, guardian and cross-tenant access. The local checkpoint passed 69 backend tests, 11 browser tests, and both builds.
 
-Resume with staff and guardian directories and permission-scoped search. Add document expiry and exports, then design reversible duplicate merges that preserve references and change history. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
+Added permission-scoped search across students, guardians and staff, sibling lists, active staff contracts, and audited CSV export. Added scanned PDF attachment, document type and expiry, an expiry watch, and opt-in daily in-app reminders. Verified locally with 71 backend tests, 12 Playwright tests, and both builds. See [school records](school-records.md).
+
+Resume with duplicate detection and a reversible merge workflow that preserves references and history. Staff qualifications and assignments, guardian communication preferences, and more detailed access-controlled records remain open. Health, wallet and ID cards need their dependent modules. Q04 through Q18 are queued.
 
 ## Resume and ordering
 

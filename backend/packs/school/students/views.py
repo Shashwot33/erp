@@ -10,6 +10,7 @@ from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.views import data_for
 from kernel.audit.services import record
 from kernel.rbac.permissions import RequiresPermission
+from kernel.rbac.services import has_permission
 from kernel.tenancy.context import tenant_id
 from rest_framework import generics, serializers
 from rest_framework.parsers import MultiPartParser
@@ -19,7 +20,7 @@ from rest_framework.views import APIView
 
 from packs.school.academics.views import IdOutput
 from packs.school.students import accounts, records, selectors, services
-from packs.school.students.documents import certificate_key
+from packs.school.students.documents import attach_document, certificate_key, expiring_documents
 from packs.school.students.imports import import_students
 from packs.school.students.models import (
     GuardianLink,
@@ -280,19 +281,78 @@ class Guardians(APIView):
 class DocumentOutput(serializers.ModelSerializer[StudentDocument]):
     class Meta:
         model = StudentDocument
-        fields = ("id", "file_id", "title")
+        fields = ("id", "file_id", "title", "kind", "expires_on")
+
+
+class DocumentInput(InputSerializer):
+    file_id = serializers.UUIDField()
+    title = serializers.CharField(max_length=150)
+    kind = serializers.SlugField(max_length=40, default="", allow_blank=True)
+    expires_on = serializers.DateField(default=None, allow_null=True)
+
+
+class DocumentWatchInput(InputSerializer):
+    days = serializers.IntegerField(default=30, min_value=0, max_value=365)
+
+
+class WatchedDocumentOutput(DocumentOutput):
+    student_id = serializers.UUIDField(read_only=True)
+    student_number = serializers.CharField(source="student.number")
+    first_name = serializers.CharField(source="student.person.first_name")
+    last_name = serializers.CharField(source="student.person.last_name")
+
+    class Meta:
+        model = StudentDocument
+        fields = (
+            *DocumentOutput.Meta.fields,
+            "student_id",
+            "student_number",
+            "first_name",
+            "last_name",
+        )
+
+
+class DocumentWatch(generics.ListAPIView[StudentDocument]):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.students.manage"
+    serializer_class = WatchedDocumentOutput
+
+    def get_queryset(self) -> QuerySet[StudentDocument]:
+        if getattr(self, "swagger_fake_view", False):
+            return StudentDocument.objects.none()
+        filters = DocumentWatchInput(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        return expiring_documents(filters.validated_data["days"])
+
+    @extend_schema(parameters=[DocumentWatchInput])
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        record("read_sensitive", "school_students.document_watch")
+        return super().get(request, *args, **kwargs)
 
 
 class Documents(APIView):
     permission_classes = [RequiresPermission]
-    permission_code = "school.students.read"
+
+    @property
+    def permission_code(self) -> str:
+        return "school.students.manage" if self.request.method == "POST" else "school.students.read"
 
     @extend_schema(responses=DocumentOutput(many=True))
     def get(self, request: Request, student_id: UUID) -> Response:
-        student = selectors.visible_students(cast(User, request.user)).get(pk=student_id)
+        user = cast(User, request.user)
+        student = selectors.visible_students(user).get(pk=student_id)
         rows = StudentDocument.objects.filter(student=student, is_void=False, file__is_void=False)
+        if not has_permission(user, "school.students.manage"):
+            rows = rows.filter(kind__in=("", "certificate"))
         record("read_sensitive", "school_students.studentdocument", student_id)
         return Response(DocumentOutput(rows, many=True).data)
+
+    @extend_schema(request=DocumentInput, responses={200: DocumentOutput})
+    def post(self, request: Request, student_id: UUID) -> Response:
+        document = attach_document(
+            cast(User, request.user), student_id, **data_for(DocumentInput, request)
+        )
+        return Response(DocumentOutput(document).data)
 
 
 class TransferInput(InputSerializer):

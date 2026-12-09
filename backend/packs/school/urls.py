@@ -3,9 +3,30 @@ from django.urls import path
 from packs.school.academics import views as academics
 from packs.school.admissions import views as admissions
 from packs.school.identity import views as identity
+from packs.school.students import directory_views
 from packs.school.students import views as students
 
 urlpatterns = [
+    path(
+        "records/document-expiry/",
+        students.DocumentWatch.as_view(),
+        name="school-record-document-expiry",
+    ),
+    path(
+        "records/<slug:kind>/",
+        directory_views.DirectoryList.as_view(),
+        name="school-record-directory",
+    ),
+    path(
+        "records/<slug:kind>/export/",
+        directory_views.DirectoryExport.as_view(),
+        name="school-record-export",
+    ),
+    path(
+        "records/<slug:kind>/<uuid:person_id>/",
+        directory_views.DirectoryRecord.as_view(),
+        name="school-record-detail",
+    ),
     path(
         "students/<uuid:student_id>/record/",
         students.StudentRecord.as_view(),

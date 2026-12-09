@@ -10,6 +10,8 @@ import type { RequestApi } from "./useSession";
 import { TeacherTools } from "./TeacherTools";
 
 const StudentRecordPanel = lazy(() => import("./StudentRecordPanel").then((module) => ({ default: module.StudentRecordPanel })));
+const SchoolDirectory = lazy(() => import("./SchoolDirectory").then((module) => ({ default: module.SchoolDirectory })));
+const StudentDocuments = lazy(() => import("./StudentDocuments").then((module) => ({ default: module.StudentDocuments })));
 const SchoolIdentity = lazy(() => import("./SchoolIdentity").then((module) => ({ default: module.SchoolIdentity })));
 
 type Page<T> = { count: number; results: T[] };
@@ -170,7 +172,7 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
   );
 }
 
-function Students({ request }: { request: RequestApi }) {
+function Students({ request, rootRequest }: { request: RequestApi; rootRequest: RequestApi }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
@@ -189,7 +191,7 @@ function Students({ request }: { request: RequestApi }) {
   const related = useQuery({
     queryKey: ["school", "student", student?.id, tab],
     queryFn: () => request<{ id: string; title?: string; first_name?: string; last_name?: string }[]>(`students/${student?.id}/${tab}/`),
-    enabled: Boolean(student) && (tab === "guardians" || tab === "documents"),
+    enabled: Boolean(student) && tab === "guardians",
     retry: false,
   });
 
@@ -218,7 +220,8 @@ function Students({ request }: { request: RequestApi }) {
           {departureMutation.isError && <p role="alert">{t("requestFailed")}</p>}
         </form>
       )}
-      {(tab === "guardians" || tab === "documents") && (
+      {tab === "documents" && <Suspense fallback={<p role="status">{t("loading")}</p>}><StudentDocuments student={student.id} request={rootRequest} /></Suspense>}
+      {tab === "guardians" && (
         related.isError ? <p role="alert">{t("requestFailed")}</p> : related.data?.length
           ? <ul>{related.data.map((item) => <li key={item.id}>{item.title || `${item.first_name} ${item.last_name}`}</li>)}</ul>
           : <p>{t("emptyRecords")}</p>
@@ -254,7 +257,7 @@ function Students({ request }: { request: RequestApi }) {
   );
 }
 
-export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity"] as const;
+export const schoolPages = ["students", "admissions", "academicSetup", "attendance", "fees", "exams", "finance", "teacherTools", "schoolIdentity", "schoolDirectory"] as const;
 export type SchoolPage = typeof schoolPages[number];
 
 export function School({
@@ -279,7 +282,7 @@ export function School({
           <button key={item} className={control} aria-pressed={page === item} onClick={() => setPage(item)}>{t(item)}</button>
         ))}
       </nav>
-      {page === "students" && <Students request={schoolRequest} />}
+      {page === "students" && <Students request={schoolRequest} rootRequest={request} />}
       {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
       {page === "attendance" && <AttendanceBoard request={request} />}
@@ -291,6 +294,7 @@ export function School({
       )}
       {page === "exams" && <ExamsBoard request={request} />}
       {page === "finance" && <FinanceDesk request={request} download={download} />}
+      {page === "schoolDirectory" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolDirectory request={request} download={download} /></Suspense>}
       {page === "schoolIdentity" && <Suspense fallback={<p role="status">{t("loading")}</p>}><SchoolIdentity request={schoolRequest} /></Suspense>}
       {page === "teacherTools" && <TeacherTools request={request} />}
     </div>
