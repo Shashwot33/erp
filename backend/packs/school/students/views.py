@@ -29,6 +29,7 @@ from packs.school.students.models import (
     TransferCertificate,
 )
 from packs.school.students.tasks import generate_transfer_pdf
+from packs.school.wallet import selectors as wallet_selectors
 
 
 class StudentOutput(serializers.ModelSerializer[StudentProfile]):
@@ -147,6 +148,7 @@ class StudentRecordOutput(InputSerializer):
     fee_balance_paisa = serializers.CharField(allow_null=True)
     results = RecordExamOutput(many=True)
     history = RecordHistoryOutput(many=True)
+    can_manage_wallet_card = serializers.BooleanField()
 
 
 class StudentRecord(APIView):
@@ -158,6 +160,12 @@ class StudentRecord(APIView):
         user = cast(User, request.user)
         profile = selectors.visible_students(user).get(pk=student_id)
         summary = records.student_record(user, profile)
+        summary["can_manage_wallet_card"] = (
+            has_permission(user, "school.wallet.card_manage")
+            and profile.status == StudentProfile.Status.ACTIVE
+            and wallet_selectors.enabled()
+            and wallet_selectors.wallet_for(profile) is not None
+        )
         record("read_sensitive", "school_students.studentprofile", student_id)
         return Response(StudentRecordOutput(summary).data)
 

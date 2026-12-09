@@ -10,3 +10,6 @@ class ShopConfig(AppConfig):
 
         register_permissions("school.shop.read", default_roles=("owner", "admin", "canteen_vendor"))
         register_permissions("school.shop.manage", default_roles=("owner", "admin"))
+        register_permissions(
+            "school.shop.checkout", default_roles=("owner", "admin", "canteen_vendor")
+        )

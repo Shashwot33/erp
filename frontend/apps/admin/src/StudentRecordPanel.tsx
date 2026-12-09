@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { formatNpr } from "./formatNpr";
+import { WalletCardControls } from "./WalletCardControls";
 import type { RequestApi } from "./useSession";
 
 type RecordData = {
+  can_manage_wallet_card?: boolean;
   academic_year: string | null;
   class_name: string | null;
   section: string | null;
@@ -57,6 +59,7 @@ export function StudentRecordPanel({ student, tab, request }: {
         ))}</ul>
       </section>
     )}
+    {data.can_manage_wallet_card && <WalletCardControls key={student} student={student} request={request} />}
     {data.history.length > 0 && (
       <section>
         <h3 className="font-semibold">{t("studentRecordChangeHistory")}</h3>

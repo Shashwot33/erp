@@ -14,4 +14,6 @@ def wallet_for(student: StudentProfile) -> Wallet | None:
 
 
 def recent_topups(wallet: Wallet) -> QuerySet[WalletTransaction]:
-    return WalletTransaction.objects.filter(wallet=wallet).order_by("-created_at", "-pk")[:50]
+    return WalletTransaction.objects.filter(
+        wallet=wallet, kind=WalletTransaction.Kind.CASH
+    ).order_by("-created_at", "-pk")[:50]

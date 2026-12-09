@@ -1,0 +1,29 @@
+import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+
+import { control } from "./controls";
+import type { RequestApi } from "./useSession";
+
+export function WalletCardControls({ student, request }: { student: string; request: RequestApi }) {
+  const { t } = useTranslation();
+  const path = `school/students/${student}/wallet/cards/`;
+  const issue = useMutation({ mutationFn: () => request<{ id: string }>(path, {}) });
+  const block = useMutation({
+    mutationFn: (id: string) => request(`${path}${id}/block/`, {}),
+    onSuccess: () => issue.reset(),
+  });
+  return <section className="grid gap-2">
+    <h3 className="font-semibold">{t("studentWalletCard")}</h3>
+    <button type="button" className={control} disabled={issue.isPending || block.isPending}
+      onClick={() => { block.reset(); issue.mutate(); }}>{t("openWalletCard")}</button>
+    {issue.data && <>
+      <code className="break-all">{issue.data.id}</code>
+      <button type="button" className={control} disabled={block.isPending}
+        onClick={() => {
+          if (issue.data && window.confirm(t("confirmBlockWalletCard"))) block.mutate(issue.data.id);
+        }}>{t("blockWalletCard")}</button>
+    </>}
+    {block.isSuccess && <p role="status">{t("walletCardBlocked")}</p>}
+    {(issue.isError || block.isError) && <p role="alert">{t("requestFailed")}</p>}
+  </section>;
+}

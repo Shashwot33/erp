@@ -43,13 +43,13 @@ Paper and file submissions, classroom streams, rubric and quiz grading, and a pe
 
 Implemented cash top-ups with idempotent receipts, row locking, matched finance journal entries, append-only wallet history and a family balance view. Verified 78 backend and 14 browser tests, both builds and a synthetic 100-token deposit in the local demo. See [ADR 0021](adr/0021-wallet-cash-topup.md).
 
-Cards, spending, credit limits, automated reconciliation and gateway top-ups remain open.
+Q06 adds office-issued wallet cards, blocking and prepaid spending. Guardian spending controls, credit limits, automated reconciliation and gateway top-ups remain open.
 
 ## Q06 Canteen POS · IN PROGRESS
 
 Added tenant-scoped shops, vendor links, product prices and initial stock, and exact barcode lookup. The Canteen Vendor demo lands here and shows its assigned shop. Verified 79 backend tests, 15 Playwright tests, both builds and live demo barcode lookup. See [ADR 0022](adr/0022-canteen-pos-catalog.md).
 
-Checkout, card scan, stock changes, refunds and offline reconciliation remain open. Q07 itemized invoices require persisted purchases and the wallet spending ledger.
+Card checkout now records itemized purchases, adjusts stock and debits the prepaid wallet with a matching journal entry. Verified with 80 backend and 15 Playwright tests and a local demo sale. Refunds, offline reconciliation, vendor settlement and low-stock alerts remain open. See [ADR 0023](adr/0023-prepaid-pos-checkout.md).
 
 ## Resume and ordering
 

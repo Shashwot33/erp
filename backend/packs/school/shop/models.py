@@ -2,6 +2,8 @@ from django.db import models
 from kernel.accounts.models import Membership
 from kernel.tenancy.models import BaseModel
 
+from packs.school.wallet.models import WalletTransaction
+
 
 class Shop(BaseModel):
     code = models.SlugField(max_length=50)
@@ -28,4 +30,35 @@ class Product(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(price_paisa__gt=0), name="school_shop_product_positive_price"
             ),
+        ]
+
+
+class Purchase(BaseModel):
+    shop = models.ForeignKey(Shop, on_delete=models.PROTECT)
+    wallet_transaction = models.OneToOneField(WalletTransaction, on_delete=models.PROTECT)
+    idempotency_key = models.UUIDField()
+    request_digest = models.CharField(max_length=64)
+    total_paisa = models.PositiveBigIntegerField()
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "idempotency_key"], name="school_shop_purchase_replay"
+            )
+        ]
+
+
+class PurchaseLine(BaseModel):
+    purchase = models.ForeignKey(Purchase, on_delete=models.PROTECT, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    item_name = models.CharField(max_length=150)
+    quantity = models.PositiveIntegerField()
+    unit_price_paisa = models.PositiveBigIntegerField()
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0, unit_price_paisa__gt=0),
+                name="school_shop_purchase_line_positive",
+            )
         ]

@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from packs.school.shop.models import Product, Shop
 from packs.school.shop.selectors import enabled, products_for, shops_for
-from packs.school.shop.services import add_product, open_shop
+from packs.school.shop.services import add_product, checkout, open_shop
 
 
 class ShopInput(InputSerializer):
@@ -96,3 +96,40 @@ class ProductCreate(APIView):
             raise NotFound()
         row = add_product(shop_id, **data_for(ProductInput, request))
         return Response(ProductOutput(row).data, status=201)
+
+
+class CheckoutLine(InputSerializer):
+    product_id = serializers.UUIDField()
+    quantity = serializers.IntegerField(min_value=1, max_value=999)
+
+
+class PosCheckoutInput(InputSerializer):
+    card_id = serializers.UUIDField()
+    idempotency_key = serializers.UUIDField()
+    items = CheckoutLine(many=True, allow_empty=False)
+
+
+class PosCheckoutOutput(InputSerializer):
+    id = serializers.UUIDField()
+    total_paisa = serializers.CharField()
+    balance_tokens = serializers.CharField()
+
+
+class Checkout(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.shop.checkout"
+
+    @extend_schema(request=PosCheckoutInput, responses={200: PosCheckoutOutput})
+    def post(self, request: Request, shop_id: UUID) -> Response:
+        if not enabled():
+            raise NotFound()
+        purchase = checkout(
+            cast(User, request.user), shop_id, **data_for(PosCheckoutInput, request)
+        )
+        return Response(
+            {
+                "id": purchase.pk,
+                "total_paisa": str(purchase.total_paisa),
+                "balance_tokens": str(purchase.wallet_transaction.balance_after_tokens),
+            }
+        )

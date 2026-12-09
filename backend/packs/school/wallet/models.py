@@ -22,7 +22,26 @@ class Wallet(BaseModel):
         ]
 
 
+class WalletCard(BaseModel):
+    wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT)
+    blocked = models.BooleanField(default=False)
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["wallet"],
+                condition=models.Q(blocked=False, is_void=False),
+                name="school_wallet_one_active_card",
+            )
+        ]
+
+
 class WalletTransaction(BaseModel):
+    class Kind(models.TextChoices):
+        CASH = "cash", _("Cash top-up")
+        PURCHASE = "purchase", _("Purchase")
+
+    kind = models.CharField(max_length=12, choices=Kind, default=Kind.CASH)
     wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT, related_name="transactions")
     idempotency_key = models.UUIDField()
     tokens = models.PositiveBigIntegerField()
@@ -36,8 +55,12 @@ class WalletTransaction(BaseModel):
                 fields=["wallet", "idempotency_key"], name="school_wallet_transaction_replay"
             ),
             models.CheckConstraint(
-                condition=models.Q(tokens__gt=0, cash_paisa__gt=0, is_void=False),
-                name="school_wallet_topup_positive",
+                condition=models.Q(tokens__gt=0, is_void=False)
+                & (
+                    models.Q(kind="cash", cash_paisa__gt=0)
+                    | models.Q(kind="purchase", cash_paisa=0)
+                ),
+                name="school_wallet_transaction_amounts",
             ),
         ]
 

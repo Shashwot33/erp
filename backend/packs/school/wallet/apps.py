@@ -9,3 +9,4 @@ class WalletConfig(AppConfig):
         from kernel.rbac.registry import register_permissions
 
         register_permissions("school.wallet.cash_topup", default_roles=("owner", "accountant"))
+        register_permissions("school.wallet.card_manage", default_roles=("owner", "admin"))

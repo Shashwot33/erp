@@ -9,7 +9,7 @@ from shared.finance.models import Account
 from shared.finance.services import Posting, checked_paisa, post_journal
 
 from packs.school.students.models import StudentProfile
-from packs.school.wallet.models import Wallet, WalletTransaction
+from packs.school.wallet.models import Wallet, WalletCard, WalletTransaction
 from packs.school.wallet.selectors import enabled
 
 SETTINGS_KEY = "school-wallet"
@@ -38,7 +38,7 @@ def cash_topup(student_id: UUID, tokens: int, idempotency_key: UUID) -> WalletTr
             wallet=wallet, idempotency_key=idempotency_key
         ).first()
         if previous is not None:
-            if previous.tokens != tokens:
+            if previous.kind != WalletTransaction.Kind.CASH or previous.tokens != tokens:
                 raise ValidationError(
                     _("That request key was already used for a different amount.")
                 )
@@ -81,5 +81,73 @@ def cash_topup(student_id: UUID, tokens: int, idempotency_key: UUID) -> WalletTr
         journal=journal,
     )
     wallet.balance_tokens = after
+    wallet.save()
+    return row
+
+
+@transaction.atomic
+def issue_card(student_id: UUID) -> WalletCard:
+    if not enabled():
+        raise ValidationError(_("The wallet is disabled for this school."))
+    wallet = Wallet.objects.select_for_update(of=("self",)).get(
+        student_id=student_id,
+        student__status=StudentProfile.Status.ACTIVE,
+        student__is_void=False,
+        is_void=False,
+    )
+    card, _created = WalletCard.objects.get_or_create(wallet=wallet, blocked=False, is_void=False)
+    return card
+
+
+@transaction.atomic
+def block_card(student_id: UUID, card_id: UUID) -> None:
+    card = WalletCard.objects.select_for_update(of=("self",)).get(
+        pk=card_id, wallet__student_id=student_id, is_void=False
+    )
+    if not card.blocked:
+        card.blocked = True
+        card.save()
+
+
+@transaction.atomic
+def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> WalletTransaction:
+    if not enabled():
+        raise ValidationError(_("The wallet is disabled for this school."))
+    card = WalletCard.objects.select_for_update().get(pk=card_id, blocked=False, is_void=False)
+    wallet = Wallet.objects.select_for_update(of=("self",)).get(
+        pk=card.wallet_id,
+        is_void=False,
+        student__is_void=False,
+        student__status=StudentProfile.Status.ACTIVE,
+    )
+    tokens, remainder = divmod(checked_paisa(amount_paisa, positive=True), wallet.paisa_per_token)
+    if remainder:
+        raise ValidationError(_("The total must convert to whole wallet tokens."))
+    if wallet.balance_tokens < tokens:
+        raise ValidationError(_("The wallet has insufficient tokens."))
+    if WalletTransaction.objects.filter(wallet=wallet, idempotency_key=key).exists():
+        raise ValidationError(_("That request key has already been used."))
+    liability = Account.objects.get(
+        code=account_code(policy(), "liability_account"), kind=Account.Kind.LIABILITY, is_void=False
+    )
+    income = Account.objects.get(code=income_code, kind=Account.Kind.INCOME, is_void=False)
+    reference = uuid4()
+    journal = post_journal(
+        [Posting(liability.pk, debit=amount_paisa), Posting(income.pk, credit=amount_paisa)],
+        source="school-wallet-pos",
+        reference=reference,
+        day=timezone.localdate(),
+    )
+    wallet.balance_tokens -= tokens
+    row = WalletTransaction.objects.create(
+        id=reference,
+        wallet=wallet,
+        tokens=tokens,
+        cash_paisa=0,
+        balance_after_tokens=wallet.balance_tokens,
+        kind=WalletTransaction.Kind.PURCHASE,
+        idempotency_key=key,
+        journal=journal,
+    )
     wallet.save()
     return row

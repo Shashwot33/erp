@@ -66,7 +66,7 @@ test("each staff role has its own landing and the switcher remembers it", async 
   }
 });
 
-test("vendor finds a product by its complete barcode", async ({ page }) => {
+test("vendor finds a product by barcode and checks out", async ({ page }) => {
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/dev/role-login/")) {
@@ -74,6 +74,14 @@ test("vendor finds a product by its complete barcode", async ({ page }) => {
     }
     if (url.pathname.endsWith("/pos/shops/")) {
       return route.fulfill({ json: [{ id: "canteen-fixture", name: "Canteen" }] });
+    }
+    if (url.pathname.endsWith("/checkout/")) {
+      expect(route.request().postDataJSON()).toEqual({
+        card_id: "00000000-0000-4000-8000-000000000001",
+        idempotency_key: expect.any(String),
+        items: [{ product_id: "sample", quantity: 1 }],
+      });
+      return route.fulfill({ json: { id: "sample-receipt", total_paisa: "2500", balance_tokens: "75" } });
     }
     if (url.pathname.endsWith("/products/") && url.searchParams.get("barcode") === "001234") {
       return route.fulfill({ json: [{
@@ -89,4 +97,8 @@ test("vendor finds a product by its complete barcode", async ({ page }) => {
   await page.getByLabel("Product barcode").press("Enter");
   await expect(page.getByText("Notebook", { exact: true })).toBeVisible();
   await expect(page.getByText(/Rs\. 25\.00.*12 in stock/)).toBeVisible();
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByLabel("Scan or enter student wallet card").fill("00000000-0000-4000-8000-000000000001");
+  await page.getByRole("button", { name: "Charge wallet" }).click();
+  await expect(page.getByRole("status")).toContainText("Receipt sample-receipt");
 });

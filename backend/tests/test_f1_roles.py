@@ -102,7 +102,7 @@ def test_seeded_school_roles_follow_default_deny() -> None:
         "coordinator": {"school.attendance.manage"},
         "nurse": set(),
         "gate_operator": set(),
-        "canteen_vendor": {"school.shop.read"},
+        "canteen_vendor": {"school.shop.read", "school.shop.checkout"},
     }
     with tenant_scope(tenant.pk):
         for code, grants in expected.items():
