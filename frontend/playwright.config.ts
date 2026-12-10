@@ -20,9 +20,9 @@ export default defineConfig({
       timeout: 60000,
     },
     {
-      command: "npm run dev -w @sansar/admin -- --port 5193",
+      command: "npm run build -w @sansar/admin && npm run preview -w @sansar/admin -- --port 5193",
       url: "http://localhost:5193",
-      env: { VITE_DEMO_ROLE_SWITCHER: "true", VITE_DEMO_PORTAL_URL: "http://localhost:5194" },
+      env: { VITE_DEMO_ROLE_SWITCHER: "true" },
       reuseExistingServer: false,
       timeout: 60000,
     },

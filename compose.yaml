@@ -69,10 +69,12 @@ services:
       API_PROXY_TARGET: http://backend:8000
       VITE_DEV_ROLE_SWITCH: ${DEV_ROLE_SWITCH:-0}
       VITE_DEMO_ROLE_SWITCHER: ${VITE_DEMO_ROLE_SWITCHER:-false}
-      VITE_DEMO_PORTAL_URL: ${VITE_DEMO_PORTAL_URL:-http://localhost:5174}
+      VITE_DEMO_PORTAL_URL: ${VITE_DEMO_PORTAL_URL:-}
+      VITE_WEB_PUSH_KEY: ${VITE_WEB_PUSH_KEY:-}
     ports: ["127.0.0.1:5173:5173"]
     volumes:
       - ./frontend/apps/admin/src:/app/frontend/apps/admin/src
+      - ./frontend/apps/portal/src:/app/frontend/apps/portal/src
       - ./frontend/packages/ui/src:/app/frontend/packages/ui/src
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(response => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]

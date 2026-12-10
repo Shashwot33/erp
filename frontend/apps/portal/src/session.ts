@@ -2,15 +2,37 @@ import { useCallback, useRef, useState } from "react";
 
 import { ApiError, clearCache, rpc, type Account, type Tokens } from "./api";
 
-export function useSession() {
-  const [account, setAccount] = useState<Account | null>(null);
-  const current = useRef<Account | null>(null);
+const sessionKey = "sansar-family-session";
+
+function restoreAccount(allowDemo: boolean): Account | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null") as Account | null;
+    if (saved && typeof saved.tenant === "string" && typeof saved.namespace === "string"
+      && typeof saved.access === "string" && typeof saved.refresh === "string"
+      && (saved.demoRole === undefined || (allowDemo && (saved.demoRole === "parent" || saved.demoRole === "student")))) {
+      return saved;
+    }
+  } catch {
+    // The portal can also run with an in-memory session.
+  }
+  return null;
+}
+
+export function useSession(allowDemo: boolean) {
+  const [account, setAccount] = useState(() => restoreAccount(allowDemo));
+  const current = useRef(account);
   const pending = useRef<Promise<Account> | null>(null);
 
   const update = useCallback((value: Account | null) => {
     const old = current.current;
     current.current = value;
     setAccount(value);
+    try {
+      if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
+      else sessionStorage.removeItem(sessionKey);
+    } catch {
+      // The portal can also run with an in-memory session.
+    }
     if (old && old.namespace !== value?.namespace) void clearCache(old.namespace);
   }, []);
 

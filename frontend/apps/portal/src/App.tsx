@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AssistantChat, demoRoles, DemoRolePicker, NepaliDigits, ThemePicker, type AssistantAnswer } from "@sansar/ui";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BiometricConsent } from "./BiometricConsent";
@@ -23,6 +23,22 @@ async function startDemo(role: FamilyRole): Promise<Account> {
 const base = "school/portal/";
 const tabs = ["overview", "fees", "wallet", "busTracker", "biometricConsent", "results", "notices", "homework", "leave", "messages", "assistant", "notificationPreferences"] as const;
 type Tab = typeof tabs[number];
+
+function familyPath(tab: Tab): string {
+  return `/family/${tab.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
+
+function subscribeToPath(listener: () => void) {
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
+}
+
+function navigateFamily(path: string, replace = false): void {
+  if (location.pathname === path) return;
+  if (replace) history.replaceState(null, "", path);
+  else history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
 type Homework = { id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null; can_submit: boolean; submitted_at: string | null; submitted_late: boolean | null };
@@ -252,11 +268,23 @@ function Messages({ path, student, account, request }: { path: string; student: 
   </section>;
 }
 
-function Dashboard({ account, request }: { account: Account; request: RequestApi }) {
+function Dashboard({ account, request, integrated }: { account: Account; request: RequestApi; integrated: boolean }) {
   const { t, i18n } = useTranslation();
   const numbers = new Intl.NumberFormat(i18n.language === "ne" ? "ne-NP" : "en-IN");
   const [selected, setSelected] = useState("");
-  const [tab, setTab] = useState<Tab>("overview");
+  const [standaloneTab, setStandaloneTab] = useState<Tab>("overview");
+  const pathname = useSyncExternalStore(subscribeToPath, () => location.pathname);
+  const visibleTabs = tabs.filter((item) => account.demoRole !== "student" || item !== "messages");
+  const tab = integrated ? visibleTabs.find((item) => familyPath(item) === pathname) ?? "overview" : standaloneTab;
+  const setTab = (item: Tab) => {
+    if (!visibleTabs.includes(item)) return;
+    if (integrated) navigateFamily(familyPath(item));
+    else setStandaloneTab(item);
+  };
+  const canonical = familyPath(tab);
+  useEffect(() => {
+    if (integrated && pathname !== canonical) navigateFamily(canonical, true);
+  }, [canonical, integrated, pathname]);
   const children = useRead<Student[]>(account, request, `${base}children/`);
   const child = children.data?.data.find((item) => item.id === selected) ?? children.data?.data[0];
   const path = `${base}children/${child?.id ?? ""}/`;
@@ -293,7 +321,7 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
         {children.data?.data.map((item) => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}
       </select></label>
       <nav aria-label={t("portal")}>
-        {tabs.filter((item) => account.demoRole !== "student" || item !== "messages").map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
+        {visibleTabs.map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
       </nav>
       {(children.data?.offline || summary.data?.offline) && <p role="status" className="notice">{t("offline")}</p>}
       {tab === "overview" && summary.data && <Overview summary={summary.data.data} request={request} go={setTab} />}
@@ -345,12 +373,13 @@ function Dashboard({ account, request }: { account: Account; request: RequestApi
   );
 }
 
-export function App() {
+export function App({ staffUrl, languageKey = "portal-language" }: { staffUrl?: string; languageKey?: string } = {}) {
   const { t, i18n } = useTranslation();
-  const session = useSession();
   const client = useQueryClient();
   const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
   const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const session = useSession(demoEnabled);
+  const integrated = staffUrl !== undefined;
   const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
   const update = session.update;
   useEffect(() => {
@@ -364,20 +393,24 @@ export function App() {
   const language = i18n.resolvedLanguage === "ne" ? "ne" : "en";
   useEffect(() => { document.documentElement.lang = language; document.title = t("portal"); }, [language, t]);
   return (
-    <>
+    <div className="family-workspace">
       {demoEnabled && <p className="demo-mode-banner">{t("demoBanner")}</p>}
       <header><strong>{t("product")}</strong>
         <ThemePicker labels={{ theme: t("theme"), system: t("themeSystem"), light: t("themeLight"), dark: t("themeDark") }} />
         <div className="row">
           <select aria-label={t("language")} value={language} onChange={(event) => {
-            localStorage.setItem("portal-language", event.target.value); void i18n.changeLanguage(event.target.value);
+            localStorage.setItem(languageKey, event.target.value); void i18n.changeLanguage(event.target.value);
           }}><option value="en" lang="en">English</option><option value="ne" lang="ne">नेपाली</option></select>
-          {session.account && <button type="button" onClick={() => { session.update(null); client.clear(); }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>}
+          {session.account && <button type="button" onClick={() => {
+            session.update(null);
+            client.clear();
+            if (integrated) navigateFamily("/family", true);
+          }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>}
         </div>
       </header>
       <main>
         {session.account
-          ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} />
+          ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} integrated={integrated} />
           : <>
             {demoEnabled && (
               <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}
@@ -387,7 +420,7 @@ export function App() {
                 describe={(role) => t(`demoRole_${role}`)}
                 enter={async (role) => {
                   if (role !== "parent" && role !== "student") {
-                    const admin = new URL(import.meta.env.VITE_DEMO_ADMIN_URL || "http://localhost:5173");
+                    const admin = new URL(staffUrl ?? (import.meta.env.VITE_DEMO_ADMIN_URL || "http://localhost:5173"), location.origin);
                     admin.hash = `demo-${role}`;
                     window.location.assign(admin);
                     return;
@@ -399,9 +432,10 @@ export function App() {
               />
             )}
             {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
+            {!demoOnly && staffUrl && <a href={staffUrl}>{t("staffSignIn")}</a>}
             {!demoOnly && <Login onLogin={(account) => { client.clear(); session.update(account); }} />}
           </>}
       </main>
-    </>
+    </div>
   );
 }

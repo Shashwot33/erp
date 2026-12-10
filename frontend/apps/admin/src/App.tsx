@@ -163,7 +163,7 @@ export default function App() {
                     describe={(role) => t(`demoRole_${role}`)}
                     enter={async (role) => {
                       if (role === "parent" || role === "student") {
-                        const portal = new URL(import.meta.env.VITE_DEMO_PORTAL_URL || "http://localhost:5174");
+                        const portal = new URL(import.meta.env.VITE_DEMO_PORTAL_URL || "/family", location.origin);
                         portal.hash = `demo-${role}`;
                         window.location.assign(portal);
                         return;
@@ -173,6 +173,7 @@ export default function App() {
                   />
                 )}
                 {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
+                {!demoOnly && <a href="/family" className="underline">{t("portal")}</a>}
                 {!demoOnly && <SignIn onSignIn={(session) => {
                   queryClient.clear();
                   connection.update(session);

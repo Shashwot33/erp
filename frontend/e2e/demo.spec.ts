@@ -29,6 +29,8 @@ test(`${role} role moves to the portal without placing credentials in its URL`, 
     if (path.endsWith("/children/")) {
       return route.fulfill({ json: [{ id: "demo-child", first_name: "Demo", last_name: "Student" }] });
     }
+    if (path.endsWith("/methods/")) return route.fulfill({ json: { results: [] } });
+    if (path.endsWith("/bills/") || path.endsWith("/payments/")) return route.fulfill({ json: [] });
     return route.fulfill({ json: { balance: 0, attendance: {}, notices: [], exams: [] } });
   });
   await page.goto("/");
@@ -36,12 +38,32 @@ test(`${role} role moves to the portal without placing credentials in its URL`, 
   await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
   await page.getByRole("button", { name: "Enter demo" }).click();
   await expect(page.getByRole("heading", { name: "Family portal" })).toBeVisible();
-  await expect(page).toHaveURL("http://localhost:5194/");
+  await expect(page).toHaveURL("http://localhost:5193/family/overview");
   await expect(page.getByRole("button", { name: "Messages" })).toHaveCount(role === "parent" ? 1 : 0);
+  const fees = page.getByRole("navigation", { name: "Family portal" }).getByRole("button", { name: "Fees", exact: true });
+  await fees.click();
+  await expect(page).toHaveURL("http://localhost:5193/family/fees");
+  await page.reload();
+  await expect(fees).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(page).toHaveURL("http://localhost:5193/family/overview");
 });
 
 
 }
+
+test.describe("one app offline", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("opens the family sign-in from the installed app shell without a network", async ({ page, context }) => {
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    await context.setOffline(true);
+    await page.goto("/family");
+    await expect(page.getByRole("combobox", { name: "Demo role", exact: true })).toBeVisible();
+  });
+});
 
 test("each staff role has its own landing and the switcher remembers it", async ({ page }) => {
   await page.route("**/api/v1/**", async (route) => {
