@@ -1,4 +1,11 @@
 {
+  "unreadNotifications_one": "{{amount}} नपढिएको सूचना",
+  "unreadNotifications_other": "{{amount}} नपढिएका सूचनाहरू",
+  "notificationUnread": "नपढिएको",
+  "markNotificationRead": "पढिएको भनी चिन्ह लगाउनुहोस्",
+  "notificationReadFailed": "यो सूचनालाई पढिएको भनी चिन्ह लगाउन सकिएन।",
+  "previousUpdates": "अघिल्ला सूचनाहरू",
+  "nextUpdates": "पछिल्ला सूचनाहरू",
   "homeworkReview": "गृहकार्यको मूल्याङ्कन",
   "homeworkReviewUnavailable": "यो गृहकार्यको मूल्याङ्कन अब तपाईंलाई उपलब्ध छैन।",
   "homeworkPaperHandedIn": "{{date}} मा कागजी गृहकार्य बुझाइयो",

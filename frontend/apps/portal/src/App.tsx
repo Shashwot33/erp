@@ -9,6 +9,7 @@ import { BusPanel } from "./BusPanel";
 import { ApiError, cachedRead, rpc, type Account, type Tokens } from "./api";
 import { NotificationPreferences } from "./NotificationPreferences";
 import { HomeworkSubmission, PublishedHomeworkReview } from "./HomeworkSubmission";
+import { SchoolUpdates, UnreadNotifications, useMarkNotificationRead } from "./Inbox";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
 import { WalletPanel } from "./WalletPanel";
@@ -42,7 +43,6 @@ function navigateFamily(path: string, replace = false): void {
 }
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
-type InboxMessage = { id: string; subject: string; body: string; template_code?: string };
 type Homework = {
   id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null;
   can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null;
@@ -119,8 +119,8 @@ function Download({ path, request, label, language }: {
   </div>;
 }
 
-function Overview({ summary, request, go, messages }: {
-  summary: Summary; request: RequestApi; go: (tab: Tab) => void; messages: InboxMessage[];
+function Overview({ summary, account, request, go }: {
+  summary: Summary; account: Account; request: RequestApi; go: (tab: Tab) => void;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "ne" ? "ne-NP" : "en-NP";
@@ -140,19 +140,11 @@ function Overview({ summary, request, go, messages }: {
           <button type="button" onClick={() => go("wallet")}>{t("wallet")}</button>
         </div>
       </section>}
-      {messages.length > 0 && <section className="panel">
-        <h2>{t("schoolUpdates")}</h2>
-        <ul>{messages.map((message) => <li key={message.id}>
-          {message.template_code === "homework-review-shared"
-            ? <a href={`/family/homework/review/${message.id}`} onClick={(event) => {
-              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-              event.preventDefault();
-              navigateFamily(event.currentTarget.pathname);
-            }}>{message.subject || t("homeworkReview")}</a>
-            : message.subject && <strong>{message.subject}</strong>}
-          <p>{message.body}</p>
-        </li>)}</ul>
-      </section>}
+      <SchoolUpdates account={account} request={request} openReview={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        navigateFamily(event.currentTarget.pathname);
+      }} />
       <section className="panel"><h2>{t("feeDue")}</h2><p className="balance"><Amount paisa={summary.balance} /></p>
         <button type="button" className="action" onClick={() => go("fees")}>{t("fees")}</button>
       </section>
@@ -250,6 +242,10 @@ function NotifiedHomeworkReview({ id, account, request }: { id: string; account:
     }>(`${base}homework/reviews/notifications/${id}/`),
     retry: false, gcTime: 0, refetchOnMount: "always",
   });
+  const { mutate: markRead, isError: readFailed } = useMarkNotificationRead(account, request);
+  useEffect(() => {
+    if (review.isSuccess) markRead(id);
+  }, [id, markRead, review.isSuccess]);
   return <>
     <h1>{t("portal")}</h1>
     <button type="button" onClick={() => navigateFamily(familyPath("overview"))}>{t("overview")}</button>
@@ -264,6 +260,10 @@ function NotifiedHomeworkReview({ id, account, request }: { id: string; account:
         <h3>{review.data.title}</h3>
         <p>{review.data.first_name} {review.data.last_name}</p>
         <PublishedHomeworkReview {...review.data} />
+        {readFailed && <div role="alert">
+          <p>{t("notificationReadFailed")}</p>
+          <button type="button" onClick={() => markRead(id)}>{t("markNotificationRead")}</button>
+        </div>}
       </>}
     </section>
   </>;
@@ -357,7 +357,6 @@ function Dashboard({ account, request, integrated }: { account: Account; request
   const child = children.data?.data.find((item) => item.id === selected) ?? children.data?.data[0];
   const path = `${base}children/${child?.id ?? ""}/`;
   const summary = useRead<Summary>(account, request, `${path}dashboard/`, Boolean(child) && tab === "overview");
-  const inbox = useRead<{ results: InboxMessage[] }>(account, request, "notify/inbox/", tab === "overview");
   const subscribe = useMutation({
     mutationFn: async () => {
       const key = import.meta.env.VITE_WEB_PUSH_KEY as string | undefined;
@@ -393,7 +392,7 @@ function Dashboard({ account, request, integrated }: { account: Account; request
         {visibleTabs.map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
       </nav>
       {(children.data?.offline || summary.data?.offline) && <p role="status" className="notice">{t("offline")}</p>}
-      {tab === "overview" && summary.data && <Overview summary={summary.data.data} request={request} go={setTab} messages={inbox.data?.data.results?.slice(0, 5) ?? []} />}
+      {tab === "overview" && summary.data && <Overview summary={summary.data.data} account={account} request={request} go={setTab} />}
       {tab === "overview" && summary.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
       {tab === "fees" && <Fees key={child.id} path={path} account={account} request={request} />}
       {tab === "results" && <Results path={path} account={account} request={request} />}
@@ -469,6 +468,7 @@ export function App({ staffUrl, languageKey = "portal-language" }: { staffUrl?: 
       <header><strong>{t("product")}</strong>
         <ThemePicker labels={{ theme: t("theme"), system: t("themeSystem"), light: t("themeLight"), dark: t("themeDark") }} />
         <div className="row">
+          {session.account && <UnreadNotifications account={session.account} request={session.request} />}
           <select aria-label={t("language")} value={language} onChange={(event) => {
             localStorage.setItem(languageKey, event.target.value); void i18n.changeLanguage(event.target.value);
           }}><option value="en" lang="en">English</option><option value="ne" lang="ne">नेपाली</option></select>

@@ -326,9 +326,11 @@ test("family homework shows the paper receipt and published review", async ({ pa
 });
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} opens the exact homework review from a school update`, async ({ page }) => {
+  test(`${role} opens the exact homework review and clears its unread count`, async ({ page }) => {
     const notification = "be3c2e6d-45f5-48e3-a4b6-0160d0014bb1";
     const reviewPath = `/family/homework/review/${notification}`;
+    let readAt: string | null = null;
+    let reviewOpened = false;
     await page.route("**/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("/dev/role-login/")) {
@@ -342,10 +344,24 @@ for (const role of ["student", "parent"] as const) {
         json: { balance: 0, attendance: {}, notices: [], exams: [] },
       });
       if (path.endsWith("/notify/inbox/")) return route.fulfill({
-        json: { results: [{ id: notification, template_code: "homework-review-shared", subject: "Homework reviewed", body: "Open Homework to view it." }] },
+        json: { results: [{
+          id: notification, template_code: "homework-review-shared", subject: "Homework reviewed",
+          body: "Open Homework to view it.", read_at: readAt,
+        }] },
       });
+      if (path.endsWith("/notify/inbox/unread-count/")) return route.fulfill({
+        json: { unread_count: readAt ? 0 : 1 },
+      });
+      if (path.endsWith(`/notify/inbox/${notification}/read/`)) {
+        expect(route.request().method()).toBe("POST");
+        expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+        expect(reviewOpened).toBe(true);
+        readAt ??= "2026-12-10T08:00:00Z";
+        return route.fulfill({ json: { read_at: readAt } });
+      }
       if (path.endsWith(`/homework/reviews/notifications/${notification}/`)) {
         expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+        reviewOpened = true;
         return route.fulfill({ json: {
           title: "Number pairs", first_name: "Maya", last_name: "Shah",
           marks: "8.50", max_marks: "10.00", feedback: "Show your working.",
@@ -357,15 +373,20 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
     await page.getByRole("button", { name: "Enter demo" }).click();
     if (role === "parent") await expect(page.getByRole("combobox", { name: "Student", exact: true })).toHaveValue("sibling");
+    await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
+    await expect(page.getByText("Unread", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Homework reviewed" }).click();
     await expect(page).toHaveURL(new RegExp(reviewPath + "$"));
     await expect(page.getByRole("heading", { name: "Number pairs" })).toBeVisible();
     await expect(page.getByText("Maya Shah", { exact: true })).toBeVisible();
     await expect(page.getByText("Marks: 8.5 / 10")).toBeVisible();
     await expect(page.getByText("Feedback: Show your working.")).toBeVisible();
+    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Number pairs" })).toBeVisible();
+    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Overview" }).click();
     await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
+    await expect(page.getByText("Unread", { exact: true })).toHaveCount(0);
   });
 }

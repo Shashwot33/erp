@@ -1,0 +1,75 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
+
+import { cachedRead, type Account } from "./api";
+import type { RequestApi } from "./session";
+
+const inboxPath = "notify/inbox/";
+type InboxPage = {
+  next: string | null;
+  previous: string | null;
+  results: { id: string; subject: string; body: string; template_code?: string; read_at?: string | null }[];
+};
+
+export function useMarkNotificationRead(account: Account, request: RequestApi) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => request<{ read_at: string }>(`${inboxPath}${id}/read/`, {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
+  });
+}
+
+export function UnreadNotifications({ account, request }: { account: Account; request: RequestApi }) {
+  const { t, i18n } = useTranslation();
+  const unread = useQuery({
+    queryKey: [account.namespace, "inbox", "unread-count"],
+    queryFn: () => request<{ unread_count: number }>(`${inboxPath}unread-count/`),
+    refetchInterval: 60_000,
+  });
+  if (typeof unread.data?.unread_count !== "number") return null;
+  const number = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN");
+  return <span aria-live="polite" className="tabular-nums">
+    {t("unreadNotifications", { count: unread.data.unread_count, amount: number.format(unread.data.unread_count) })}
+  </span>;
+}
+
+export function SchoolUpdates({ account, request, openReview }: {
+  account: Account; request: RequestApi; openReview: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const path = page === 1 ? inboxPath : `${inboxPath}?page=${page}`;
+  const inbox = useQuery({
+    queryKey: [account.namespace, "inbox", page],
+    queryFn: () => cachedRead(account.namespace, path, () => request<InboxPage>(path)),
+    networkMode: "always",
+  });
+  const markRead = useMarkNotificationRead(account, request);
+  const updates = inbox.data?.data;
+  const messages = updates?.results ?? [];
+  if (!messages.length && !inbox.isError && page === 1) return null;
+  return <section className="panel">
+    <h2>{t("schoolUpdates")}</h2>
+    {inbox.isPending && <p role="status">{t("loading")}</p>}
+    {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
+    {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
+    <ul>{messages.map((message) => <li key={message.id}>
+      {message.template_code === "homework-review-shared"
+        ? <a href={`/family/homework/review/${message.id}`} onClick={openReview}>
+          {message.subject || t("homeworkReview")}
+        </a>
+        : message.subject && <strong>{message.subject}</strong>}
+      {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
+      <p>{message.body}</p>
+      {message.read_at === null && message.template_code !== "homework-review-shared" &&
+        <button type="button" disabled={markRead.isPending} onClick={() => markRead.mutate(message.id)}>
+          {t("markNotificationRead")}
+        </button>}
+    </li>)}</ul>
+    {(page > 1 || updates?.next) && <div className="row">
+      <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>{t("previousUpdates")}</button>
+      <button type="button" disabled={!updates?.next} onClick={() => setPage(page + 1)}>{t("nextUpdates")}</button>
+    </div>}
+  </section>;
+}

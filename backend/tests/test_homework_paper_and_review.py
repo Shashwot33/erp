@@ -76,8 +76,11 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
     )
     assert parent.get(family).json()[0]["marks"] is None
     inbox = "/api/v1/notify/inbox/"
+    count = f"{inbox}unread-count/"
     assert not student.get(inbox).json()["results"]
     assert not parent.get(inbox).json()["results"]
+    assert student.get(count).json() == {"unread_count": 0}
+    assert parent.get(count).json() == {"unread_count": 0}
 
     review = f"{base}teacher/homework/{homework_id}/submissions/{submission['id']}/review/"
     grade = {
@@ -111,6 +114,7 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         assert teacher.post(review, {**grade, "marks": "9"}, format="json").status_code == 400
     assert dispatch.call_count == 2
     review_links = []
+    read_links = []
     for viewer in (student, parent):
         row = viewer.get(family).json()[0]
         assert (row["marks"], row["max_marks"], row["feedback"]) == (
@@ -125,6 +129,9 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         assert "Open Homework" in messages[0]["body"]
         assert grade["feedback"] not in messages[0]["body"]
         assert messages[0]["template_code"] == "homework-review-shared"
+        assert messages[0]["read_at"] is None
+        assert viewer.get(count).json() == {"unread_count": 1}
+        read_links.append(f"{inbox}{messages[0]['id']}/read/")
         target = f"{base}homework/reviews/notifications/{messages[0]['id']}/"
         review_links.append(target)
         detail = viewer.get(target)
@@ -138,6 +145,19 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         )
     assert parent.get(review_links[0]).status_code == 404
     assert student.get(review_links[1]).status_code == 404
+    assert parent.post(read_links[0]).status_code == 404
+    assert student.post(read_links[1]).status_code == 404
+    assert other_teacher.post(read_links[0]).status_code == 404
+    assert other_teacher.get(count).json() == {"unread_count": 0}
+    assert student.get(count).json() == {"unread_count": 1}
+    first_read = student.post(read_links[0])
+    assert first_read.status_code == 200, first_read.content
+    assert first_read.json()["read_at"] == student.get(inbox).json()["results"][0]["read_at"]
+    assert student.post(read_links[0]).json() == first_read.json()
+    assert student.get(count).json() == {"unread_count": 0}
+    assert parent.get(count).json() == {"unread_count": 1}
+    assert parent.post(read_links[1]).status_code == 200
+    assert parent.get(count).json() == {"unread_count": 0}
     assert not teacher.get(inbox).json()["results"]
     unlinked_parent = tenant_client(school)
     authenticate(unlinked_parent, "unlinked-parent@example.test")

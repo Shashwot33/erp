@@ -1,4 +1,5 @@
 from typing import cast
+from uuid import UUID
 
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
@@ -14,7 +15,7 @@ from rest_framework.views import APIView
 
 from shared.notify.models import Message, Template
 from shared.notify.selectors import sent_in_app_for
-from shared.notify.services import add_sms_credit, enqueue
+from shared.notify.services import add_sms_credit, enqueue, mark_in_app_read
 
 
 class MessageInput(InputSerializer):
@@ -35,7 +36,7 @@ class InboxMessageOutput(MessageOutput):
     template_code = serializers.CharField(source="template.code")
 
     class Meta(MessageOutput.Meta):
-        fields = (*MessageOutput.Meta.fields, "template_code")
+        fields = (*MessageOutput.Meta.fields, "template_code", "read_at")
 
 
 class SendMessage(APIView):
@@ -81,4 +82,35 @@ class InAppInbox(generics.ListAPIView[Message]):
             sent_in_app_for(cast(User, self.request.user))
             .select_related("template")
             .order_by("-sent_at", "id")
+        )
+
+
+class InboxUnreadCountOutput(InputSerializer):
+    unread_count = serializers.IntegerField()
+
+
+class InboxUnreadCount(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+
+    @extend_schema(responses=InboxUnreadCountOutput)
+    def get(self, request: Request) -> Response:
+        unread = sent_in_app_for(cast(User, request.user)).filter(read_at__isnull=True).count()
+        return Response({"unread_count": unread}, headers={"Cache-Control": "no-store"})
+
+
+class InboxReadOutput(InputSerializer):
+    read_at = serializers.DateTimeField()
+
+
+class InboxRead(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+
+    @extend_schema(request=None, responses=InboxReadOutput)
+    def post(self, request: Request, message_id: UUID) -> Response:
+        message = mark_in_app_read(cast(User, request.user), message_id)
+        return Response(
+            InboxReadOutput({"read_at": message.read_at}).data,
+            headers={"Cache-Control": "no-store"},
         )

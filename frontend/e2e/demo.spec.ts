@@ -29,6 +29,8 @@ test(`${role} role moves to the portal without placing credentials in its URL`, 
     if (path.endsWith("/children/")) {
       return route.fulfill({ json: [{ id: "demo-child", first_name: "Demo", last_name: "Student" }] });
     }
+    if (path.endsWith("/notify/inbox/")) return route.fulfill({ json: { results: [] } });
+    if (path.endsWith("/notify/inbox/unread-count/")) return route.fulfill({ json: { unread_count: 0 } });
     if (path.endsWith("/methods/")) return route.fulfill({ json: { results: [] } });
     if (path.endsWith("/bills/") || path.endsWith("/payments/")) return route.fulfill({ json: [] });
     return route.fulfill({ json: { balance: 0, attendance: {}, notices: [], exams: [] } });

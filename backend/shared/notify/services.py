@@ -8,7 +8,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from kernel.accounts.models import Membership
+from kernel.accounts.models import Membership, User
 
 from shared.finance.services import checked_paisa
 from shared.notify.adapters import sms_adapter
@@ -21,8 +21,18 @@ from shared.notify.models import (
     Template,
     UserPreference,
 )
+from shared.notify.selectors import sent_in_app_for
 
 MAX_ATTEMPTS = 5
+
+
+@transaction.atomic
+def mark_in_app_read(user: User, message_id: UUID) -> Message:
+    message = sent_in_app_for(user).select_for_update(of=("self",)).get(pk=message_id)
+    if message.read_at is None:
+        message.read_at = timezone.now()
+        message.save()
+    return message
 
 
 def interpolate(text: str, values: dict[str, str]) -> str:

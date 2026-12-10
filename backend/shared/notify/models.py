@@ -35,6 +35,7 @@ class Message(BaseModel):
     key = models.CharField(max_length=128)
     status = models.CharField(max_length=16, default="pending")
     sent_at = models.DateTimeField(null=True)
+    read_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
 
     class Meta(BaseModel.Meta):
