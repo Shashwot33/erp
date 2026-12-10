@@ -148,6 +148,7 @@ class FamilyWalletOutput(InputSerializer):
     enabled = serializers.BooleanField()
     balance_tokens = serializers.CharField()
     topups = TopupOutput(many=True)
+    can_edit_daily_limit = serializers.BooleanField()
 
 
 class FamilyWallet(FamilyView):
@@ -155,17 +156,38 @@ class FamilyWallet(FamilyView):
     def get(self, request: Request, student_id: UUID) -> Response:
         student = self.selected(request, student_id)
         if not wallet_selectors.enabled():
-            return Response({"enabled": False, "balance_tokens": "0", "topups": []})
+            return Response(
+                {
+                    "enabled": False,
+                    "balance_tokens": "0",
+                    "topups": [],
+                    "can_edit_daily_limit": False,
+                }
+            )
         record("read_sensitive", "school_wallet.wallet", student.pk)
         wallet = wallet_selectors.wallet_for(student)
         if wallet is None:
-            return Response({"enabled": True, "balance_tokens": "0", "topups": []})
+            return Response(
+                {
+                    "enabled": True,
+                    "balance_tokens": "0",
+                    "topups": [],
+                    "can_edit_daily_limit": False,
+                }
+            )
         history = TopupOutput(wallet_selectors.recent_topups(wallet), many=True)
         return Response(
             {
                 "enabled": True,
                 "balance_tokens": str(wallet.balance_tokens),
                 "topups": history.data,
+                "can_edit_daily_limit": (
+                    wallet_selectors.spending_limits_enabled()
+                    and student.status == StudentProfile.Status.ACTIVE
+                    and gate_selectors.primary_guardians(
+                        cast(User, request.user), student.pk
+                    ).exists()
+                ),
             }
         )
 

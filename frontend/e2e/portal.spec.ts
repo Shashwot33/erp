@@ -79,6 +79,25 @@ test("shows school invoices beside prepaid purchases for the same month", async 
   await expect(page.getByText(/School store.*Notebook/)).toBeVisible();
 });
 
+test("a guardian can set a daily wallet limit and see the effective cap", async ({ page }) => {
+  await page.route("**/wallet/", (route) => route.fulfill({
+    json: { enabled: true, balance_tokens: "50", topups: [], can_edit_daily_limit: true },
+  }));
+  await page.route("**/wallet/daily-limit/", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ limit_tokens: "30" });
+      return route.fulfill({ json: { limit_tokens: "30", effective_limit_tokens: "20" } });
+    }
+    return route.fulfill({ json: { limit_tokens: null, effective_limit_tokens: "20" } });
+  });
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Wallet", exact: true }).click();
+  await page.getByLabel("Guardian limit in tokens").fill("३०");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Effective daily limit · 20")).toBeVisible();
+});
+
 test("shows published results", async ({ page }) => {
   await signIn(page);
   await page.getByRole("navigation").getByRole("button", { name: "Results" }).click();

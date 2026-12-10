@@ -1,4 +1,9 @@
 {
+  "dailyLimitHeading": "वालेटको दैनिक खर्च",
+  "schoolDailyLimit": "टोकनमा विद्यालयले तोकेको सीमा",
+  "dailyLimitHelp": "सीमा नराख्न खाली छोड्नुहोस्। खरिद रोक्न ० राख्नुहोस्।",
+  "effectiveDailyLimit": "लागू हुने दैनिक सीमा",
+  "noDailyLimit": "सीमा छैन",
   "onboarding_pending": "भर्ना सेटअप बाँकी छ",
   "onboarding_retrying": "भर्ना सेटअप पुनः प्रयास हुनेछ",
   "onboarding_processed": "भर्ना प्रक्रिया चलाइयो",

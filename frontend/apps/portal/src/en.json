@@ -1,4 +1,11 @@
 {
+  "dailyLimitHeading": "Daily wallet spending",
+  "guardianDailyLimit": "Guardian limit in tokens",
+  "dailyLimitHelp": "Leave blank for no guardian cap. Enter 0 to pause purchases.",
+  "effectiveDailyLimit": "Effective daily limit",
+  "noDailyLimit": "No cap",
+  "save": "Save",
+  "saved": "Saved.",
   "staffSignIn": "Staff sign in",
   "todayHeading": "Today",
   "schoolUpdates": "School updates",

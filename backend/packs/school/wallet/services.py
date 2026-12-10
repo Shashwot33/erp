@@ -10,7 +10,7 @@ from shared.finance.services import Posting, checked_paisa, post_journal
 
 from packs.school.students.models import StudentProfile
 from packs.school.wallet.models import Wallet, WalletCard, WalletTransaction
-from packs.school.wallet.selectors import enabled
+from packs.school.wallet.selectors import daily_limit, enabled, spending_limits_enabled, spent_on
 
 SETTINGS_KEY = "school-wallet"
 
@@ -132,6 +132,23 @@ def block_card(student_id: UUID, card_id: UUID) -> None:
 
 
 @transaction.atomic
+def update_daily_limit(wallet_id: UUID, limit: int | None, *, guardian: bool) -> Wallet:
+    wallet = Wallet.objects.select_for_update().get(pk=wallet_id, is_void=False)
+    if limit is not None:
+        checked_paisa(limit)
+    if guardian:
+        if wallet.guardian_daily_limit_tokens == limit:
+            return wallet
+        wallet.guardian_daily_limit_tokens = limit
+    else:
+        if wallet.school_daily_limit_tokens == limit:
+            return wallet
+        wallet.school_daily_limit_tokens = limit
+    wallet.save()
+    return wallet
+
+
+@transaction.atomic
 def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> WalletTransaction:
     if not enabled():
         raise ValidationError(_("The wallet is disabled for this school."))
@@ -149,6 +166,10 @@ def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> Wall
         raise ValidationError(_("The wallet has insufficient tokens."))
     if WalletTransaction.objects.filter(wallet=wallet, idempotency_key=key).exists():
         raise ValidationError(_("That request key has already been used."))
+    day = timezone.localdate()
+    limit = daily_limit(wallet) if spending_limits_enabled() else None
+    if limit is not None and spent_on(wallet, day) + tokens > limit:
+        raise ValidationError(_("This purchase would exceed the daily wallet spending limit."))
     liability = Account.objects.get(
         code=account_code(policy(), "liability_account"), kind=Account.Kind.LIABILITY, is_void=False
     )
@@ -158,7 +179,7 @@ def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> Wall
         [Posting(liability.pk, debit=amount_paisa), Posting(income.pk, credit=amount_paisa)],
         source="school-wallet-pos",
         reference=reference,
-        day=timezone.localdate(),
+        day=day,
     )
     wallet.balance_tokens -= tokens
     row = WalletTransaction.objects.create(

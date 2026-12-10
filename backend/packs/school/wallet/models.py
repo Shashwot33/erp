@@ -13,6 +13,8 @@ class Wallet(BaseModel):
     student = models.OneToOneField(StudentProfile, on_delete=models.PROTECT)
     balance_tokens = models.PositiveBigIntegerField(default=0)
     paisa_per_token = models.PositiveBigIntegerField()
+    school_daily_limit_tokens = models.PositiveBigIntegerField(null=True, blank=True)
+    guardian_daily_limit_tokens = models.PositiveBigIntegerField(null=True, blank=True)
 
     class Meta(BaseModel.Meta):
         constraints = [

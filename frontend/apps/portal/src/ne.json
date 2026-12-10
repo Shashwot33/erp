@@ -1,4 +1,11 @@
 {
+  "dailyLimitHeading": "वालेटको दैनिक खर्च",
+  "guardianDailyLimit": "टोकनमा अभिभावकले तोकेको सीमा",
+  "dailyLimitHelp": "अभिभावकको सीमा नराख्न खाली छोड्नुहोस्। खरिद रोक्न ० राख्नुहोस्।",
+  "effectiveDailyLimit": "लागू हुने दैनिक सीमा",
+  "noDailyLimit": "सीमा छैन",
+  "save": "सुरक्षित गर्नुहोस्",
+  "saved": "सुरक्षित भयो।",
   "staffSignIn": "कर्मचारी लगइन",
   "todayHeading": "आज",
   "schoolUpdates": "विद्यालयका सूचना",

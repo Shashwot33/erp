@@ -1,4 +1,9 @@
 {
+  "dailyLimitHeading": "Daily wallet spending",
+  "schoolDailyLimit": "School limit in tokens",
+  "dailyLimitHelp": "Leave blank for no cap. Enter 0 to pause purchases.",
+  "effectiveDailyLimit": "Effective daily limit",
+  "noDailyLimit": "No cap",
   "onboarding_pending": "Admission setup pending",
   "onboarding_retrying": "Admission setup will retry",
   "onboarding_processed": "Admission event processed",

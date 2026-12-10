@@ -1,11 +1,12 @@
+import { DailyLimitForm } from "@sansar/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { control } from "./controls";
 import type { RequestApi } from "./useSession";
 
-export function WalletCardControls({ student, request }: { student: string; request: RequestApi }) {
-  const { t } = useTranslation();
+export function WalletCardControls({ student, request, canSetLimit }: { student: string; request: RequestApi; canSetLimit?: boolean }) {
+  const { t, i18n } = useTranslation();
   const path = `students/${student}/wallet/cards/`;
   const issue = useMutation({ mutationFn: () => request<{ id: string }>(path, {}) });
   const block = useMutation({
@@ -25,5 +26,14 @@ export function WalletCardControls({ student, request }: { student: string; requ
     </>}
     {block.isSuccess && <p role="status">{t("walletCardBlocked")}</p>}
     {(issue.isError || block.isError) && <p role="alert">{t("requestFailed")}</p>}
+    {canSetLimit && <DailyLimitForm
+      path={`students/${student}/wallet/daily-limit/`} request={request} control={control}
+      format={(amount) => new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN").format(BigInt(amount))}
+      labels={{
+        heading: t("dailyLimitHeading"), limit: t("schoolDailyLimit"), help: t("dailyLimitHelp"),
+        effective: t("effectiveDailyLimit"), unlimited: t("noDailyLimit"), loading: t("loading"),
+        save: t("save"), saved: t("saved"), error: t("requestFailed"),
+      }}
+    />}
   </section>;
 }

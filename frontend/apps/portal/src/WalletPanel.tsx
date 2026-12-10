@@ -1,3 +1,4 @@
+import { DailyLimitForm } from "@sansar/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -6,7 +7,7 @@ import type { RequestApi } from "./session";
 import { WalletStatement } from "./WalletStatement";
 
 type Topup = { id: string; tokens: string; cash_paisa: string; created_at: string };
-type Wallet = { enabled: boolean; balance_tokens: string; topups: Topup[] };
+type Wallet = { enabled: boolean; balance_tokens: string; topups: Topup[]; can_edit_daily_limit?: boolean };
 
 export function WalletPanel({ path, account, request }: {
   path: string;
@@ -35,6 +36,15 @@ export function WalletPanel({ path, account, request }: {
     {wallet.data && !wallet.data.enabled && <p>{t("walletUnavailable")}</p>}
     {wallet.data?.enabled && <>
       <p>{t("walletBalance", { tokens: tokens.format(BigInt(wallet.data.balance_tokens)) })}</p>
+      {wallet.data.can_edit_daily_limit && <DailyLimitForm
+        key={path} path={`${path}wallet/daily-limit/`} request={request}
+        format={(amount) => tokens.format(BigInt(amount))}
+        labels={{
+          heading: t("dailyLimitHeading"), limit: t("guardianDailyLimit"), help: t("dailyLimitHelp"),
+          effective: t("effectiveDailyLimit"), unlimited: t("noDailyLimit"), loading: t("loading"),
+          save: t("save"), saved: t("saved"), error: t("requestFailed"),
+        }}
+      />}
       <h3>{t("walletCashTopups")}</h3>
       {wallet.data.topups.length === 0 && <p>{t("empty")}</p>}
       <ul>{wallet.data.topups.map((row) => {

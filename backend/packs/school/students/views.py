@@ -169,6 +169,7 @@ class StudentRecordOutput(InputSerializer):
     results = RecordExamOutput(many=True)
     history = RecordHistoryOutput(many=True)
     can_manage_wallet_card = serializers.BooleanField()
+    can_manage_wallet_daily_limit = serializers.BooleanField()
     can_print_id = serializers.BooleanField()
     can_view_analytics = serializers.BooleanField()
     onboarding_status = serializers.ChoiceField(
@@ -209,6 +210,9 @@ class StudentRecord(APIView):
             and profile.status == StudentProfile.Status.ACTIVE
             and wallet_selectors.enabled()
             and wallet_selectors.wallet_for(profile) is not None
+        )
+        summary["can_manage_wallet_daily_limit"] = (
+            summary["can_manage_wallet_card"] and wallet_selectors.spending_limits_enabled()
         )
         record("read_sensitive", "school_students.studentprofile", student_id)
         return Response(StudentRecordOutput(summary).data)

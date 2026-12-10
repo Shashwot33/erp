@@ -27,7 +27,9 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
     email = "checkout-outsider@example.test"
     add_member(other, email, role="admin")
     with tenant_scope(other.pk):
+        FeatureFlag.objects.create(code="wallet", enabled=True)
         FeatureFlag.objects.create(code="school-pos", enabled=True)
+        FeatureFlag.objects.create(code="school-wallet-spending-limits", enabled=True)
 
     def client_for(role: str) -> APIClient:
         client = tenant_client(school)
@@ -58,6 +60,7 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
         )
         FeatureFlag.objects.create(code="wallet", enabled=True)
         FeatureFlag.objects.create(code="school-pos", enabled=True)
+        FeatureFlag.objects.create(code="school-wallet-spending-limits", enabled=True)
 
     parent = client_for("parent")
     student_id = parent.get("/api/v1/school/portal/children/").json()[0]["id"]
@@ -84,9 +87,61 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
     outsider = tenant_client(other)
     authenticate(outsider, email)
     assert outsider.post(checkout, payload, format="json").status_code == 404
+    family_limit = f"/api/v1/school/portal/children/{student_id}/wallet/daily-limit/"
+    staff_limit = f"{base}daily-limit/"
+    assert parent.post(staff_limit, {"limit_tokens": 80}, format="json").status_code == 403
+    assert (
+        client_for("student").post(family_limit, {"limit_tokens": 80}, format="json").status_code
+        == 403
+    )
+    assert outsider.get(staff_limit).status_code == 404
+    assert (
+        admin.post(staff_limit, {"limit_tokens": 50}, format="json").json()[
+            "effective_limit_tokens"
+        ]
+        == "50"
+    )
+    assert (
+        parent.post(family_limit, {"limit_tokens": "49"}, format="json").json()[
+            "effective_limit_tokens"
+        ]
+        == "49"
+    )
+    denied = operator.post(checkout, payload, format="json")
+    assert denied.status_code == 400
+    assert "daily wallet spending limit" in str(denied.data)
+    with tenant_scope(school.pk):
+        assert not Purchase.objects.exists()
+        assert Wallet.objects.get(student_id=student_id).balance_tokens == 50
+        item.refresh_from_db()
+        assert item.stock == 3
+    assert (
+        parent.post(family_limit, {"limit_tokens": 70}, format="json").json()[
+            "effective_limit_tokens"
+        ]
+        == "50"
+    )
     response = operator.post(checkout, payload, format="json")
     assert response.status_code == 200, response.content
     assert response.json()["balance_tokens"] == "0"
+    additional_topup = client_for("accountant").post(
+        f"{base}cash-topups/", {"tokens": 25, "idempotency_key": str(uuid4())}, format="json"
+    )
+    assert additional_topup.status_code == 200
+    cumulative_checkout = {
+        **payload,
+        "idempotency_key": str(uuid4()),
+        "items": [{"product_id": str(item.pk), "quantity": 1}],
+    }
+    cumulative_denied = operator.post(checkout, cumulative_checkout, format="json")
+    assert cumulative_denied.status_code == 400
+    assert "daily wallet spending limit" in str(cumulative_denied.data)
+    assert (
+        parent.post(family_limit, {"limit_tokens": 0}, format="json").json()[
+            "effective_limit_tokens"
+        ]
+        == "0"
+    )
     assert operator.post(checkout, payload, format="json").json() == response.json()
     assert (
         operator.post(
@@ -148,8 +203,8 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
     with tenant_scope(school.pk):
         item.refresh_from_db()
         assert item.stock == 1
-        assert Wallet.objects.get(student_id=student_id).balance_tokens == 0
-        assert WalletTransaction.objects.count() == 2
+        assert Wallet.objects.get(student_id=student_id).balance_tokens == 25
+        assert WalletTransaction.objects.count() == 3
         receipt = Purchase.objects.get()
         assert receipt.total_paisa == 5000
         assert receipt.items.get().quantity == 2

@@ -5,3 +5,4 @@ export { AssistantChat, type AssistantAnswer } from "./AssistantChat";
 export { DemoRolePicker } from "./DemoRolePicker";
 export { demoRoles, type StaffDemoRole } from "./demoRoles";
 export { ThemePicker } from "./ThemePicker";
+export { DailyLimitForm } from "./DailyLimitForm";
