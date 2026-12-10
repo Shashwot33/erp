@@ -27,10 +27,10 @@ MAX_ATTEMPTS = 5
 
 
 @transaction.atomic
-def mark_in_app_read(user: User, message_id: UUID) -> Message:
+def set_in_app_read_state(user: User, message_id: UUID, *, read: bool) -> Message:
     message = sent_in_app_for(user).select_for_update(of=("self",)).get(pk=message_id)
-    if message.read_at is None:
-        message.read_at = timezone.now()
+    if read != (message.read_at is not None):
+        message.read_at = timezone.now() if read else None
         message.save()
     return message
 

@@ -13,6 +13,7 @@ from shared.hr.views import (
 from shared.notify.views import (
     Credit,
     InAppInbox,
+    InboxMarkUnread,
     InboxRead,
     InboxReadAll,
     InboxUnreadCount,
@@ -31,6 +32,11 @@ urlpatterns = [
     path("notify/inbox/unread-count/", InboxUnreadCount.as_view(), name="notify-unread-count"),
     path("notify/inbox/read-all/", InboxReadAll.as_view(), name="notify-inbox-read-all"),
     path("notify/inbox/<uuid:message_id>/read/", InboxRead.as_view(), name="notify-inbox-read"),
+    path(
+        "notify/inbox/<uuid:message_id>/unread/",
+        InboxMarkUnread.as_view(),
+        name="notify-inbox-mark-unread",
+    ),
     path("hr/payroll/", GeneratePayslip.as_view(), name="hr-payroll"),
     path("hr/payroll/rules/", PayrollRules.as_view(), name="hr-payroll-rules"),
     path(

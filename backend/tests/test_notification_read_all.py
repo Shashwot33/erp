@@ -122,3 +122,26 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
         assert Message.objects.get(pk=already_read.pk).read_at == earlier
         assert Message.objects.get(pk=pending.pk).read_at is None
         assert Message.objects.get(pk=sent_sms.pk).read_at is None
+
+    student_unread = f"{inbox}{already_read.pk}/unread/"
+    assert tenant_client(school).post(student_unread).status_code == 401
+    assert parent.post(student_unread).status_code == 404
+    assert same_student_other_school.post(student_unread).status_code == 404
+    assert student.post(f"{inbox}{pending.pk}/unread/").status_code == 404
+    assert student.post(f"{inbox}{sent_sms.pk}/unread/").status_code == 404
+    assert student.post(student_unread).status_code == 204
+    assert student.get(count).json() == {"unread_count": 1}
+    result = student.get(unread).json()["results"]
+    assert [(item["id"], item["read_at"]) for item in result] == [(str(already_read.pk), None)]
+    with tenant_scope(school.pk):
+        version = Message.objects.get(pk=already_read.pk).version
+    assert student.post(student_unread).status_code == 204
+    assert student.get(count).json() == {"unread_count": 1}
+    assert parent.get(count).json() == {"unread_count": 0}
+    assert same_student_other_school.get(count).json() == {"unread_count": 1}
+    with tenant_scope(school.pk):
+        assert Message.objects.get(pk=already_read.pk).version == version
+    parent_message = parent.get(inbox).json()["results"][0]["id"]
+    assert parent.post(f"{inbox}{parent_message}/unread/").status_code == 204
+    assert parent.get(count).json() == {"unread_count": 1}
+    assert parent.get(unread).json()["results"][0]["id"] == parent_message

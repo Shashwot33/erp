@@ -7,6 +7,8 @@
   "noUnreadSchoolUpdates": "नपढिएका सूचना छैनन्।",
   "noSchoolUpdates": "विद्यालयका सूचना अहिलेसम्म छैनन्।",
   "markNotificationRead": "पढिएको भनी चिन्ह लगाउनुहोस्",
+  "markNotificationUnread": "नपढिएको भनी चिन्ह लगाउनुहोस्",
+  "notificationMarkUnreadFailed": "यो सूचनालाई नपढिएको भनी चिन्ह लगाउन सकिएन।",
   "markAllNotificationsRead": "सबैलाई पढिएको भनी चिन्ह लगाउनुहोस्",
   "notificationReadAllFailed": "सबै सूचनालाई पढिएको भनी चिन्ह लगाउन सकिएन।",
   "notificationReadFailed": "यो सूचनालाई पढिएको भनी चिन्ह लगाउन सकिएन।",

@@ -19,3 +19,5 @@ Each delivered in-app message has a read timestamp scoped to its recipient and t
 Mark all as read applies to every delivered in-app notification in the current recipient's tenant, including older pages. It preserves existing read timestamps and refreshes the inbox and unread count from the server after the request succeeds.
 
 School Updates defaults to All. The Unread filter applies to the recipient's delivered notifications before pagination, so older unread updates are included. Each filter starts on the first page when selected and uses its own cached results.
+
+Recipients can mark a read notification unread from All. This clears its read timestamp so it returns to Unread and counts again. Repeating the action leaves the notification unread, and reopening an authorized homework review marks it read again.

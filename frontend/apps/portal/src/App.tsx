@@ -9,7 +9,7 @@ import { BusPanel } from "./BusPanel";
 import { ApiError, cachedRead, rpc, type Account, type Tokens } from "./api";
 import { NotificationPreferences } from "./NotificationPreferences";
 import { HomeworkSubmission, PublishedHomeworkReview } from "./HomeworkSubmission";
-import { SchoolUpdates, UnreadNotifications, useMarkNotificationRead } from "./Inbox";
+import { SchoolUpdates, UnreadNotifications, useSetNotificationRead } from "./Inbox";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
 import { WalletPanel } from "./WalletPanel";
@@ -242,7 +242,7 @@ function NotifiedHomeworkReview({ id, account, request }: { id: string; account:
     }>(`${base}homework/reviews/notifications/${id}/`),
     retry: false, gcTime: 0, refetchOnMount: "always",
   });
-  const { mutate: markRead, isError: readFailed } = useMarkNotificationRead(account, request);
+  const { mutate: markRead, isError: readFailed } = useSetNotificationRead(account, request);
   useEffect(() => {
     if (review.isSuccess) markRead(id);
   }, [id, markRead, review.isSuccess]);

@@ -14,10 +14,10 @@ type InboxPage = {
   results: { id: string; subject: string; body: string; template_code?: string; read_at?: string | null }[];
 };
 
-export function useMarkNotificationRead(account: Account, request: RequestApi) {
+export function useSetNotificationRead(account: Account, request: RequestApi, read = true) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => request<{ read_at: string }>(`${inboxPath}${id}/read/`, {}),
+    mutationFn: (id: string) => request(`${inboxPath}${id}/${read ? "read" : "unread"}/`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
 }
@@ -57,13 +57,14 @@ export function SchoolUpdates({ account, request, openReview }: {
     networkMode: "always",
     retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
   });
-  const markRead = useMarkNotificationRead(account, request);
+  const markRead = useSetNotificationRead(account, request);
+  const markUnread = useSetNotificationRead(account, request, false);
   const unread = useUnreadNotifications(account, request);
   const markAllRead = useMutation({
     mutationFn: () => request<void>(`${inboxPath}read-all/`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
-  const saving = markRead.isPending || markAllRead.isPending;
+  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   const resetUnreadPage = () => {
@@ -87,6 +88,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     {updates && !messages.length &&
       <p>{t(filter === "unread" ? "noUnreadSchoolUpdates" : "noSchoolUpdates")}</p>}
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
+    {markUnread.isError && <p role="alert" className="error">{t("notificationMarkUnreadFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
       {message.template_code === "homework-review-shared"
@@ -96,6 +98,10 @@ export function SchoolUpdates({ account, request, openReview }: {
         : message.subject && <strong>{message.subject}</strong>}
       {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
       <p>{message.body}</p>
+      {message.read_at != null &&
+        <button type="button" disabled={saving || inbox.data?.offline} onClick={() => markUnread.mutate(message.id)}>
+          {t("markNotificationUnread")}
+        </button>}
       {message.read_at === null && message.template_code !== "homework-review-shared" &&
         <button type="button" disabled={saving}
           onClick={() => markRead.mutate(message.id, { onSuccess: resetUnreadPage })}>

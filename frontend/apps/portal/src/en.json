@@ -7,6 +7,8 @@
   "noUnreadSchoolUpdates": "No unread notifications.",
   "noSchoolUpdates": "No school updates yet.",
   "markNotificationRead": "Mark as read",
+  "markNotificationUnread": "Mark as unread",
+  "notificationMarkUnreadFailed": "Could not mark this notification as unread.",
   "markAllNotificationsRead": "Mark all as read",
   "notificationReadAllFailed": "Could not mark all notifications as read.",
   "notificationReadFailed": "Could not mark this notification as read.",
