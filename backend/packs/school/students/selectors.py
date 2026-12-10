@@ -33,6 +33,7 @@ def active_guardian_accounts(student_id: UUID) -> list[UUID]:
             pk=student_id,
             is_void=False,
             guardians__is_void=False,
+            guardians__relation__is_void=False,
             guardians__account__is_active=True,
         )
         .values_list("guardians__account_id", flat=True)

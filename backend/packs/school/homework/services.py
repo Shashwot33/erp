@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from kernel.accounts.models import User
 from kernel.files.services import FILE_LIMIT, upload
+from shared.notify.models import Channel, Template
+from shared.notify.services import enqueue_in_app
 
 from packs.school.homework.models import Homework, Submission
 from packs.school.homework.selectors import (
@@ -20,6 +22,7 @@ from packs.school.homework.selectors import (
     submissions_for,
 )
 from packs.school.students.models import Enrollment, StudentProfile
+from packs.school.students.selectors import active_guardian_accounts
 
 
 @transaction.atomic
@@ -134,4 +137,33 @@ def publish_submission_review(
     row.feedback = feedback
     row.reviewed_at = timezone.now()
     row.save()
+    notify_review_shared(row)
     return row
+
+
+def notify_review_shared(row: Submission) -> None:
+    recipients = set(active_guardian_accounts(row.student_id))
+    if row.student.account_id is not None:
+        recipients.add(row.student.account_id)
+    if not recipients:
+        return
+    code = "homework-review-shared"
+    Template.objects.get_or_create(
+        code=code,
+        channel=Channel.IN_APP,
+        language="en",
+        defaults={
+            "subject": "Homework reviewed / गृहकार्यको मूल्याङ्कन भयो",
+            "body": (
+                "Your teacher shared marks and feedback. Open Homework to view them.\n"
+                "शिक्षकले प्राप्ताङ्क र प्रतिक्रिया साझा गर्नुभएको छ। हेर्न गृहकार्य खोल्नुहोस्।"
+            ),
+        },
+    )
+    for recipient in sorted(recipients):
+        enqueue_in_app(
+            code,
+            key=f"{code}:{row.pk}:{row.version}:{recipient}",
+            user_id=recipient,
+            values={},
+        )

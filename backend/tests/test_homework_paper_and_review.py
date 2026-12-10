@@ -1,8 +1,9 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from kernel.audit.models import AuditEvent
 from kernel.tenancy.context import tenant_scope
@@ -10,6 +11,8 @@ from kernel.tenancy.models import Tenant
 from packs.school.homework.models import Homework, Submission
 from packs.school.pilot.demo import demo_user
 from rest_framework.test import APIClient
+from shared.notify.models import Message
+from shared.notify.tasks import deliver_message
 from test_kernel import add_member, authenticate, tenant_client
 
 
@@ -71,6 +74,9 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         == 400
     )
     assert parent.get(family).json()[0]["marks"] is None
+    inbox = "/api/v1/notify/inbox/"
+    assert not student.get(inbox).json()["results"]
+    assert not parent.get(inbox).json()["results"]
 
     review = f"{base}teacher/homework/{homework_id}/submissions/{submission['id']}/review/"
     grade = {
@@ -88,10 +94,21 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         authenticate(other_teacher, email)
         assert other_teacher.post(review, grade, format="json").status_code == 404
     assert teacher.post(review, {**grade, "marks": "11"}, format="json").status_code == 400
-    shared = teacher.post(review, grade, format="json")
-    assert shared.status_code == 200, shared.content
-    assert teacher.post(review, grade, format="json").json()["version"] == shared.json()["version"]
-    assert teacher.post(review, {**grade, "marks": "9"}, format="json").status_code == 400
+    with (
+        patch.object(
+            deliver_message,
+            "apply_async",
+            side_effect=lambda *, args, countdown: deliver_message.run(*args),
+        ) as dispatch,
+        TestCase.captureOnCommitCallbacks(execute=True),
+    ):
+        shared = teacher.post(review, grade, format="json")
+        assert shared.status_code == 200, shared.content
+        assert (
+            teacher.post(review, grade, format="json").json()["version"] == shared.json()["version"]
+        )
+        assert teacher.post(review, {**grade, "marks": "9"}, format="json").status_code == 400
+    assert dispatch.call_count == 2
     for viewer in (student, parent):
         row = viewer.get(family).json()[0]
         assert (row["marks"], row["max_marks"], row["feedback"]) == (
@@ -100,9 +117,18 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
             "Show your working.",
         )
         assert row["reviewed_at"] is not None
+        messages = viewer.get(inbox).json()["results"]
+        assert len(messages) == 1
+        assert "Homework reviewed" in messages[0]["subject"]
+        assert "Open Homework" in messages[0]["body"]
+        assert grade["feedback"] not in messages[0]["body"]
+    assert not teacher.get(inbox).json()["results"]
     unlinked_parent = tenant_client(school)
     authenticate(unlinked_parent, "unlinked-parent@example.test")
     assert unlinked_parent.get(family).status_code == 404
+    assert not unlinked_parent.get(inbox).json()["results"]
+    with tenant_scope(other.pk):
+        assert not Message.objects.exists()
     with tenant_scope(school.pk):
         assert Submission.objects.count() == 1
         assert AuditEvent.objects.filter(

@@ -5,3 +5,7 @@
 Paper hand-ins use the existing homework submission record. The assigned teacher selects an eligible student and enters the actual receipt date in AD. Existing late-submission rules apply. An online submission and a paper submission cannot replace each other.
 
 Teachers explicitly share marks and feedback. Marks support two decimal places, and changes require the latest submission version. Linked guardians and the student see the shared review in Homework. The existing tenant and student access rules apply.
+
+## Review notifications
+
+Each newly published review version queues one in-app message for the student account and each active linked guardian account in the same tenant. An identical retry leaves the inbox unchanged. Messages appear in the Family Portal overview after the notification worker delivers them. They direct recipients to Homework, where access to the marks and feedback is checked.
