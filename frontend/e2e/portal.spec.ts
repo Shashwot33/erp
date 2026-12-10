@@ -58,6 +58,27 @@ test("shows outstanding fees in NPR", async ({ page }) => {
   await expect(page.getByText(/INV-1.*Rs\. 1,25,000\.00/)).toBeVisible();
 });
 
+test("shows school invoices beside prepaid purchases for the same month", async ({ page }) => {
+  await page.route("**/wallet/", (route) => route.fulfill({
+    json: { enabled: true, balance_tokens: "50", topups: [] },
+  }));
+  await page.route("**/wallet/statement/", (route) => route.fulfill({
+    json: {
+      month_bs: "2083-08", starts_on: "2026-11-17", ends_before: "2026-12-16", total_paisa: "5000",
+      invoices: [{
+        number: "INV-1", issued_on: "2026-12-09", total_paisa: "100000", paid_paisa: "3000", due_paisa: "97000",
+        lines: [{ item: "Tuition", quantity: 1, unit_price_paisa: "100000", discount_paisa: "0", tax_paisa: "0", total_paisa: "100000" }],
+      }],
+      lines: [{ date: "2026-12-09", shop: "School store", item: "Notebook", quantity: 2, unit_price_paisa: "2500", total_paisa: "5000" }],
+    },
+  }));
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Wallet", exact: true }).click();
+  await expect(page.getByText("INV-1")).toBeVisible();
+  await expect(page.getByText(/Due Rs\. 970\.00/)).toBeVisible();
+  await expect(page.getByText(/School store.*Notebook/)).toBeVisible();
+});
+
 test("shows published results", async ({ page }) => {
   await signIn(page);
   await page.getByRole("navigation").getByRole("button", { name: "Results" }).click();

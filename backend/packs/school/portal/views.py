@@ -32,7 +32,7 @@ from packs.school.exams.exports import result_asset_key
 from packs.school.exams.models import MarksheetTemplate
 from packs.school.exams.tasks import generate_marksheet
 from packs.school.exams.views import ResultOutput
-from packs.school.fees.selectors import due_bills
+from packs.school.fees.selectors import due_bills, monthly_fee_details
 from packs.school.fees.services import start_checkout
 from packs.school.fees.views import BillOutput, CheckoutInput, CheckoutOutput
 from packs.school.gate import selectors as gate_selectors
@@ -183,12 +183,31 @@ class WalletStatementLineOutput(InputSerializer):
     total_paisa = serializers.CharField()
 
 
+class PostedFeeLineOutput(InputSerializer):
+    item = serializers.CharField()
+    quantity = serializers.IntegerField()
+    unit_price_paisa = serializers.CharField()
+    discount_paisa = serializers.CharField()
+    tax_paisa = serializers.CharField()
+    total_paisa = serializers.CharField()
+
+
+class PostedFeeOutput(InputSerializer):
+    number = serializers.CharField()
+    issued_on = serializers.DateField()
+    total_paisa = serializers.CharField()
+    paid_paisa = serializers.CharField()
+    due_paisa = serializers.CharField()
+    lines = PostedFeeLineOutput(many=True)
+
+
 class WalletStatementOutput(InputSerializer):
     month_bs = serializers.CharField()
     starts_on = serializers.DateField()
     ends_before = serializers.DateField()
     total_paisa = serializers.CharField()
     lines = WalletStatementLineOutput(many=True)
+    invoices = PostedFeeOutput(many=True)
 
 
 class WalletStatementBase(FamilyView):
@@ -211,7 +230,9 @@ class WalletStatementBase(FamilyView):
 class WalletStatementView(WalletStatementBase):
     @extend_schema(parameters=[WalletStatementFilter], responses=WalletStatementOutput)
     def get(self, request: Request, student_id: UUID) -> Response:
-        return Response(WalletStatementOutput(dict(self.statement(request, student_id))).data)
+        statement = self.statement(request, student_id)
+        invoices = monthly_fee_details(student_id, statement["starts_on"], statement["ends_before"])
+        return Response(WalletStatementOutput({**statement, "invoices": invoices}).data)
 
 
 class WalletStatementCsv(WalletStatementBase):

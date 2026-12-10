@@ -1,10 +1,86 @@
 from datetime import date
-from typing import Any
+from typing import Any, TypedDict
 from uuid import UUID
 
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Prefetch, Q, QuerySet, Sum
 
-from shared.finance.models import Account, EmiPlan, Invoice, JournalEntry, JournalLine, Payment
+from shared.finance.models import (
+    Account,
+    EmiPlan,
+    Invoice,
+    InvoiceLine,
+    JournalEntry,
+    JournalLine,
+    Payment,
+)
+
+
+class PostedInvoiceLine(TypedDict):
+    item: str
+    quantity: int
+    unit_price_paisa: str
+    discount_paisa: str
+    tax_paisa: str
+    total_paisa: str
+
+
+class PostedInvoice(TypedDict):
+    number: str
+    issued_on: date
+    total_paisa: str
+    paid_paisa: str
+    due_paisa: str
+    lines: list[PostedInvoiceLine]
+
+
+def posted_invoice_details(
+    invoice_ids: QuerySet[Any], start: date, end: date
+) -> list[PostedInvoice]:
+    invoices = (
+        Invoice.objects.filter(
+            pk__in=invoice_ids,
+            is_void=False,
+            status__in=[Invoice.Status.ISSUED, Invoice.Status.PARTIAL, Invoice.Status.PAID],
+            issued_on__gte=start,
+            issued_on__lt=end,
+        )
+        .annotate(paid_amount=Sum("allocations__amount", filter=Q(allocations__is_void=False)))
+        .prefetch_related(
+            Prefetch(
+                "lines",
+                queryset=InvoiceLine.objects.filter(is_void=False).order_by("created_at", "pk"),
+            )
+        )
+        .order_by("issued_on", "number", "pk")
+    )
+    result: list[PostedInvoice] = []
+    for invoice in invoices:
+        if invoice.issued_on is None or invoice.number is None:
+            continue
+        paid = invoice.paid_amount or 0
+        result.append(
+            {
+                "number": invoice.number,
+                "issued_on": invoice.issued_on,
+                "total_paisa": str(invoice.total),
+                "paid_paisa": str(paid),
+                "due_paisa": str(invoice.total - paid),
+                "lines": [
+                    {
+                        "item": line.description,
+                        "quantity": line.quantity,
+                        "unit_price_paisa": str(line.unit_price),
+                        "discount_paisa": str(line.discount),
+                        "tax_paisa": str(line.tax),
+                        "total_paisa": str(
+                            line.quantity * line.unit_price - line.discount + line.tax
+                        ),
+                    }
+                    for line in invoice.lines.all()
+                ],
+            }
+        )
+    return result
 
 
 def day_book(start: date, end: date) -> QuerySet[JournalEntry]:

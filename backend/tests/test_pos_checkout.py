@@ -7,12 +7,14 @@ from django.utils import timezone
 from kernel.accounts.models import Membership
 from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import FeatureFlag, Tenant, TenantSetting
+from packs.school.fees.models import FeeBill
 from packs.school.pilot.demo import demo_user
 from packs.school.shop.models import Purchase
 from packs.school.shop.services import add_product, open_shop
 from packs.school.wallet.models import Wallet, WalletTransaction
 from rest_framework.test import APIClient
-from shared.finance.models import Account
+from shared.finance.models import Account, PaymentMethod
+from shared.finance.services import Allocation, record_payment
 from test_kernel import add_member, authenticate, tenant_client
 
 
@@ -104,11 +106,31 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
     assert operator.post(checkout, second, format="json").status_code == 404
     assert operator.post(checkout, payload, format="json").json() == response.json()
 
+    with tenant_scope(school.pk):
+        invoice = FeeBill.objects.get(assignment__student_id=student_id).invoice
+        method = PaymentMethod.objects.create(
+            label="Statement cash",
+            kind=PaymentMethod.Kind.CASH,
+            asset_account=Account.objects.get(code="pos-cash"),
+        )
+        record_payment(
+            customer_id=invoice.customer_id,
+            method_id=method.pk,
+            amount=3000,
+            key="statement-partial",
+            allocations=[Allocation(invoice.pk, 3000)],
+        )
     statement_url = f"/api/v1/school/portal/children/{student_id}/wallet/statement/"
     statement = parent.get(statement_url)
     assert statement.status_code == 200, statement.content
     data = statement.json()
     assert data["total_paisa"] == "5000"
+    assert len(data["invoices"]) == 1
+    invoice_summary = data["invoices"][0]
+    assert invoice_summary["total_paisa"] == "100000"
+    assert invoice_summary["paid_paisa"] == "3000"
+    assert invoice_summary["due_paisa"] == "97000"
+    assert invoice_summary["lines"][0]["item"] == "EXAMPLE tuition"
     assert data["lines"] == [
         {
             "date": timezone.localdate().isoformat(),
@@ -120,6 +142,7 @@ def test_checkout_replay_atomic_posting_stock_and_card_block() -> None:
         }
     ]
     assert parent.get(statement_url, {"date": data["ends_before"]}).json()["lines"] == []
+    assert parent.get(statement_url, {"date": data["ends_before"]}).json()["invoices"] == []
     assert b"Lunch,Notebook,2,2500,5000" in parent.get(f"{statement_url}export/").content
     assert operator.get(statement_url).status_code == 403
     with tenant_scope(school.pk):
