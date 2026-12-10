@@ -1,5 +1,11 @@
 {
   "staffSignIn": "Staff sign in",
+  "todayHeading": "Today",
+  "schoolUpdates": "School updates",
+  "todayAttendance": "Attendance: {{status}}",
+  "attendancePending": "Pending",
+  "todayArrival": "Gate arrival: {{time}}",
+  "todayHomework": "Homework due today: {{amount}}",
   "product": "ShikshaOS",
   "portal": "Family portal",
   "signIn": "Parent sign in",

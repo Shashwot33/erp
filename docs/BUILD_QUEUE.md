@@ -2,6 +2,23 @@
 
 Order matters. Each item lists Goal, Build, Rules, Acceptance. "Fake adapter" means an in-memory or file based test double with the same interface.
 
+## ShikshaOS One architecture acceptance gates
+
+The second Architecture and Flow PDF defines the release sequence. Keep the Q-series items below as the implementation backlog and track product acceptance against these gates.
+
+| Gate | Acceptance |
+| --- | --- |
+| P0 Consolidate | Build the full stack from a fresh checkout of the consolidated default branch and verify CI. |
+| P1 Platform | Every required role opens its workspace by URL and can refresh it. The single app supports staff sign-in, family OTP, device separation and a generated versioned API client. |
+| P2 Student journey | Create a student once. Verify ID, configured mailbox, wallet card, fee setup, classroom access, reviewed transport proposal, guardian welcome and the family Today workspace. |
+| P3 Money | Reconcile a simulated month to the paisa across purchases, wallet, named invoice lines, payments and ledger. Verify credit, merchant callbacks, statements and reminder fallback. |
+| P4 Classroom | A teacher assigns homework and the student submits it online or offline. Verify marking, teacher review, parent visibility and fast roll call. |
+| P5 Presence and safety | Verify device ingest, arrival, attendance, tracked bus and approved camera access. Staff overrides are audited and biometric use requires recorded consent. |
+| P6 Intelligence | Verify attendance, collection and learning metrics on seeded data. Verify explainable risk and teacher approval of AI drafts. |
+| P7 Apps and launch | Produce signed mobile and desktop builds, complete load and security checks, and record four weeks of acceptance at a real pilot school. |
+
+Track provider credentials, school-owned policies, signing access and the pilot in [blockers.md](blockers.md).
+
 ## Q00 Baseline and green checks
 Goal: a trustworthy starting point.
 Build: run every check from AGENTS.md rule 3 on codex/shikshaos-assistant. Fix every failing test, lint, type and OpenAPI warning without changing behavior. Confirm Accountant, Teacher, Parent, Principal, Coordinator, Nurse, Gate Operator and Canteen Vendor roles actually receive grants through role_defaults registered by each app. Add a test that fails if any registered permission code is granted to no role, and a test that every endpoint has a permission class. Write docs/status-report.md with real counts.

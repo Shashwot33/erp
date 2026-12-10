@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, TypedDict
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
@@ -8,7 +8,15 @@ from django.utils.translation import gettext as _
 
 from kernel.files.models import FileAsset
 from kernel.people.ids import next_identifier, seed_person_format
-from kernel.people.models import Person, PersonContact, PersonRole
+from kernel.people.models import District, Person, PersonAddress, PersonContact, PersonRole
+
+
+class AddressDetails(TypedDict):
+    district_id: int
+    palika: str
+    ward: int
+    tole: str
+
 
 PERSON_FIELDS = frozenset(
     {
@@ -69,6 +77,13 @@ def add_contact(person_id: UUID, *, phone: str, email: str, whatsapp: bool) -> P
     if not phone and not email or whatsapp and not phone:
         raise ValidationError(_("Enter a phone or email. WhatsApp requires a phone."))
     return PersonContact.objects.create(person=person, phone=phone, email=email, whatsapp=whatsapp)
+
+
+@transaction.atomic
+def add_address(person_id: UUID, address: AddressDetails) -> None:
+    if not District.objects.filter(pk=address["district_id"]).exists():
+        raise ValidationError(_("Choose an available district."))
+    PersonAddress.objects.create(person_id=person_id, **address)
 
 
 @transaction.atomic

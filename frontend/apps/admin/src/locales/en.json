@@ -1,4 +1,12 @@
 {
+  "onboarding_pending": "Admission setup pending",
+  "onboarding_retrying": "Admission setup will retry",
+  "onboarding_processed": "Admission event processed",
+  "transportProposal": "Proposed bus {{bus}} · Stop {{stop}}",
+  "admissionAddress": "Student address",
+  "admissionDistrict": "District",
+  "admissionMunicipality": "Municipality",
+  "admissionWard": "Ward",
   "product": "Sansar ERP",
   "workspace": "School administration",
   "language": "Language",

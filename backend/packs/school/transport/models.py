@@ -22,6 +22,12 @@ class Rider(BaseModel):
     stop = models.CharField(max_length=120)
 
 
+class RiderProposal(BaseModel):
+    student = models.OneToOneField(StudentProfile, on_delete=models.PROTECT)
+    bus = models.ForeignKey(Bus, on_delete=models.PROTECT)
+    stop = models.CharField(max_length=120)
+
+
 class Trip(BaseModel):
     bus = models.ForeignKey(Bus, on_delete=models.PROTECT)
     started_at = models.DateTimeField()

@@ -5,6 +5,7 @@ from uuid import UUID
 
 class EventKind(StrEnum):
     GATE_SCANNED = "gate.scanned"
+    STUDENT_ADMITTED = "student.admitted"
 
 
 @dataclass(frozen=True)

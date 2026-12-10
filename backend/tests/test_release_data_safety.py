@@ -16,6 +16,7 @@ def test_recent_school_tables_enforce_postgresql_rls() -> None:
         "school_shop_purchaseline",
         "school_transport_bus",
         "school_transport_rider",
+        "school_transport_riderproposal",
         "school_transport_trip",
         "school_cctv_camera",
         "school_gate_biometricconsent",

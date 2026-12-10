@@ -93,6 +93,22 @@ def enqueue(
     return message
 
 
+def enqueue_in_app(code: str, *, key: str, user_id: UUID, values: dict[str, str]) -> None:
+    if not Membership.objects.filter(user_id=user_id, is_void=False, user__is_active=True).exists():
+        return
+    if UserPreference.objects.filter(
+        user_id=user_id, channel=Channel.IN_APP, enabled=False, is_void=False
+    ).exists():
+        return
+    template = (
+        Template.objects.filter(code=code, channel=Channel.IN_APP, is_void=False)
+        .order_by("language")
+        .first()
+    )
+    if template is not None:
+        enqueue(template, key=key, destination="", values=values, user_id=user_id)
+
+
 def enqueue_bulk(
     template: Template,
     recipients: list[dict[str, str]],

@@ -1,4 +1,12 @@
 {
+  "onboarding_pending": "भर्ना सेटअप बाँकी छ",
+  "onboarding_retrying": "भर्ना सेटअप पुनः प्रयास हुनेछ",
+  "onboarding_processed": "भर्ना प्रक्रिया चलाइयो",
+  "transportProposal": "प्रस्तावित बस {{bus}} · स्टप {{stop}}",
+  "admissionAddress": "विद्यार्थीको ठेगाना",
+  "admissionDistrict": "जिल्ला",
+  "admissionMunicipality": "पालिका",
+  "admissionWard": "वडा",
   "product": "संसार ईआरपी",
   "workspace": "विद्यालय प्रशासन",
   "language": "भाषा",

@@ -1,5 +1,11 @@
 {
   "staffSignIn": "कर्मचारी लगइन",
+  "todayHeading": "आज",
+  "schoolUpdates": "विद्यालयका सूचना",
+  "todayAttendance": "हाजिरी: {{status}}",
+  "attendancePending": "बाँकी",
+  "todayArrival": "गेटमा आगमन: {{time}}",
+  "todayHomework": "आज बुझाउनुपर्ने गृहकार्य: {{amount}}",
   "product": "शिक्षा ओएस",
   "portal": "परिवार पोर्टल",
   "signIn": "अभिभावक लगइन",

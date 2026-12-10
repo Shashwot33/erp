@@ -28,6 +28,7 @@ def test_gate_scan_publishes_atomically_and_worker_projects_once() -> None:
     call_command("seed_demo_school")
     school = Tenant.objects.get(slug="demo-school")
     other = Tenant.objects.create(slug="outbox-other", name="Other")
+    drain_outbox(str(school.pk))
     with tenant_scope(school.pk):
         FeatureFlag.objects.update_or_create(code=SETTING, defaults={"enabled": True})
         TenantSetting.objects.update_or_create(key=SETTING, defaults={"value": {"cutoff": "08:30"}})
@@ -41,7 +42,7 @@ def test_gate_scan_publishes_atomically_and_worker_projects_once() -> None:
             scan_card(card.pk, "in", request_id)
             raise RuntimeError("rollback")
         assert not GateScan.objects.filter(request_id=request_id).exists()
-        assert not OutboxEvent.objects.exists()
+        assert not OutboxEvent.objects.filter(kind=EventKind.GATE_SCANNED).exists()
 
         scan = scan_card(card.pk, "in", request_id)
         assert scan_card(card.pk, "in", request_id).pk == scan.pk

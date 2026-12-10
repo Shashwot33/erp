@@ -82,7 +82,7 @@ function YearSetup({ request }: { request: RequestApi }) {
   );
 }
 
-function AdmissionPipeline({ request }: { request: RequestApi }) {
+function AdmissionPipeline({ request, rootRequest }: { request: RequestApi; rootRequest: RequestApi }) {
   const { t } = useTranslation();
   const cache = useQueryClient();
   const [selected, setSelected] = useState<Inquiry | null>(null);
@@ -90,6 +90,12 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
   const years = useQuery({ queryKey: ["school", "academic-years/"], queryFn: () => request<Page<Named>>("academic-years/"), retry: false });
   const sections = useQuery({ queryKey: ["school", "sections/"], queryFn: () => request<Page<Section>>("sections/"), retry: false });
   const forms = useQuery({ queryKey: ["school", "application-forms/"], queryFn: () => request<Page<Named>>("application-forms/"), retry: false });
+  const districts = useQuery({
+    queryKey: ["people", "districts"],
+    queryFn: () => rootRequest<{ id: number; name: string }[]>("people/districts/"),
+    enabled: selected?.stage === "accepted",
+    retry: false,
+  });
   const save = useMutation({
     mutationFn: ({ path, values }: { path: string; values?: object }) => request(path, values, "POST"),
     onSuccess: () => { setSelected(null); void cache.invalidateQueries({ queryKey: ["school"] }); },
@@ -156,8 +162,10 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
           {selected.stage === "accepted" && selected.application_id && (
             <form className="mt-3 grid gap-3" onSubmit={(event) => {
               const values = formValues(event);
-              const guardian = values.email || values.phone ? values : undefined;
-              save.mutate({ path: `applications/${selected.application_id}/admit/`, values: guardian ? { guardian } : {} });
+              const { first_name, last_name, email, phone, district_id, palika, ward } = values;
+              const guardian = email || phone ? { first_name, last_name, email, phone } : undefined;
+              const address = district_id || palika || ward ? { district_id: Number(district_id), palika, ward: Number(ward) } : undefined;
+              save.mutate({ path: `applications/${selected.application_id}/admit/`, values: { guardian, address } });
             }}>
               <fieldset className="grid gap-2 md:grid-cols-2">
                 <legend>{t("guardians")}</legend>
@@ -166,6 +174,17 @@ function AdmissionPipeline({ request }: { request: RequestApi }) {
                 <label>{t("email")}<input name="email" className={control} type="email" /></label>
                 <label>{t("phone")}<input name="phone" className={control} type="tel" maxLength={16} /></label>
               </fieldset>
+              {districts.data?.length ? <fieldset className="grid gap-2 md:grid-cols-3">
+                <legend>{t("admissionAddress")}</legend>
+                <label>{t("admissionDistrict")}
+                  <select name="district_id" className={control}>
+                    <option value="">{t("unspecified")}</option>
+                    {districts.data.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}
+                  </select>
+                </label>
+                <label>{t("admissionMunicipality")}<input name="palika" className={control} maxLength={150} /></label>
+                <label>{t("admissionWard")}<input name="ward" className={control} type="number" min="1" max="32767" /></label>
+              </fieldset> : null}
               <button className={action} disabled={save.isPending}>{t("admit")}</button>
             </form>
           )}
@@ -287,7 +306,7 @@ export function School({
         ))}
       </nav>
       {page === "students" && <Students request={schoolRequest} rootRequest={request} download={download} />}
-      {page === "admissions" && <AdmissionPipeline request={schoolRequest} />}
+      {page === "admissions" && <AdmissionPipeline request={schoolRequest} rootRequest={request} />}
       {page === "academicSetup" && <YearSetup request={schoolRequest} />}
       {page === "attendance" && <AttendanceBoard request={request} />}
       {page === "fees" && (

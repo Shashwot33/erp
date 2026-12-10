@@ -19,7 +19,13 @@ test.beforeEach(async ({ page }) => {
     if (path.endsWith("/auth/otp/verify/")) return route.fulfill({ json: { access: "test-token", refresh: "test-refresh" } });
     if (path.endsWith("/children/")) return route.fulfill({ json: [student] });
     if (path.endsWith("/dashboard/")) return route.fulfill({
-      json: { balance: 12500000, attendance: { present: 19 }, notices: [], exams: [] },
+      json: {
+        balance: 12500000, attendance: { present: 19 }, notices: [], exams: [],
+        today: { attendance: "present", arrival: "2026-12-10T02:07:00Z", homework_due: 2 },
+      },
+    });
+    if (path.endsWith("/notify/inbox/")) return route.fulfill({
+      json: { results: [{ id: "welcome", subject: "Welcome", body: "Your school account is ready." }] },
     });
     if (path.endsWith("/assistant/ask/")) {
       expect(route.request().postDataJSON()).toMatchObject({ student_id: student.id, surface: "family" });
@@ -42,6 +48,8 @@ test("signs in with SMS and shows the linked student", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("option", { name: "Maya Shah" })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "This month’s attendance" })).toBeVisible();
+  await expect(page.getByText("Homework due today: 2")).toBeVisible();
+  await expect(page.getByText("Your school account is ready.")).toBeVisible();
 });
 
 test("shows outstanding fees in NPR", async ({ page }) => {

@@ -1,3 +1,4 @@
+from datetime import datetime, time
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,8 @@ from packs.school.academics.models import TeacherAssignment
 from packs.school.attendance.models import AttendanceRecord
 from packs.school.exams.models import ExamSubject, Result
 from packs.school.fees.selectors import due_bills
+from packs.school.gate.selectors import enabled as gate_feature_enabled
+from packs.school.gate.selectors import first_arrivals
 from packs.school.homework.models import Homework
 from packs.school.notices.models import Notice
 from packs.school.portal.models import Thread
@@ -152,7 +155,17 @@ def dashboard(student: StudentProfile) -> dict[str, Any]:
     counts = month_attendance(enrollment)
     notices: list[dict[str, Any]] = []
     exams: list[dict[str, Any]] = []
+    attendance_today = None
+    homework_due = 0
     if enrollment:
+        attendance_today = (
+            AttendanceRecord.objects.filter(
+                enrollment=enrollment, day=today, period="", is_void=False
+            )
+            .values_list("status", flat=True)
+            .first()
+        )
+        homework_due = homework_for(enrollment).filter(due_on=today).count()
         notices = [
             dict(row)
             for row in notices_for(enrollment).values("id", "title", "body", "published_on")[:5]
@@ -169,10 +182,18 @@ def dashboard(student: StudentProfile) -> dict[str, Any]:
             .order_by("exam_date", "starts_at")
             .values("subject__name", "exam_date", "starts_at")[:8]
         ]
+    now = timezone.now()
+    start = timezone.make_aware(datetime.combine(today, time.min))
+    arrival = (
+        first_arrivals(start, now, now, student.pk).get(student.pk)
+        if gate_feature_enabled("school-gate-attendance")
+        else None
+    )
     return {
         "balance": due,
         "attendance": counts,
         "notices": notices,
         "exams": exams,
         "enrollment_id": enrollment.pk if enrollment else None,
+        "today": {"attendance": attendance_today, "arrival": arrival, "homework_due": homework_due},
     }

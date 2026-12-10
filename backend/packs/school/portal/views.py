@@ -253,12 +253,19 @@ class Children(FamilyView):
         return Response(StudentOutput(students, many=True).data)
 
 
+class TodayOutput(InputSerializer):
+    attendance = serializers.CharField(allow_null=True)
+    arrival = serializers.DateTimeField(allow_null=True)
+    homework_due = serializers.IntegerField(min_value=0)
+
+
 class DashboardOutput(InputSerializer):
     balance = serializers.IntegerField()
     attendance = serializers.DictField(child=serializers.IntegerField())
     notices = serializers.ListField(child=serializers.DictField())
     exams = serializers.ListField(child=serializers.DictField())
     enrollment_id = serializers.UUIDField(allow_null=True)
+    today = TodayOutput()
 
 
 class Dashboard(FamilyView):

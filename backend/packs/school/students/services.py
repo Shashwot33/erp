@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 from kernel.accounts.models import Membership
+from kernel.events.catalogue import EventKind
+from kernel.events.services import publish
 from kernel.people.ids import next_identifier
 from kernel.people.models import Person, PersonRelation, PersonRole
 from kernel.people.services import add_role, create_person
@@ -52,7 +54,8 @@ def enrol_person(
     student = StudentProfile.objects.create(
         person=person, number=number or next_identifier("admission")
     )
-    Enrollment.objects.create(student=student, academic_year=year, section=section)
+    enrollment = Enrollment.objects.create(student=student, academic_year=year, section=section)
+    publish(EventKind.STUDENT_ADMITTED, enrollment.pk)
     return student
 
 

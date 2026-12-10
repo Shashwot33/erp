@@ -86,6 +86,28 @@ def cash_topup(student_id: UUID, tokens: int, idempotency_key: UUID) -> WalletTr
 
 
 @transaction.atomic
+def prepare_admission_card(student_id: UUID) -> None:
+    if not enabled():
+        return
+    settings = (
+        TenantSetting.objects.filter(key=SETTINGS_KEY, is_void=False)
+        .values_list("value", flat=True)
+        .first()
+    )
+    if not isinstance(settings, dict):
+        return
+    student = StudentProfile.objects.select_for_update().get(pk=student_id, is_void=False)
+    rate = settings.get("paisa_per_token", 100)
+    if type(rate) is not int:
+        raise ValidationError(_("Enter the wallet token rate in whole paisa."))
+    wallet, _created = Wallet.objects.get_or_create(
+        student=student, defaults={"paisa_per_token": checked_paisa(rate, positive=True)}
+    )
+    if not wallet.is_void and not WalletCard.objects.filter(wallet=wallet).exists():
+        issue_card(student_id)
+
+
+@transaction.atomic
 def issue_card(student_id: UUID) -> WalletCard:
     if not enabled():
         raise ValidationError(_("The wallet is disabled for this school."))

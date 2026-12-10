@@ -10,6 +10,8 @@ type RecordData = {
   can_manage_wallet_card?: boolean;
   can_print_id?: boolean;
   can_view_analytics?: boolean;
+  onboarding_status?: "pending" | "retrying" | "processed" | null;
+  transport_proposal?: { bus: string; stop: string } | null;
   academic_year: string | null;
   class_name: string | null;
   section: string | null;
@@ -69,6 +71,8 @@ export function StudentRecordPanel({ student, tab, request, download }: {
   const scores = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2 });
   return <div className="mt-4 grid gap-4">
     {data.academic_year && <p>{data.academic_year} · {data.class_name} · {data.section}</p>}
+    {data.onboarding_status && <p>{t(`onboarding_${data.onboarding_status}`)}</p>}
+    {data.transport_proposal && <p>{t("transportProposal", data.transport_proposal)}</p>}
     {data.results.length > 0 && (
       <section>
         <h3 className="font-semibold">{t("studentRecordPublishedResults")}</h3>

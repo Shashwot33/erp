@@ -7,10 +7,63 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from kernel.accounts.models import Membership, User
+from kernel.people.selectors import address_wards, normalized_name
+from kernel.tenancy.models import TenantSetting
 
 from packs.school.students.models import StudentProfile
-from packs.school.transport.models import Bus, Rider, Trip
-from packs.school.transport.selectors import active_trip, operational_buses
+from packs.school.transport.models import Bus, Rider, RiderProposal, Trip
+from packs.school.transport.selectors import active_trip, enabled, operational_buses
+
+PROPOSAL_SETTINGS = "school-transport-admission-stops"
+
+
+@transaction.atomic
+def propose_admission_rider(student_id: UUID, person_id: UUID) -> None:
+    if not enabled():
+        return
+    StudentProfile.objects.select_for_update().get(
+        pk=student_id, is_void=False, person_id=person_id
+    )
+    if Rider.objects.filter(student_id=student_id, is_void=False).exists():
+        return
+    routes = (
+        TenantSetting.objects.filter(key=PROPOSAL_SETTINGS, is_void=False)
+        .values_list("value", flat=True)
+        .first()
+    )
+    if not isinstance(routes, list):
+        return
+    wards = {
+        (district, normalized_name(palika), ward)
+        for district, palika, ward in address_wards(person_id)
+    }
+    matches = set()
+    for route in routes:
+        if not isinstance(route, dict):
+            continue
+        district, palika, ward = (
+            route.get("district_id"),
+            route.get("municipality"),
+            route.get("ward"),
+        )
+        bus_code, stop = route.get("bus_code"), route.get("stop")
+        if (
+            type(district) is int
+            and isinstance(palika, str)
+            and type(ward) is int
+            and isinstance(bus_code, str)
+            and isinstance(stop, str)
+            and 0 < len(stop.strip()) <= 120
+            and (district, normalized_name(palika), ward) in wards
+        ):
+            matches.add((bus_code, stop.strip()))
+    if len(matches) == 1:
+        code, stop = matches.pop()
+        bus = Bus.objects.filter(code=code, is_void=False).first()
+        if bus is not None:
+            RiderProposal.objects.get_or_create(
+                student_id=student_id, defaults={"bus": bus, "stop": stop}
+            )
 
 
 @transaction.atomic

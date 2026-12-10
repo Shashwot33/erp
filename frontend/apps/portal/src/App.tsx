@@ -41,10 +41,12 @@ function navigateFamily(path: string, replace = false): void {
 }
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
+type InboxMessage = { id: string; subject: string; body: string };
 type Homework = { id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null; can_submit: boolean; submitted_at: string | null; submitted_late: boolean | null };
 type Summary = {
   balance: number; attendance: Record<string, number>; notices: Notice[];
   exams: { subject__name: string; exam_date: string; starts_at: string }[];
+  today?: { attendance: string | null; arrival: string | null; homework_due: number };
 };
 type Payment = { id: string; receipt_number: string; date: string; amount: number };
 type Bill = { id: string; number: string; due: number; due_on: string };
@@ -112,10 +114,34 @@ function Download({ path, request, label, language }: {
   </div>;
 }
 
-function Overview({ summary, request, go }: { summary: Summary; request: RequestApi; go: (tab: Tab) => void }) {
-  const { t } = useTranslation();
+function Overview({ summary, request, go, messages }: {
+  summary: Summary; request: RequestApi; go: (tab: Tab) => void; messages: InboxMessage[];
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ne" ? "ne-NP" : "en-NP";
+  const arrivalTime = summary.today?.arrival
+    ? new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "Asia/Kathmandu" }).format(new Date(summary.today.arrival))
+    : null;
   return (
     <div className="cards">
+      {summary.today && <section className="panel">
+        <h2>{t("todayHeading")}</h2>
+        <p>{t("todayAttendance", { status: summary.today.attendance ? t(summary.today.attendance) : t("attendancePending") })}</p>
+        {arrivalTime && <p>{t("todayArrival", { time: arrivalTime })}</p>}
+        <p>{t("todayHomework", { amount: new Intl.NumberFormat(locale).format(summary.today.homework_due) })}</p>
+        <div className="row">
+          <button type="button" onClick={() => go("homework")}>{t("homework")}</button>
+          <button type="button" onClick={() => go("busTracker")}>{t("busTracker")}</button>
+          <button type="button" onClick={() => go("wallet")}>{t("wallet")}</button>
+        </div>
+      </section>}
+      {messages.length > 0 && <section className="panel">
+        <h2>{t("schoolUpdates")}</h2>
+        <ul>{messages.map((message) => <li key={message.id}>
+          {message.subject && <strong>{message.subject}</strong>}
+          <p>{message.body}</p>
+        </li>)}</ul>
+      </section>}
       <section className="panel"><h2>{t("feeDue")}</h2><p className="balance"><Amount paisa={summary.balance} /></p>
         <button type="button" className="action" onClick={() => go("fees")}>{t("fees")}</button>
       </section>
@@ -289,6 +315,7 @@ function Dashboard({ account, request, integrated }: { account: Account; request
   const child = children.data?.data.find((item) => item.id === selected) ?? children.data?.data[0];
   const path = `${base}children/${child?.id ?? ""}/`;
   const summary = useRead<Summary>(account, request, `${path}dashboard/`, Boolean(child) && tab === "overview");
+  const inbox = useRead<{ results: InboxMessage[] }>(account, request, "notify/inbox/", tab === "overview");
   const subscribe = useMutation({
     mutationFn: async () => {
       const key = import.meta.env.VITE_WEB_PUSH_KEY as string | undefined;
@@ -324,7 +351,7 @@ function Dashboard({ account, request, integrated }: { account: Account; request
         {visibleTabs.map((item) => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(item)}</button>)}
       </nav>
       {(children.data?.offline || summary.data?.offline) && <p role="status" className="notice">{t("offline")}</p>}
-      {tab === "overview" && summary.data && <Overview summary={summary.data.data} request={request} go={setTab} />}
+      {tab === "overview" && summary.data && <Overview summary={summary.data.data} request={request} go={setTab} messages={inbox.data?.data.results?.slice(0, 5) ?? []} />}
       {tab === "overview" && summary.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
       {tab === "fees" && <Fees key={child.id} path={path} account={account} request={request} />}
       {tab === "results" && <Results path={path} account={account} request={request} />}

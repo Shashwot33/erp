@@ -88,6 +88,10 @@ def configure_domain(
     return domain
 
 
+def enqueue_for_person(person_id: UUID) -> None:
+    enqueue(Person.objects.get(pk=person_id, is_void=False))
+
+
 def mailbox_policy() -> dict[str, str | bool | int]:
     defaults: dict[str, str | bool | int] = {
         "student_alias": DEFAULT_STUDENT_ALIAS,

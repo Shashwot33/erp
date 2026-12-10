@@ -11,6 +11,7 @@ from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.views import data_for
 from kernel.audit.services import record
+from kernel.people.services import add_address
 from kernel.rbac.permissions import RequiresPermission
 from kernel.rbac.services import has_permission
 from kernel.tenancy.context import tenant_id
@@ -31,6 +32,7 @@ from packs.school.students.models import (
     TransferCertificate,
 )
 from packs.school.students.tasks import generate_transfer_pdf
+from packs.school.transport import selectors as transport_selectors
 from packs.school.wallet import selectors as wallet_selectors
 
 
@@ -63,6 +65,13 @@ class EnrollmentGuardianInput(InputSerializer):
     phone = serializers.CharField(max_length=16, default="", allow_blank=True)
 
 
+class EnrollmentAddressInput(InputSerializer):
+    district_id = serializers.IntegerField(min_value=1)
+    palika = serializers.CharField(max_length=150)
+    ward = serializers.IntegerField(min_value=1, max_value=32767)
+    tole = serializers.CharField(max_length=150, default="", allow_blank=True)
+
+
 class StudentInput(InputSerializer):
     first_name = serializers.CharField(max_length=100)
     last_name = serializers.CharField(max_length=100)
@@ -72,6 +81,7 @@ class StudentInput(InputSerializer):
     email = serializers.EmailField(default="", allow_blank=True)
     phone = serializers.CharField(max_length=16, default="", allow_blank=True)
     guardian = EnrollmentGuardianInput(required=False)
+    address = EnrollmentAddressInput(required=False)
 
 
 class StudentFilter(InputSerializer):
@@ -113,7 +123,10 @@ class StudentList(generics.ListCreateAPIView[StudentProfile]):
         year, section = values.pop("year_id"), values.pop("section_id")
         email, phone = values.pop("email"), values.pop("phone")
         guardian = values.pop("guardian", None)
+        address = values.pop("address", None)
         profile = services.register_student(values, year_id=year, section_id=section)
+        if address is not None:
+            add_address(profile.person_id, address)
         accounts.attach_student(profile, email=email, phone=phone)
         if guardian:
             accounts.attach_guardian(profile, guardian)
@@ -142,6 +155,11 @@ class RecordHistoryOutput(InputSerializer):
     at = serializers.DateTimeField()
 
 
+class RiderProposalOutput(InputSerializer):
+    bus = serializers.CharField()
+    stop = serializers.CharField()
+
+
 class StudentRecordOutput(InputSerializer):
     academic_year = serializers.CharField(allow_null=True)
     section = serializers.CharField(allow_null=True)
@@ -153,6 +171,10 @@ class StudentRecordOutput(InputSerializer):
     can_manage_wallet_card = serializers.BooleanField()
     can_print_id = serializers.BooleanField()
     can_view_analytics = serializers.BooleanField()
+    onboarding_status = serializers.ChoiceField(
+        choices=("pending", "retrying", "processed"), allow_null=True
+    )
+    transport_proposal = RiderProposalOutput(allow_null=True)
 
 
 class StudentRecord(APIView):
@@ -164,6 +186,16 @@ class StudentRecord(APIView):
         user = cast(User, request.user)
         profile = selectors.visible_students(user).get(pk=student_id)
         summary = records.student_record(user, profile)
+        summary["onboarding_status"] = (
+            selectors.onboarding_status(student_id)
+            if has_permission(user, "school.students.manage")
+            else None
+        )
+        summary["transport_proposal"] = (
+            transport_selectors.pending_proposal(student_id)
+            if has_permission(user, "school.transport.manage")
+            else None
+        )
         summary["can_view_analytics"] = (
             has_permission(user, "school.analytics.student") and analytics.enabled()
         )

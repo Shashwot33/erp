@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
-from kernel.people.services import create_person
+from kernel.people.services import AddressDetails, add_address, create_person
 
 from packs.school.academics.models import AcademicYear, Section
 from packs.school.admissions.models import (
@@ -84,7 +84,11 @@ def decide_admission(application_id: UUID, accepted: bool, reason: str) -> Admis
 
 
 @transaction.atomic
-def admit(application_id: UUID, guardian: GuardianDetails | None = None) -> Admission:
+def admit(
+    application_id: UUID,
+    guardian: GuardianDetails | None = None,
+    address: AddressDetails | None = None,
+) -> Admission:
     application = (
         Application.objects.select_for_update()
         .select_related("year", "section")
@@ -97,6 +101,8 @@ def admit(application_id: UUID, guardian: GuardianDetails | None = None) -> Admi
     if inquiry.stage != "accepted":
         raise ValidationError(_("An accepted decision is required before admission."))
     person = create_person({"first_name": inquiry.first_name, "last_name": inquiry.last_name})
+    if address is not None:
+        add_address(person.pk, address)
     student = enrol_person(person, application.year, application.section)
     attach_student(student)
     if guardian:

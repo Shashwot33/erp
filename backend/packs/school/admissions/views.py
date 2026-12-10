@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from packs.school.academics.views import IdOutput
 from packs.school.admissions import services
 from packs.school.admissions.models import ApplicationForm, Inquiry
-from packs.school.students.views import EnrollmentGuardianInput
+from packs.school.students.views import EnrollmentAddressInput, EnrollmentGuardianInput
 
 
 class InquiryInput(InputSerializer):
@@ -112,6 +112,7 @@ class AdmissionDecide(APIView):
 
 class AdmitInput(InputSerializer):
     guardian = EnrollmentGuardianInput(required=False)
+    address = EnrollmentAddressInput(required=False)
 
 
 class Admit(APIView):

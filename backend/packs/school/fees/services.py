@@ -83,6 +83,24 @@ def configure_structure(
 
 
 @transaction.atomic
+def assign_admission_structure(student_id: UUID, year_id: UUID, classroom_id: UUID) -> None:
+    structure = (
+        FeeStructure.objects.select_for_update()
+        .filter(year_id=year_id, classroom_id=classroom_id, is_void=False)
+        .first()
+    )
+    if (
+        structure is not None
+        and not FeeAssignment.objects.filter(
+            structure=structure, student_id=student_id, is_void=False
+        ).exists()
+    ):
+        assign_structure(
+            structure_id=structure.pk, student_id=student_id, overrides={}, scholarship=False
+        )
+
+
+@transaction.atomic
 def assign_structure(
     *,
     structure_id: UUID,

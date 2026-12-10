@@ -5,7 +5,15 @@ from uuid import UUID
 
 from django.db.models import Prefetch, Q, QuerySet
 
-from kernel.people.models import Person, PersonContact
+from kernel.people.models import Person, PersonAddress, PersonContact
+
+
+def address_wards(person_id: UUID) -> list[tuple[int, str, int]]:
+    return list(
+        PersonAddress.objects.filter(person_id=person_id, is_void=False)
+        .values_list("district_id", "palika", "ward")
+        .distinct()
+    )
 
 
 def people(term: str = "") -> QuerySet[Person]:
