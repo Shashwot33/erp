@@ -1,11 +1,38 @@
+from uuid import UUID
+
 from django.db.models import BooleanField, Exists, F, OuterRef, Q, QuerySet, Subquery, Value
 from django.utils import timezone
 from kernel.accounts.models import User
 from kernel.tenancy.models import FeatureFlag
+from shared.notify.selectors import sent_in_app_for
 
 from packs.school.academics.models import TeacherAssignment
 from packs.school.homework.models import Homework, Submission
 from packs.school.students.models import Enrollment, StudentProfile
+
+REVIEW_NOTIFICATION = "homework-review-shared"
+
+
+def notified_review(
+    user: User, notification_id: UUID, children: QuerySet[StudentProfile]
+) -> Submission:
+    message = sent_in_app_for(user).get(pk=notification_id, template__code=REVIEW_NOTIFICATION)
+    prefix, _, target = message.key.partition(":")
+    submission_id, _, delivery = target.partition(":")
+    _, _, recipient = delivery.partition(":")
+    if prefix != REVIEW_NOTIFICATION or recipient != str(user.pk):
+        raise Submission.DoesNotExist
+    try:
+        key = UUID(submission_id)
+    except ValueError as exc:
+        raise Submission.DoesNotExist from exc
+    return Submission.objects.select_related("homework", "student__person").get(
+        pk=key,
+        is_void=False,
+        homework__is_void=False,
+        reviewed_at__isnull=False,
+        student_id__in=children.order_by().values("pk"),
+    )
 
 
 def submission_files_enabled() -> bool:

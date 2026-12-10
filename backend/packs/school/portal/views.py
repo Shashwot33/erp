@@ -611,6 +611,27 @@ class ChildHomework(FamilyView):
         return Response(ChildHomeworkOutput(rows[:100], many=True).data)
 
 
+class NotifiedHomeworkReviewOutput(serializers.ModelSerializer[Submission]):
+    title = serializers.CharField(source="homework.title")
+    first_name = serializers.CharField(source="student.person.first_name")
+    last_name = serializers.CharField(source="student.person.last_name")
+
+    class Meta:
+        model = Submission
+        fields = ("title", "first_name", "last_name", "marks", "max_marks", "feedback")
+
+
+class NotifiedHomeworkReview(FamilyView):
+    @extend_schema(responses=NotifiedHomeworkReviewOutput)
+    def get(self, request: Request, notification_id: UUID) -> Response:
+        user = cast(User, request.user)
+        row = homework_selectors.notified_review(user, notification_id, selectors.children(user))
+        record("read_sensitive", "school_homework.family_review", row.pk)
+        return Response(
+            NotifiedHomeworkReviewOutput(row).data, headers={"Cache-Control": "no-store"}
+        )
+
+
 class SubmissionInput(InputSerializer):
     body = serializers.CharField(max_length=10000, allow_blank=True, default="")
     attachment = serializers.FileField(required=False)

@@ -9,3 +9,5 @@ Teachers explicitly share marks and feedback. Marks support two decimal places, 
 ## Review notifications
 
 Each newly published review version queues one in-app message for the student account and each active linked guardian account in the same tenant. An identical retry leaves the inbox unchanged. Messages appear in the Family Portal overview after the notification worker delivers them. They direct recipients to Homework, where access to the marks and feedback is checked.
+
+Homework review notices open the review by notification ID. The API resolves the stored submission reference for the signed-in inbox owner and checks the current student or guardian relationship before returning the latest published marks and feedback. Existing notices use the same stored reference, so they also open the review. The detail response is audited and excluded from offline caching.

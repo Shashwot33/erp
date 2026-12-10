@@ -10,6 +10,7 @@ from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import Tenant
 from packs.school.homework.models import Homework, Submission
 from packs.school.pilot.demo import demo_user
+from packs.school.students.models import GuardianLink
 from rest_framework.test import APIClient
 from shared.notify.models import Message
 from shared.notify.tasks import deliver_message
@@ -109,6 +110,7 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         )
         assert teacher.post(review, {**grade, "marks": "9"}, format="json").status_code == 400
     assert dispatch.call_count == 2
+    review_links = []
     for viewer in (student, parent):
         row = viewer.get(family).json()[0]
         assert (row["marks"], row["max_marks"], row["feedback"]) == (
@@ -122,11 +124,26 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
         assert "Homework reviewed" in messages[0]["subject"]
         assert "Open Homework" in messages[0]["body"]
         assert grade["feedback"] not in messages[0]["body"]
+        assert messages[0]["template_code"] == "homework-review-shared"
+        target = f"{base}homework/reviews/notifications/{messages[0]['id']}/"
+        review_links.append(target)
+        detail = viewer.get(target)
+        assert detail.status_code == 200, detail.content
+        assert detail.headers["Cache-Control"] == "no-store"
+        assert detail.json()["title"] == row["title"]
+        assert (detail.json()["marks"], detail.json()["max_marks"], detail.json()["feedback"]) == (
+            "8.50",
+            "10.00",
+            grade["feedback"],
+        )
+    assert parent.get(review_links[0]).status_code == 404
+    assert student.get(review_links[1]).status_code == 404
     assert not teacher.get(inbox).json()["results"]
     unlinked_parent = tenant_client(school)
     authenticate(unlinked_parent, "unlinked-parent@example.test")
     assert unlinked_parent.get(family).status_code == 404
     assert not unlinked_parent.get(inbox).json()["results"]
+    assert unlinked_parent.get(review_links[1]).status_code == 404
     with tenant_scope(other.pk):
         assert not Message.objects.exists()
     with tenant_scope(school.pk):
@@ -136,3 +153,8 @@ def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() ->
             action="update",
             created_by_id=demo_user("teacher").pk,
         ).exists()
+        guardian = GuardianLink.objects.get(student_id=child_id, account=demo_user("parent"))
+        guardian.is_void = True
+        guardian.save()
+    assert parent.get(review_links[1]).status_code == 404
+    assert student.get(review_links[0]).status_code == 200

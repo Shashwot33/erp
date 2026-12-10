@@ -5,16 +5,29 @@ import { useTranslation } from "react-i18next";
 import type { Account } from "./api";
 import type { RequestApi } from "./session";
 
+type Review = { marks?: string | null; max_marks?: string | null; feedback?: string | null };
+
+export function PublishedHomeworkReview({ marks, max_marks, feedback }: Review) {
+  const { t, i18n } = useTranslation();
+  const format = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN", { maximumFractionDigits: 2 });
+  return <>
+    {marks != null && max_marks != null && (
+      <p>{t("homeworkPublishedMarks", { marks: format.format(Number(marks)), total: format.format(Number(max_marks)) })}</p>
+    )}
+    {feedback && <p style={{ whiteSpace: "pre-wrap" }}>{t("homeworkPublishedFeedback", { feedback })}</p>}
+  </>;
+}
+
 export function HomeworkSubmission({ homework, path, account, request }: {
-  homework: {
+  homework: Review & {
     id: string; can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null;
-    paper_received_on?: string | null; marks?: string | null; max_marks?: string | null; feedback?: string | null;
+    paper_received_on?: string | null;
   };
   path: string;
   account: Account;
   request: RequestApi;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const query = useQueryClient();
   const [problem, setProblem] = useState("");
   const submit = useMutation({
@@ -22,16 +35,12 @@ export function HomeworkSubmission({ homework, path, account, request }: {
     onSuccess: () => query.invalidateQueries({ queryKey: [account.namespace, `${path}homework/`] }),
   });
   if (homework.submitted_at) {
-    const format = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN", { maximumFractionDigits: 2 });
     return <>
       <p>{homework.paper_received_on
         ? t("homeworkPaperHandedIn", { date: homework.paper_received_on })
         : t(homework.submitted_late ? "homeworkSubmittedLate" : "homeworkSubmitted")}</p>
       {homework.paper_received_on && homework.submitted_late && <p>{t("homeworkSubmittedLate")}</p>}
-      {homework.marks != null && homework.max_marks != null && (
-        <p>{t("homeworkPublishedMarks", { marks: format.format(Number(homework.marks)), total: format.format(Number(homework.max_marks)) })}</p>
-      )}
-      {homework.feedback && <p style={{ whiteSpace: "pre-wrap" }}>{t("homeworkPublishedFeedback", { feedback: homework.feedback })}</p>}
+      <PublishedHomeworkReview {...homework} />
     </>;
   }
   if (!homework.can_submit) return null;

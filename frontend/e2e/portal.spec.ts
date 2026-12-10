@@ -324,3 +324,48 @@ test("family homework shows the paper receipt and published review", async ({ pa
   await expect(page.getByText("Marks: 8.5 / 10")).toBeVisible();
   await expect(page.getByText("Feedback: Show your working.")).toBeVisible();
 });
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} opens the exact homework review from a school update`, async ({ page }) => {
+    const notification = "be3c2e6d-45f5-48e3-a4b6-0160d0014bb1";
+    const reviewPath = `/family/homework/review/${notification}`;
+    await page.route("**/api/v1/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("/dev/role-login/")) {
+        expect(route.request().postDataJSON()).toEqual({ role });
+        return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+      }
+      if (path.endsWith("/children/")) return route.fulfill({
+        json: role === "parent" ? [{ id: "sibling", first_name: "Amar", last_name: "Shah" }, student] : [student],
+      });
+      if (path.endsWith("/dashboard/")) return route.fulfill({
+        json: { balance: 0, attendance: {}, notices: [], exams: [] },
+      });
+      if (path.endsWith("/notify/inbox/")) return route.fulfill({
+        json: { results: [{ id: notification, template_code: "homework-review-shared", subject: "Homework reviewed", body: "Open Homework to view it." }] },
+      });
+      if (path.endsWith(`/homework/reviews/notifications/${notification}/`)) {
+        expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+        return route.fulfill({ json: {
+          title: "Number pairs", first_name: "Maya", last_name: "Shah",
+          marks: "8.50", max_marks: "10.00", feedback: "Show your working.",
+        } });
+      }
+      return route.fallback();
+    });
+    await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
+    await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    if (role === "parent") await expect(page.getByRole("combobox", { name: "Student", exact: true })).toHaveValue("sibling");
+    await page.getByRole("link", { name: "Homework reviewed" }).click();
+    await expect(page).toHaveURL(new RegExp(reviewPath + "$"));
+    await expect(page.getByRole("heading", { name: "Number pairs" })).toBeVisible();
+    await expect(page.getByText("Maya Shah", { exact: true })).toBeVisible();
+    await expect(page.getByText("Marks: 8.5 / 10")).toBeVisible();
+    await expect(page.getByText("Feedback: Show your working.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Number pairs" })).toBeVisible();
+    await page.getByRole("button", { name: "Overview" }).click();
+    await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
+  });
+}

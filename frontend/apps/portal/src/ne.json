@@ -1,4 +1,6 @@
 {
+  "homeworkReview": "गृहकार्यको मूल्याङ्कन",
+  "homeworkReviewUnavailable": "यो गृहकार्यको मूल्याङ्कन अब तपाईंलाई उपलब्ध छैन।",
   "homeworkPaperHandedIn": "{{date}} मा कागजी गृहकार्य बुझाइयो",
   "homeworkPublishedMarks": "प्राप्ताङ्क: {{marks}} / {{total}}",
   "homeworkPublishedFeedback": "प्रतिक्रिया: {{feedback}}",

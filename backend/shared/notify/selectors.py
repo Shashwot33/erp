@@ -1,7 +1,16 @@
 from typing import TypedDict
 from uuid import UUID
 
-from shared.notify.models import Channel, UserPreference
+from django.db.models import QuerySet
+from kernel.accounts.models import User
+
+from shared.notify.models import Channel, Message, UserPreference
+
+
+def sent_in_app_for(user: User) -> QuerySet[Message]:
+    return Message.objects.filter(
+        user=user, template__channel=Channel.IN_APP, status="sent", is_void=False
+    )
 
 
 class DeliveryPreferences(TypedDict):

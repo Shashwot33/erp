@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import { BiometricConsent } from "./BiometricConsent";
 import { CreditPaymentReturn } from "./CreditPaymentReturn";
 import { BusPanel } from "./BusPanel";
-import { cachedRead, rpc, type Account, type Tokens } from "./api";
+import { ApiError, cachedRead, rpc, type Account, type Tokens } from "./api";
 import { NotificationPreferences } from "./NotificationPreferences";
-import { HomeworkSubmission } from "./HomeworkSubmission";
+import { HomeworkSubmission, PublishedHomeworkReview } from "./HomeworkSubmission";
 import { Login } from "./Login";
 import { useSession, type RequestApi } from "./session";
 import { WalletPanel } from "./WalletPanel";
@@ -42,7 +42,7 @@ function navigateFamily(path: string, replace = false): void {
 }
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
-type InboxMessage = { id: string; subject: string; body: string };
+type InboxMessage = { id: string; subject: string; body: string; template_code?: string };
 type Homework = {
   id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null;
   can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null;
@@ -143,7 +143,13 @@ function Overview({ summary, request, go, messages }: {
       {messages.length > 0 && <section className="panel">
         <h2>{t("schoolUpdates")}</h2>
         <ul>{messages.map((message) => <li key={message.id}>
-          {message.subject && <strong>{message.subject}</strong>}
+          {message.template_code === "homework-review-shared"
+            ? <a href={`/family/homework/review/${message.id}`} onClick={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              event.preventDefault();
+              navigateFamily(event.currentTarget.pathname);
+            }}>{message.subject || t("homeworkReview")}</a>
+            : message.subject && <strong>{message.subject}</strong>}
           <p>{message.body}</p>
         </li>)}</ul>
       </section>}
@@ -232,6 +238,35 @@ function Notices({ path, account, request, type }: { path: string; account: Acco
     {rows.data?.data.length === 0 && <p>{t("empty")}</p>}
     {rows.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
   </section>;
+}
+
+function NotifiedHomeworkReview({ id, account, request }: { id: string; account: Account; request: RequestApi }) {
+  const { t } = useTranslation();
+  const review = useQuery({
+    queryKey: [account.namespace, "notified-homework-review", id],
+    queryFn: () => request<{
+      title: string; first_name: string; last_name: string;
+      marks: string; max_marks: string; feedback: string;
+    }>(`${base}homework/reviews/notifications/${id}/`),
+    retry: false, gcTime: 0, refetchOnMount: "always",
+  });
+  return <>
+    <h1>{t("portal")}</h1>
+    <button type="button" onClick={() => navigateFamily(familyPath("overview"))}>{t("overview")}</button>
+    <section className="panel">
+      <h2>{t("homeworkReview")}</h2>
+      {review.isPending && <p role="status">{t("loading")}</p>}
+      {review.isError && <p role="alert" className="error">{t(
+        review.error instanceof ApiError && [403, 404].includes(review.error.status)
+          ? "homeworkReviewUnavailable" : "requestFailed",
+      )}</p>}
+      {!review.isError && review.data && <>
+        <h3>{review.data.title}</h3>
+        <p>{review.data.first_name} {review.data.last_name}</p>
+        <PublishedHomeworkReview {...review.data} />
+      </>}
+    </section>
+  </>;
 }
 
 function Leave({ path, request }: { path: string; request: RequestApi }) {
@@ -414,6 +449,8 @@ export function App({ staffUrl, languageKey = "portal-language" }: { staffUrl?: 
   const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
   const session = useSession(demoEnabled);
   const integrated = staffUrl !== undefined;
+  const pathname = useSyncExternalStore(subscribeToPath, () => location.pathname);
+  const reviewId = pathname.match(/^\/family\/homework\/review\/([0-9a-f-]{36})\/?$/i)?.[1];
   const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
   const update = session.update;
   useEffect(() => {
@@ -446,7 +483,9 @@ export function App({ staffUrl, languageKey = "portal-language" }: { staffUrl?: 
         {session.account
           ? <>
             <CreditPaymentReturn account={session.account} request={session.request} />
-            <Dashboard key={session.account.namespace} account={session.account} request={session.request} integrated={integrated} />
+            {reviewId
+              ? <NotifiedHomeworkReview key={reviewId} id={reviewId} account={session.account} request={session.request} />
+              : <Dashboard key={session.account.namespace} account={session.account} request={session.request} integrated={integrated} />}
           </>
           : <>
             {demoEnabled && (

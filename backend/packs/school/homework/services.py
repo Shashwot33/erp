@@ -16,6 +16,7 @@ from shared.notify.services import enqueue_in_app
 
 from packs.school.homework.models import Homework, Submission
 from packs.school.homework.selectors import (
+    REVIEW_NOTIFICATION,
     assigned_homework,
     eligible_students,
     submission_files_enabled,
@@ -147,7 +148,7 @@ def notify_review_shared(row: Submission) -> None:
         recipients.add(row.student.account_id)
     if not recipients:
         return
-    code = "homework-review-shared"
+    code = REVIEW_NOTIFICATION
     Template.objects.get_or_create(
         code=code,
         channel=Channel.IN_APP,

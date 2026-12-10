@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shared.notify.models import Message, Template
+from shared.notify.selectors import sent_in_app_for
 from shared.notify.services import add_sms_credit, enqueue
 
 
@@ -27,7 +28,14 @@ class MessageInput(InputSerializer):
 class MessageOutput(serializers.ModelSerializer[Message]):
     class Meta:
         model = Message
-        fields = ("id", "subject", "body", "status", "sent_at")
+        fields: tuple[str, ...] = ("id", "subject", "body", "status", "sent_at")
+
+
+class InboxMessageOutput(MessageOutput):
+    template_code = serializers.CharField(source="template.code")
+
+    class Meta(MessageOutput.Meta):
+        fields = (*MessageOutput.Meta.fields, "template_code")
 
 
 class SendMessage(APIView):
@@ -64,14 +72,13 @@ class Credit(APIView):
 class InAppInbox(generics.ListAPIView[Message]):
     permission_classes = [IsAuthenticated]
     permission_code = "auth.self"
-    serializer_class = MessageOutput
+    serializer_class = InboxMessageOutput
 
     def get_queryset(self) -> QuerySet[Message]:
         if getattr(self, "swagger_fake_view", False):
             return Message.objects.none()
-        return Message.objects.filter(
-            user=cast(User, self.request.user),
-            template__channel="in_app",
-            status="sent",
-            is_void=False,
-        ).order_by("-sent_at", "id")
+        return (
+            sent_in_app_for(cast(User, self.request.user))
+            .select_related("template")
+            .order_by("-sent_at", "id")
+        )
