@@ -1,4 +1,7 @@
 {
+  "homeworkAnswerFile": "Attach a homework photo or PDF",
+  "homeworkFileSize": "Choose a file between 1 byte and 20 MB.",
+  "homeworkAnswerRequired": "Enter an answer or attach a file.",
   "payCredit_esewa": "Pay with eSewa",
   "payCredit_khalti": "Pay with Khalti",
   "creditCheckoutFailed": "The payment service is unavailable right now. Check the payment status before trying again.",

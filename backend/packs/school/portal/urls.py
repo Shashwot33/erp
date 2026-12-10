@@ -5,6 +5,11 @@ from packs.school.wallet.views import GuardianWalletCreditLimit, GuardianWalletD
 
 urlpatterns = [
     path(
+        "teacher/homework/<uuid:homework_id>/submissions/<uuid:submission_id>/attachment/",
+        views.TeacherSubmissionAttachment.as_view(),
+        name="portal-teacher-submission-attachment",
+    ),
+    path(
         "children/<uuid:student_id>/wallet/credit-invoices/<uuid:invoice_id>/checkout/",
         views.WalletCreditInvoiceCheckout.as_view(),
         name="portal-wallet-credit-checkout",

@@ -1,4 +1,7 @@
 {
+  "homeworkOpenAnswerFile": "Prepare attachment {{name}}",
+  "homeworkFilePending": "Attachment scan pending",
+  "homeworkFileRejected": "Attachment failed the file scan",
   "creditCollectionHeading": "Wallet credit invoices",
   "posCreditAmount": "{{amount}} on credit",
   "creditApprovalHeading": "Wallet credit approval",

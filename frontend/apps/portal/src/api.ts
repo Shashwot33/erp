@@ -19,11 +19,12 @@ export async function rpc<T>(
   const headers = new Headers({ "Accept-Language": document.documentElement.lang });
   if (tenant) headers.set("X-Tenant", tenant);
   if (access) headers.set("Authorization", `Bearer ${access}`);
-  if (payload !== undefined) headers.set("Content-Type", "application/json");
+  const isForm = payload instanceof FormData;
+  if (payload !== undefined && !isForm) headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1/${path}`, {
     method: payload === undefined ? "GET" : "POST",
     headers, cache: "no-store",
-    body: payload === undefined ? undefined : JSON.stringify(payload),
+    body: payload === undefined ? undefined : isForm ? payload : JSON.stringify(payload),
   });
   if (!response.ok) throw new ApiError(response.status);
   const body = await response.text();

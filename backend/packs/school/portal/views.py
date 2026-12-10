@@ -16,7 +16,8 @@ from kernel.files.models import FileAsset
 from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -44,7 +45,7 @@ from packs.school.gate.models import BiometricConsent
 from packs.school.gate.services import set_consent
 from packs.school.homework import selectors as homework_selectors
 from packs.school.homework.models import Homework, Submission
-from packs.school.homework.services import submit_text
+from packs.school.homework.services import submit_homework
 from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
@@ -568,9 +569,15 @@ class ChildHomeworkOutput(HomeworkOutput):
     submitted_at = serializers.DateTimeField(allow_null=True)
     submitted_late = serializers.BooleanField(allow_null=True)
     can_submit = serializers.BooleanField()
+    can_submit_file = serializers.BooleanField()
 
     class Meta(HomeworkOutput.Meta):
-        fields = HomeworkOutput.Meta.fields + ("submitted_at", "submitted_late", "can_submit")
+        fields = HomeworkOutput.Meta.fields + (
+            "submitted_at",
+            "submitted_late",
+            "can_submit",
+            "can_submit_file",
+        )
 
 
 class ChildHomework(FamilyView):
@@ -589,16 +596,22 @@ class ChildHomework(FamilyView):
 
 
 class SubmissionInput(InputSerializer):
-    body = serializers.CharField(max_length=10000)
+    body = serializers.CharField(max_length=10000, allow_blank=True, default="")
+    attachment = serializers.FileField(required=False)
 
 
 class SubmitHomework(FamilyView):
-    @extend_schema(request=SubmissionInput, responses={201: IdOutput})
+    parser_classes = [JSONParser, MultiPartParser]
+
+    @extend_schema(
+        request={"application/json": SubmissionInput, "multipart/form-data": SubmissionInput},
+        responses={201: IdOutput},
+    )
     def post(self, request: Request, student_id: UUID, homework_id: UUID) -> Response:
         user = cast(User, request.user)
         if self.selected(request, student_id).account_id != user.pk:
             raise PermissionDenied()
-        submission = submit_text(
+        submission = submit_homework(
             user, student_id, homework_id, **data_for(SubmissionInput, request)
         )
         return Response({"id": submission.pk}, status=201)
@@ -782,10 +795,22 @@ class TeacherSubmissionOutput(serializers.ModelSerializer[Submission]):
     first_name = serializers.CharField(source="student.person.first_name")
     last_name = serializers.CharField(source="student.person.last_name")
     student_number = serializers.CharField(source="student.number")
+    attachment_name = serializers.CharField(source="attachment.name", allow_null=True)
+    attachment_status = serializers.CharField(source="attachment.scan_status", allow_null=True)
 
     class Meta:
         model = Submission
-        fields = ("id", "first_name", "last_name", "student_number", "body", "late", "created_at")
+        fields = (
+            "id",
+            "first_name",
+            "last_name",
+            "student_number",
+            "body",
+            "late",
+            "created_at",
+            "attachment_name",
+            "attachment_status",
+        )
 
 
 class TeacherSubmissions(APIView):
@@ -801,6 +826,23 @@ class TeacherSubmissions(APIView):
         return Response(
             TeacherSubmissionOutput(homework_selectors.submissions_for(homework), many=True).data
         )
+
+
+class TeacherSubmissionAttachment(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(request=None, responses=PortalDocument)
+    def post(self, request: Request, homework_id: UUID, submission_id: UUID) -> Response:
+        homework = homework_selectors.assigned_homework(cast(User, request.user)).get(
+            pk=homework_id
+        )
+        submission = homework_selectors.submissions_for(homework).get(pk=submission_id)
+        asset = submission.attachment
+        if asset is None or asset.is_void or asset.scan_status != FileAsset.ScanStatus.CLEAN:
+            raise NotFound()
+        record("read_sensitive", "files.fileasset", asset.pk)
+        return Response({"url": storages["downloads"].url(asset.key)})
 
 
 class TimetableRow(InputSerializer):

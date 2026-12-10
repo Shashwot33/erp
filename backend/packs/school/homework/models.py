@@ -21,6 +21,7 @@ class Submission(BaseModel):
     homework = models.ForeignKey(Homework, on_delete=models.PROTECT)
     student = models.ForeignKey(StudentProfile, on_delete=models.PROTECT)
     body = models.TextField(max_length=10000)
+    attachment = models.ForeignKey(FileAsset, on_delete=models.PROTECT, null=True, blank=True)
     late = models.BooleanField(default=False)
 
     class Meta(BaseModel.Meta):

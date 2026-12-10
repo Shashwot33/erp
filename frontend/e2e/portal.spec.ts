@@ -261,6 +261,31 @@ test("submits a homework answer and shows the saved status", async ({ page }) =>
   await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
 });
 
+test("submits a homework photo without a text answer", async ({ page }) => {
+  let submitted = false;
+  await page.route("**/api/v1/school/portal/children/*/homework/**", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
+      expect(route.request().postData()).toContain('filename="answer.png"');
+      submitted = true;
+      return route.fulfill({ status: 201, json: { id: "photo" } });
+    }
+    return route.fulfill({ json: [{
+      id: "assignment", title: "Number pairs", instructions: "Upload your worksheet.",
+      due_on: "2026-12-15", subject: "Mathematics", file_id: null, can_submit: !submitted,
+      can_submit_file: !submitted, submitted_at: submitted ? "2026-12-14T07:00:00Z" : null,
+      submitted_late: submitted ? false : null,
+    }] });
+  });
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Homework", exact: true }).click();
+  await page.getByLabel("Attach a homework photo or PDF").setInputFiles({
+    name: "answer.png", mimeType: "image/png", buffer: Buffer.from("test photo"),
+  });
+  await page.getByRole("button", { name: "Submit homework" }).click();
+  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+});
+
 test("shows the linked student's assigned bus and latest position", async ({ page }) => {
   await page.route("**/api/v1/school/portal/children/*/bus/", (route) => route.fulfill({
     json: {

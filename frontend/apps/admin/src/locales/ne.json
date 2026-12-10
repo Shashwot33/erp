@@ -1,4 +1,7 @@
 {
+  "homeworkOpenAnswerFile": "संलग्न फाइल {{name}} तयार गर्नुहोस्",
+  "homeworkFilePending": "फाइल जाँच बाँकी छ",
+  "homeworkFileRejected": "फाइल जाँच असफल भयो",
   "creditCollectionHeading": "वालेट उधारो बिलहरू",
   "posCreditAmount": "{{amount}} उधारो",
   "creditApprovalHeading": "वालेट उधारो स्वीकृति",
