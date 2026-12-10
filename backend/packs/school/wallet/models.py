@@ -15,12 +15,28 @@ class Wallet(BaseModel):
     paisa_per_token = models.PositiveBigIntegerField()
     school_daily_limit_tokens = models.PositiveBigIntegerField(null=True, blank=True)
     guardian_daily_limit_tokens = models.PositiveBigIntegerField(null=True, blank=True)
+    school_credit_limit_tokens = models.PositiveBigIntegerField(default=0)
+    guardian_credit_limit_tokens = models.PositiveBigIntegerField(default=0)
+    credit_approval_guardian = models.ForeignKey(
+        "school_students.GuardianLink", on_delete=models.PROTECT, null=True, blank=True
+    )
 
     class Meta(BaseModel.Meta):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(paisa_per_token__gt=0), name="school_wallet_positive_token_rate"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    guardian_credit_limit_tokens__lte=models.F("school_credit_limit_tokens")
+                ),
+                name="school_wallet_credit_within_ceiling",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(guardian_credit_limit_tokens=0)
+                | models.Q(credit_approval_guardian__isnull=False),
+                name="school_wallet_credit_requires_guardian",
+            ),
         ]
 
 

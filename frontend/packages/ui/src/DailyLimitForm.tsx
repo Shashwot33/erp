@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-type Limits = { limit_tokens: string | null; effective_limit_tokens: string | null };
+type Limits = { limit_tokens: string | null; effective_limit_tokens: string | null; school_ceiling_tokens?: string };
 type Labels = {
   heading: string; limit: string; help: string; effective: string; unlimited: string;
   loading: string; save: string; saved: string; error: string;
+  ceiling?: string;
 };
 
 export function DailyLimitForm({ path, request, labels, format, control }: {
@@ -44,6 +45,7 @@ export function DailyLimitForm({ path, request, labels, format, control }: {
     <h3 className="font-semibold">{labels.heading}</h3>
     {!limits && status !== "error" && <p role="status">{labels.loading}</p>}
     {limits && <>
+      {labels.ceiling && limits.school_ceiling_tokens !== undefined && <p>{labels.ceiling} · {format(limits.school_ceiling_tokens)}</p>}
       <p>{labels.effective} · {limits.effective_limit_tokens === null ? labels.unlimited : format(limits.effective_limit_tokens)}</p>
       <form key={limits.limit_tokens ?? ""} onSubmit={save} className="grid gap-2">
         <label className="grid gap-1">{labels.limit}

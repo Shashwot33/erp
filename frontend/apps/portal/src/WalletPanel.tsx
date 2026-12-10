@@ -7,7 +7,7 @@ import type { RequestApi } from "./session";
 import { WalletStatement } from "./WalletStatement";
 
 type Topup = { id: string; tokens: string; cash_paisa: string; created_at: string };
-type Wallet = { enabled: boolean; balance_tokens: string; topups: Topup[]; can_edit_daily_limit?: boolean };
+type Wallet = { enabled: boolean; balance_tokens: string; topups: Topup[]; can_edit_daily_limit?: boolean; can_edit_credit_limit?: boolean };
 
 export function WalletPanel({ path, account, request }: {
   path: string;
@@ -43,6 +43,16 @@ export function WalletPanel({ path, account, request }: {
           heading: t("dailyLimitHeading"), limit: t("guardianDailyLimit"), help: t("dailyLimitHelp"),
           effective: t("effectiveDailyLimit"), unlimited: t("noDailyLimit"), loading: t("loading"),
           save: t("save"), saved: t("saved"), error: t("requestFailed"),
+        }}
+      />}
+      {wallet.data.can_edit_credit_limit && <DailyLimitForm
+        key={`credit:${path}`} path={`${path}wallet/credit-limit/`} request={request}
+        format={(amount) => tokens.format(BigInt(amount))}
+        labels={{
+          heading: t("creditApprovalHeading"), limit: t("guardianCreditLimit"), help: t("guardianCreditHelp"),
+          effective: t("approvedCreditLimit"), ceiling: t("schoolCreditCeiling"),
+          unlimited: t("noDailyLimit"), loading: t("loading"), save: t("save"), saved: t("saved"),
+          error: t("requestFailed"),
         }}
       />}
       <h3>{t("walletCashTopups")}</h3>

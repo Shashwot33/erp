@@ -1,9 +1,14 @@
 from django.urls import path
 
 from packs.school.portal import views
-from packs.school.wallet.views import GuardianWalletDailyLimit
+from packs.school.wallet.views import GuardianWalletCreditLimit, GuardianWalletDailyLimit
 
 urlpatterns = [
+    path(
+        "children/<uuid:student_id>/wallet/credit-limit/",
+        GuardianWalletCreditLimit.as_view(),
+        name="portal-wallet-credit-limit",
+    ),
     path(
         "children/<uuid:student_id>/wallet/daily-limit/",
         GuardianWalletDailyLimit.as_view(),

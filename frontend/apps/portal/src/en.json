@@ -1,4 +1,9 @@
 {
+  "creditApprovalHeading": "Wallet credit approval",
+  "guardianCreditLimit": "Approve credit in tokens",
+  "guardianCreditHelp": "Choose an amount up to the school ceiling. Enter 0 to withdraw your approval. This setting records approval for future credit checkout.",
+  "schoolCreditCeiling": "School ceiling in tokens",
+  "approvedCreditLimit": "Approved credit in tokens",
   "dailyLimitHeading": "Daily wallet spending",
   "guardianDailyLimit": "Guardian limit in tokens",
   "dailyLimitHelp": "Leave blank for no guardian cap. Enter 0 to pause purchases.",

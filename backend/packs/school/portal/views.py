@@ -149,6 +149,7 @@ class FamilyWalletOutput(InputSerializer):
     balance_tokens = serializers.CharField()
     topups = TopupOutput(many=True)
     can_edit_daily_limit = serializers.BooleanField()
+    can_edit_credit_limit = serializers.BooleanField()
 
 
 class FamilyWallet(FamilyView):
@@ -162,6 +163,7 @@ class FamilyWallet(FamilyView):
                     "balance_tokens": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
+                    "can_edit_credit_limit": False,
                 }
             )
         record("read_sensitive", "school_wallet.wallet", student.pk)
@@ -173,21 +175,24 @@ class FamilyWallet(FamilyView):
                     "balance_tokens": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
+                    "can_edit_credit_limit": False,
                 }
             )
         history = TopupOutput(wallet_selectors.recent_topups(wallet), many=True)
+        daily_enabled = wallet_selectors.spending_limits_enabled()
+        credit_enabled = wallet_selectors.credit_limits_enabled()
+        guardian = (
+            (daily_enabled or credit_enabled)
+            and student.status == StudentProfile.Status.ACTIVE
+            and gate_selectors.primary_guardians(cast(User, request.user), student.pk).exists()
+        )
         return Response(
             {
                 "enabled": True,
                 "balance_tokens": str(wallet.balance_tokens),
                 "topups": history.data,
-                "can_edit_daily_limit": (
-                    wallet_selectors.spending_limits_enabled()
-                    and student.status == StudentProfile.Status.ACTIVE
-                    and gate_selectors.primary_guardians(
-                        cast(User, request.user), student.pk
-                    ).exists()
-                ),
+                "can_edit_daily_limit": guardian and daily_enabled,
+                "can_edit_credit_limit": guardian and credit_enabled,
             }
         )
 

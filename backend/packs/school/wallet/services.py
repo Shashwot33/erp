@@ -10,7 +10,14 @@ from shared.finance.services import Posting, checked_paisa, post_journal
 
 from packs.school.students.models import StudentProfile
 from packs.school.wallet.models import Wallet, WalletCard, WalletTransaction
-from packs.school.wallet.selectors import daily_limit, enabled, spending_limits_enabled, spent_on
+from packs.school.wallet.selectors import (
+    credit_guardians,
+    credit_limits_enabled,
+    daily_limit,
+    enabled,
+    spending_limits_enabled,
+    spent_on,
+)
 
 SETTINGS_KEY = "school-wallet"
 
@@ -144,6 +151,33 @@ def update_daily_limit(wallet_id: UUID, limit: int | None, *, guardian: bool) ->
         if wallet.school_daily_limit_tokens == limit:
             return wallet
         wallet.school_daily_limit_tokens = limit
+    wallet.save()
+    return wallet
+
+
+@transaction.atomic
+def update_credit_limit(wallet_id: UUID, limit: int, *, guardian_id: UUID | None = None) -> Wallet:
+    if not credit_limits_enabled():
+        raise ValidationError(_("Wallet credit approval is disabled for this school."))
+    wallet = Wallet.objects.select_for_update().get(pk=wallet_id, is_void=False)
+    checked_paisa(limit)
+    if guardian_id is not None:
+        if not credit_guardians(wallet).filter(pk=guardian_id).exists():
+            raise ValidationError(_("Choose an active primary guardian."))
+        if limit > wallet.school_credit_limit_tokens:
+            raise ValidationError(_("The guardian limit cannot exceed the school credit limit."))
+        if (
+            wallet.credit_approval_guardian_id == guardian_id
+            and wallet.guardian_credit_limit_tokens == limit
+        ):
+            return wallet
+        wallet.credit_approval_guardian_id = guardian_id
+        wallet.guardian_credit_limit_tokens = limit
+    else:
+        if wallet.school_credit_limit_tokens == limit:
+            return wallet
+        wallet.school_credit_limit_tokens = limit
+        wallet.guardian_credit_limit_tokens = min(wallet.guardian_credit_limit_tokens, limit)
     wallet.save()
     return wallet
 

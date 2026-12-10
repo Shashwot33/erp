@@ -17,8 +17,20 @@ from rest_framework.views import APIView
 
 from packs.school.gate.selectors import primary_guardians
 from packs.school.wallet.models import Wallet, WalletTransaction
-from packs.school.wallet.selectors import daily_limit, spending_limits_enabled
-from packs.school.wallet.services import block_card, cash_topup, issue_card, update_daily_limit
+from packs.school.wallet.selectors import (
+    approved_credit_guardian,
+    approved_credit_limit,
+    credit_limits_enabled,
+    daily_limit,
+    spending_limits_enabled,
+)
+from packs.school.wallet.services import (
+    block_card,
+    cash_topup,
+    issue_card,
+    update_credit_limit,
+    update_daily_limit,
+)
 
 
 class TopupInput(InputSerializer):
@@ -80,24 +92,43 @@ class DailyLimitOutput(InputSerializer):
     effective_limit_tokens = serializers.CharField(allow_null=True)
 
 
-class WalletDailyLimit(APIView):
+class CreditLimitOutput(DailyLimitOutput):
+    school_ceiling_tokens = serializers.CharField()
+
+
+class WalletLimitView(APIView):
     permission_classes = [RequiresPermission]
     permission_code = "school.wallet.card_manage"
     guardian = False
+    credit = False
 
-    def wallet(self, request: Request, student_id: UUID) -> Wallet:
-        if not spending_limits_enabled():
+    def wallet(self, request: Request, student_id: UUID) -> tuple[Wallet, UUID | None]:
+        enabled = credit_limits_enabled() if self.credit else spending_limits_enabled()
+        if not enabled:
             raise Http404
+        guardian_id = None
         if self.guardian:
             guardians = primary_guardians(cast(User, request.user), student_id)
             if request.method == "POST":
                 guardians = guardians.select_for_update(of=("self",))
-            if not guardians.exists():
+            guardian_id = guardians.values_list("pk", flat=True).first()
+            if guardian_id is None:
                 raise PermissionDenied()
-        return Wallet.objects.get(
+        wallet = Wallet.objects.get(
             student_id=student_id, student__is_void=False, student__status="active", is_void=False
         )
+        return wallet, guardian_id
 
+    @transaction.atomic
+    def save_limit(self, request: Request, student_id: UUID) -> Wallet:
+        wallet, guardian_id = self.wallet(request, student_id)
+        value = data_for(DailyLimitInput, request)["limit_tokens"]
+        if self.credit:
+            return update_credit_limit(wallet.pk, value or 0, guardian_id=guardian_id)
+        return update_daily_limit(wallet.pk, value, guardian=self.guardian)
+
+
+class WalletDailyLimit(WalletLimitView):
     def limit_response(self, wallet: Wallet) -> Response:
         own_limit = (
             wallet.guardian_daily_limit_tokens
@@ -115,18 +146,50 @@ class WalletDailyLimit(APIView):
 
     @extend_schema(responses=DailyLimitOutput)
     def get(self, request: Request, student_id: UUID) -> Response:
-        wallet = self.wallet(request, student_id)
+        wallet, _guardian_id = self.wallet(request, student_id)
         record("read_sensitive", "school_wallet.spending_limit", wallet.pk)
         return self.limit_response(wallet)
 
     @extend_schema(request=DailyLimitInput, responses=DailyLimitOutput)
-    @transaction.atomic
     def post(self, request: Request, student_id: UUID) -> Response:
-        wallet = self.wallet(request, student_id)
-        value = data_for(DailyLimitInput, request)["limit_tokens"]
-        return self.limit_response(update_daily_limit(wallet.pk, value, guardian=self.guardian))
+        return self.limit_response(self.save_limit(request, student_id))
 
 
 class GuardianWalletDailyLimit(WalletDailyLimit):
+    permission_code = "school.portal.read"
+    guardian = True
+
+
+class WalletCreditLimit(WalletLimitView):
+    credit = True
+
+    def limit_response(self, wallet: Wallet) -> Response:
+        own_limit = wallet.school_credit_limit_tokens
+        if self.guardian:
+            own_limit = (
+                wallet.guardian_credit_limit_tokens if approved_credit_guardian(wallet) else 0
+            )
+        return Response(
+            CreditLimitOutput(
+                {
+                    "limit_tokens": own_limit,
+                    "effective_limit_tokens": approved_credit_limit(wallet),
+                    "school_ceiling_tokens": wallet.school_credit_limit_tokens,
+                }
+            ).data
+        )
+
+    @extend_schema(responses=CreditLimitOutput)
+    def get(self, request: Request, student_id: UUID) -> Response:
+        wallet, _guardian_id = self.wallet(request, student_id)
+        record("read_sensitive", "school_wallet.credit_approval", wallet.pk)
+        return self.limit_response(wallet)
+
+    @extend_schema(request=DailyLimitInput, responses=CreditLimitOutput)
+    def post(self, request: Request, student_id: UUID) -> Response:
+        return self.limit_response(self.save_limit(request, student_id))
+
+
+class GuardianWalletCreditLimit(WalletCreditLimit):
     permission_code = "school.portal.read"
     guardian = True

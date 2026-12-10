@@ -11,9 +11,20 @@ from packs.school.shop import views as shop
 from packs.school.students import directory_views
 from packs.school.students import views as students
 from packs.school.transport import views as transport
-from packs.school.wallet.views import BlockCard, CashTopup, IssueCard, WalletDailyLimit
+from packs.school.wallet.views import (
+    BlockCard,
+    CashTopup,
+    IssueCard,
+    WalletCreditLimit,
+    WalletDailyLimit,
+)
 
 urlpatterns = [
+    path(
+        "students/<uuid:student_id>/wallet/credit-limit/",
+        WalletCreditLimit.as_view(),
+        name="school-wallet-credit-limit",
+    ),
     path(
         "students/<uuid:student_id>/wallet/daily-limit/",
         WalletDailyLimit.as_view(),

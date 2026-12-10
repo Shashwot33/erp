@@ -5,9 +5,13 @@ import { useTranslation } from "react-i18next";
 import { control } from "./controls";
 import type { RequestApi } from "./useSession";
 
-export function WalletCardControls({ student, request, canSetLimit }: { student: string; request: RequestApi; canSetLimit?: boolean }) {
+export function WalletCardControls({ student, request, canSetLimit, canSetCredit }: {
+  student: string; request: RequestApi; canSetLimit?: boolean; canSetCredit?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const path = `students/${student}/wallet/cards/`;
+  const tokens = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN");
+  const format = (amount: string) => tokens.format(BigInt(amount));
   const issue = useMutation({ mutationFn: () => request<{ id: string }>(path, {}) });
   const block = useMutation({
     mutationFn: (id: string) => request(`${path}${id}/block/`, {}),
@@ -28,10 +32,18 @@ export function WalletCardControls({ student, request, canSetLimit }: { student:
     {(issue.isError || block.isError) && <p role="alert">{t("requestFailed")}</p>}
     {canSetLimit && <DailyLimitForm
       path={`students/${student}/wallet/daily-limit/`} request={request} control={control}
-      format={(amount) => new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN").format(BigInt(amount))}
+      format={format}
       labels={{
         heading: t("dailyLimitHeading"), limit: t("schoolDailyLimit"), help: t("dailyLimitHelp"),
         effective: t("effectiveDailyLimit"), unlimited: t("noDailyLimit"), loading: t("loading"),
+        save: t("save"), saved: t("saved"), error: t("requestFailed"),
+      }}
+    />}
+    {canSetCredit && <DailyLimitForm
+      path={`students/${student}/wallet/credit-limit/`} request={request} control={control} format={format}
+      labels={{
+        heading: t("creditApprovalHeading"), limit: t("schoolCreditLimit"), help: t("schoolCreditHelp"),
+        effective: t("approvedCreditLimit"), unlimited: t("noDailyLimit"), loading: t("loading"),
         save: t("save"), saved: t("saved"), error: t("requestFailed"),
       }}
     />}

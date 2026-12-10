@@ -9,6 +9,7 @@ import type { RequestApi } from "./useSession";
 type RecordData = {
   can_manage_wallet_card?: boolean;
   can_manage_wallet_daily_limit?: boolean;
+  can_manage_wallet_credit_limit?: boolean;
   can_print_id?: boolean;
   can_view_analytics?: boolean;
   onboarding_status?: "pending" | "retrying" | "processed" | null;
@@ -88,7 +89,8 @@ export function StudentRecordPanel({ student, tab, request, download }: {
         onClick={() => print.mutate()}>{t("studentIdDownload")}</button>
       {print.isError && <p role="alert">{t("requestFailed")}</p>}
     </div>}
-    {data.can_manage_wallet_card && <WalletCardControls key={student} student={student} request={request} canSetLimit={data.can_manage_wallet_daily_limit} />}
+    {data.can_manage_wallet_card && <WalletCardControls key={student} student={student} request={request}
+      canSetLimit={data.can_manage_wallet_daily_limit} canSetCredit={data.can_manage_wallet_credit_limit} />}
     {data.history.length > 0 && (
       <section>
         <h3 className="font-semibold">{t("studentRecordChangeHistory")}</h3>

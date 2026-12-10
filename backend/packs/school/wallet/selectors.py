@@ -1,9 +1,10 @@
 from datetime import date
 
 from django.db.models import QuerySet, Sum
+from kernel.accounts.models import Membership
 from kernel.tenancy.models import FeatureFlag
 
-from packs.school.students.models import StudentProfile
+from packs.school.students.models import GuardianLink, StudentProfile
 from packs.school.wallet.models import Wallet, WalletTransaction
 
 
@@ -18,6 +19,41 @@ def spending_limits_enabled() -> bool:
             code="school-wallet-spending-limits", enabled=True, is_void=False
         ).exists()
     )
+
+
+def credit_limits_enabled() -> bool:
+    return (
+        enabled()
+        and FeatureFlag.objects.filter(
+            code="school-wallet-credit-approval", enabled=True, is_void=False
+        ).exists()
+    )
+
+
+def credit_guardians(wallet: Wallet) -> QuerySet[GuardianLink]:
+    active_users = Membership.objects.filter(is_void=False, user__is_active=True).values("user_id")
+    return GuardianLink.objects.filter(
+        student_id=wallet.student_id,
+        is_primary=True,
+        account_id__in=active_users,
+        is_void=False,
+        account__is_active=True,
+        relation__is_void=False,
+        relation__person__is_void=False,
+    )
+
+
+def approved_credit_guardian(wallet: Wallet) -> bool:
+    return (
+        wallet.credit_approval_guardian_id is not None
+        and credit_guardians(wallet).filter(pk=wallet.credit_approval_guardian_id).exists()
+    )
+
+
+def approved_credit_limit(wallet: Wallet) -> int:
+    if not credit_limits_enabled() or not approved_credit_guardian(wallet):
+        return 0
+    return min(wallet.school_credit_limit_tokens, wallet.guardian_credit_limit_tokens)
 
 
 def daily_limit(wallet: Wallet) -> int | None:
