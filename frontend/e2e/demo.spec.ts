@@ -66,6 +66,30 @@ test("each staff role has its own landing and the switcher remembers it", async 
   }
 });
 
+test("workspace URLs survive refresh and resolve only screens available to the signed-in role", async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/dev/role-login/")) return route.fulfill({ json: { access: "demo", refresh: "demo-refresh" } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption("teacher");
+  await page.getByRole("button", { name: "Enter demo" }).click();
+  await expect(page).toHaveURL(/\/workspace\/school\/teacher-tools$/);
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/school\/attendance$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Attendance", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workspace\/school\/teacher-tools$/);
+  await page.goto("/workspace/school/finance");
+  await expect(page).toHaveURL(/\/workspace\/school\/teacher-tools$/);
+  await expect(page.getByRole("button", { name: "Finance", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Switch role" }).click();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Demo role", exact: true })).toBeVisible();
+});
+
 test("vendor finds a product by barcode and checks out", async ({ page }) => {
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -116,11 +140,11 @@ test("persists the admin display theme across reload", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-for (const [role, tokenRole, landing] of [
-  ["teacher", "teacher", "Teacher tools"],
-  ["owner", "owner", "Students"],
-  ["pilot", "super_admin", "Pilot tools"],
-  ["gate_operator", "gate_operator", "Gate check-in"],
+for (const [role, tokenRole, landing, path] of [
+  ["teacher", "teacher", "Teacher tools", "/workspace/school/teacher-tools"],
+  ["owner", "owner", "Students", "/workspace/school/students"],
+  ["pilot", "super_admin", "Pilot tools", "/workspace/pilot"],
+  ["gate_operator", "gate_operator", "Gate check-in", "/workspace/school/gate-desk"],
 ] as const) {
   test(`family portal can open the ${role} demo workspace`, async ({ page }) => {
     await page.route("**/api/v1/**", async (route) => {
@@ -139,6 +163,6 @@ for (const [role, tokenRole, landing] of [
     await picker.selectOption(role);
     await page.getByRole("button", { name: "Enter demo" }).click();
     await expect(page.getByRole("button", { name: landing, exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL("http://localhost:5193/");
+    await expect(page).toHaveURL(`http://localhost:5193${path}`);
   });
 }

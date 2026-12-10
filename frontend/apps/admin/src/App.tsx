@@ -11,8 +11,7 @@ import { PilotConsole } from "./PilotConsole";
 import { School, schoolPages, type SchoolPage } from "./School";
 import { SignIn } from "./SignIn";
 import { useSession } from "./useSession";
-
-type Screen = "people" | "school" | "pilotTools" | "assistant" | "demoProfile" | "canteenPos";
+import { navigateWorkspace, resolveWorkspace, type Screen, useWorkspacePath, workspacePath } from "./workspaceRoute";
 
 const demoPages: Record<StaffDemoRole, readonly SchoolPage[]> = {
   teacher: ["teacherTools", "attendance", "exams", "questionBank"],
@@ -32,15 +31,14 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage === "ne" ? "ne" : "en";
   const title = t("product");
-  const connection = useSession();
+  const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
+  const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
+  const connection = useSession(demoEnabled);
   const [queryClient] = useState(() => new QueryClient());
-  const [screen, setScreen] = useState<Screen>("school");
-  const [schoolPage, setSchoolPage] = useState<SchoolPage>("students");
+  const path = useWorkspacePath();
   const [demoRedirectFailed, setDemoRedirectFailed] = useState(false);
   const updateSession = connection.update;
 
-  const demoOnly = import.meta.env.VITE_DEV_ROLE_SWITCH === "1";
-  const demoEnabled = demoOnly || import.meta.env.VITE_DEMO_ROLE_SWITCHER === "true";
   const demoRole = connection.session?.demoRole;
   const pages = demoRole ? demoPages[demoRole] : schoolPages;
   const navigation: readonly Screen[] = !demoRole || demoRole === "super_admin"
@@ -48,14 +46,26 @@ export default function App() {
     : demoRole === "admin" || demoRole === "owner"
       ? ["school", "people", "canteenPos", "assistant"]
       : demoRole === "canteen_vendor" ? ["canteenPos"] : pages.length ? ["school", "assistant"] : ["demoProfile"];
+  const home = demoRole === "super_admin" ? "pilotTools" : navigation[0];
+  const { screen, schoolPage, canonical } = resolveWorkspace(path, navigation, pages, home, demoRole);
+  const openScreen = (item: Screen) => navigateWorkspace(
+    workspacePath(item, item === "school" ? schoolPage : item === "demoProfile" ? demoRole : undefined),
+  );
+  const openSchoolPage = (page: SchoolPage) => navigateWorkspace(workspacePath("school", page));
+
+  useEffect(() => {
+    if (connection.session && path !== canonical) navigateWorkspace(canonical, true);
+  }, [canonical, connection.session, path]);
 
   const openStaffDemo = useCallback(async (role: StaffDemoRole | "pilot") => {
     const sessionRole = role === "pilot" ? "super_admin" : role;
     const tokens = await api<Tokens>("dev/role-login/", "demo-school", undefined, { role: sessionRole });
     queryClient.clear();
     const landing = demoPages[sessionRole][0];
-    setScreen(sessionRole === "super_admin" ? "pilotTools" : sessionRole === "canteen_vendor" ? "canteenPos" : landing ? "school" : "demoProfile");
-    if (landing) setSchoolPage(landing);
+    const homePath = sessionRole === "super_admin" ? workspacePath("pilotTools")
+      : sessionRole === "canteen_vendor" ? workspacePath("canteenPos")
+        : landing ? workspacePath("school", landing) : workspacePath("demoProfile", sessionRole);
+    navigateWorkspace(homePath, true);
     updateSession({ ...tokens, tenant: "demo-school", demoRole: sessionRole });
   }, [queryClient, updateSession]);
 
@@ -81,7 +91,7 @@ export default function App() {
           {connection.session && (
             <nav aria-label={t("workspace")} className="mt-5 flex gap-3 md:flex-col">
               {navigation.map((item) => (
-                <button key={item} type="button" className="rounded-md px-3 py-2 text-left text-sm aria-pressed:bg-white/20" aria-pressed={screen === item} onClick={() => setScreen(item)}>
+                <button key={item} type="button" className="rounded-md px-3 py-2 text-left text-sm aria-pressed:bg-white/20" aria-pressed={screen === item} onClick={() => openScreen(item)}>
                   {t(item)}
                 </button>
               ))}
@@ -109,7 +119,11 @@ export default function App() {
                 </select>
               </label>
               {connection.session && (
-                <button type="button" className={control} onClick={() => { queryClient.clear(); connection.update(null); }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>
+                <button type="button" className={control} onClick={() => {
+                  queryClient.clear();
+                  connection.update(null);
+                  navigateWorkspace("/", true);
+                }}>{t(demoEnabled ? "demoSwitch" : "signOut")}</button>
               )}
             </div>
           </header>
@@ -134,12 +148,12 @@ export default function App() {
                       ask={(question) => connection.request<AssistantAnswer>("assistant/ask/", { question, surface: "workspace" })}
                       describe={(answer) => t(`assistantAnswer_${answer.topic}`, { defaultValue: t("assistantAnswer_unresolved") })}
                       open={(destination) => {
-                        if (destination === "pilotTools" && navigation.some((item) => item === "pilotTools")) setScreen("pilotTools");
+                        if (destination === "pilotTools" && navigation.includes("pilotTools")) openScreen("pilotTools");
                         const page = pages.find((item) => item === destination);
-                        if (page) { setSchoolPage(page); setScreen("school"); }
+                        if (page) openSchoolPage(page);
                       }}
                     />
-                  ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={setSchoolPage} pages={pages} />
+                  ) : <School request={connection.request} download={connection.download} page={schoolPage} setPage={openSchoolPage} pages={pages} />
               : <div className="grid gap-5">
                 {demoEnabled && (
                   <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}
@@ -161,8 +175,6 @@ export default function App() {
                 {demoRedirectFailed && <p role="alert">{t("demoFailed")}</p>}
                 {!demoOnly && <SignIn onSignIn={(session) => {
                   queryClient.clear();
-                  setScreen("school");
-                  setSchoolPage("students");
                   connection.update(session);
                 }} />}
               </div>}

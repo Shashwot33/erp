@@ -1,15 +1,40 @@
+import { demoRoles } from "@sansar/ui";
 import { useCallback, useRef, useState } from "react";
 
 import { api, apiBlob, ApiError, type Session, type Tokens } from "./api";
 
-export function useSession() {
-  const [session, setSession] = useState<Session | null>(null);
-  const current = useRef<Session | null>(null);
+const sessionKey = "sansar-admin-session";
+
+function restoreSession(allowDemoSessions: boolean): Session | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? "null") as Session | null;
+    if (saved && typeof saved.tenant === "string" && typeof saved.access === "string" && typeof saved.refresh === "string") {
+      const role: unknown = saved.demoRole;
+      const staffRole = demoRoles.some(
+        (candidate) => candidate !== "parent" && candidate !== "student" && candidate !== "pilot" && candidate === role,
+      );
+      if (role === undefined || (allowDemoSessions && staffRole)) return saved;
+    }
+  } catch {
+    // Continue without persistence if this browser blocks session storage.
+  }
+  return null;
+}
+
+export function useSession(allowDemoSessions: boolean) {
+  const [session, setSession] = useState(() => restoreSession(allowDemoSessions));
+  const current = useRef(session);
   const refreshing = useRef<Promise<Session> | null>(null);
 
   const update = useCallback((value: Session | null) => {
     current.current = value;
     setSession(value);
+    try {
+      if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
+      else sessionStorage.removeItem(sessionKey);
+    } catch {
+      // The in-memory session still works.
+    }
   }, []);
 
   const request = useCallback(async <T,>(path: string, data?: unknown, method?: string, headers?: Record<string, string>): Promise<T> => {
