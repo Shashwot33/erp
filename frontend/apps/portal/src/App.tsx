@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import { useTranslation } from "react-i18next";
 
 import { BiometricConsent } from "./BiometricConsent";
+import { CreditPaymentReturn } from "./CreditPaymentReturn";
 import { BusPanel } from "./BusPanel";
 import { cachedRead, rpc, type Account, type Tokens } from "./api";
 import { NotificationPreferences } from "./NotificationPreferences";
@@ -300,8 +301,10 @@ function Dashboard({ account, request, integrated }: { account: Account; request
   const [selected, setSelected] = useState("");
   const [standaloneTab, setStandaloneTab] = useState<Tab>("overview");
   const pathname = useSyncExternalStore(subscribeToPath, () => location.pathname);
+  const returningFromPayment = integrated && pathname.startsWith("/family/wallet/payment/");
   const visibleTabs = tabs.filter((item) => account.demoRole !== "student" || item !== "messages");
-  const tab = integrated ? visibleTabs.find((item) => familyPath(item) === pathname) ?? "overview" : standaloneTab;
+  const tab = returningFromPayment ? "wallet"
+    : integrated ? visibleTabs.find((item) => familyPath(item) === pathname) ?? "overview" : standaloneTab;
   const setTab = (item: Tab) => {
     if (!visibleTabs.includes(item)) return;
     if (integrated) navigateFamily(familyPath(item));
@@ -309,8 +312,8 @@ function Dashboard({ account, request, integrated }: { account: Account; request
   };
   const canonical = familyPath(tab);
   useEffect(() => {
-    if (integrated && pathname !== canonical) navigateFamily(canonical, true);
-  }, [canonical, integrated, pathname]);
+    if (integrated && !returningFromPayment && pathname !== canonical) navigateFamily(canonical, true);
+  }, [canonical, integrated, pathname, returningFromPayment]);
   const children = useRead<Student[]>(account, request, `${base}children/`);
   const child = children.data?.data.find((item) => item.id === selected) ?? children.data?.data[0];
   const path = `${base}children/${child?.id ?? ""}/`;
@@ -437,7 +440,10 @@ export function App({ staffUrl, languageKey = "portal-language" }: { staffUrl?: 
       </header>
       <main>
         {session.account
-          ? <Dashboard key={session.account.namespace} account={session.account} request={session.request} integrated={integrated} />
+          ? <>
+            <CreditPaymentReturn account={session.account} request={session.request} />
+            <Dashboard key={session.account.namespace} account={session.account} request={session.request} integrated={integrated} />
+          </>
           : <>
             {demoEnabled && (
               <DemoRolePicker autoEnter={demoOnly} rememberKey={location.origin + ":demo-role"}

@@ -28,6 +28,7 @@ class PostedInvoiceLine(TypedDict):
 
 
 class PostedInvoice(TypedDict):
+    invoice_id: UUID
     number: str
     issued_on: date
     due_on: date
@@ -64,6 +65,7 @@ def posted_invoice_details(
         paid = invoice.paid_amount or 0
         result.append(
             {
+                "invoice_id": invoice.pk,
                 "number": invoice.number,
                 "issued_on": invoice.issued_on,
                 "due_on": invoice.due_on,

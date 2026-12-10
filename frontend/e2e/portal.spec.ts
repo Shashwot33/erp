@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const student = { id: "family-student", first_name: "Maya", last_name: "Shah" };
 
-async function signIn(page: Page) {
-  await page.goto("/");
+async function signIn(page: Page, url = "/") {
+  await page.goto(url);
   await page.getByLabel("Tenant slug (local development)").fill("pilot");
   await page.getByLabel("Mobile number").fill("+9779800000000");
   await page.getByRole("button", { name: "Send code" }).click();
@@ -151,6 +151,45 @@ test("a guardian sees the school credit ceiling and saves a separate approval", 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Approved credit in tokens · 40")).toBeVisible();
 });
+
+for (const provider of ["esewa", "khalti"] as const) {
+  test(`guardian pays a credit invoice with ${provider} and sees server confirmation`, async ({ page }) => {
+    const checkout = "12345678-1234-1234-1234-123456789abc";
+    const callback = `http://localhost:5193/family/wallet/payment/${checkout}?status=untrusted`;
+    let confirmed = false;
+    await page.route("**/wallet/", (route) => route.fulfill({
+      json: { enabled: true, balance_tokens: "0", outstanding_credit_paisa: confirmed ? "0" : "2000",
+        outstanding_credit_tokens: confirmed ? "0" : "20", topups: [] },
+    }));
+    await page.route("**/wallet/credit-invoices/", (route) => route.fulfill({
+      json: [{ invoice_id: "invoice", number: "INV-CREDIT", issued_on: "2026-12-16", due_on: "2026-12-26",
+        total_paisa: "2000", paid_paisa: confirmed ? "2000" : "0", due_paisa: confirmed ? "0" : "2000",
+        lines: [], payment_providers: [provider] }],
+    }));
+    await page.route("**/credit-invoices/invoice/checkout/", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ provider });
+      return route.fulfill({ json: {
+        id: checkout, url: "https://payment.example.test/checkout",
+        form_fields: provider === "esewa" ? { signature: "signed-form" } : {},
+      } });
+    });
+    await page.route("https://payment.example.test/checkout", (route) => {
+      expect(route.request().method()).toBe(provider === "esewa" ? "POST" : "GET");
+      return route.fulfill({ status: 303, headers: { location: callback } });
+    });
+    await page.route(`**/credit-checkouts/${checkout}/confirm/`, (route) => {
+      expect(route.request().postDataJSON()).toEqual({});
+      confirmed = true;
+      return route.fulfill({ json: { status: "paid" } });
+    });
+    await signIn(page, "http://localhost:5193/family");
+    await page.getByRole("navigation").getByRole("button", { name: "Wallet", exact: true }).click();
+    await page.getByRole("button", { name: provider === "esewa" ? "Pay with eSewa" : "Pay with Khalti" }).click();
+    await expect(page.getByText("Payment confirmed. Your wallet credit balance has been updated.")).toBeVisible();
+    await expect(page.getByText("Total Rs. 20.00 · Paid Rs. 20.00 · Due Rs. 0.00")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/payment/${checkout}$`));
+  });
+}
 
 test("shows published results", async ({ page }) => {
   await signIn(page);

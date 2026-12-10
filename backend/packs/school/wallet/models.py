@@ -137,3 +137,37 @@ class WalletCreditBillPurchase(BaseModel):
                 fields=["bill", "purchase"], name="school_wallet_credit_bill_purchase_unique"
             )
         ]
+
+
+class WalletCreditCheckout(BaseModel):
+    bill = models.ForeignKey(WalletCreditBill, on_delete=models.PROTECT)
+    method = models.ForeignKey("finance.PaymentMethod", on_delete=models.PROTECT)
+    payment = models.OneToOneField("finance.Payment", on_delete=models.PROTECT, null=True)
+    provider = models.CharField(max_length=8)
+    reference = models.CharField(max_length=128)
+    provider_transaction = models.CharField(max_length=128, blank=True)
+    handoff_url = models.URLField(max_length=1000)
+    handoff_fields = models.JSONField(default=dict)
+    amount = models.PositiveBigIntegerField()
+    next_check = models.DateTimeField()
+    status = models.CharField(max_length=8, default="pending")
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bill"],
+                condition=models.Q(status="pending", is_void=False),
+                name="wallet_one_pending_checkout",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "provider", "reference"], name="wallet_credit_checkout_reference"
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "provider", "provider_transaction"],
+                condition=~models.Q(provider_transaction=""),
+                name="wallet_credit_provider_transaction",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "status", "next_check"], name="wallet_credit_due_checks")
+        ]

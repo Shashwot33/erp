@@ -1,5 +1,5 @@
 import { DailyLimitForm } from "@sansar/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { Account } from "./api";
@@ -13,6 +13,7 @@ type Wallet = {
 };
 
 type CreditInvoice = {
+  invoice_id?: string; payment_providers?: string[];
   number: string; issued_on: string; due_on: string; total_paisa: string; paid_paisa: string; due_paisa: string;
   lines: { item: string; quantity: number; service_day: string; unit_price_paisa: string; prepaid_paisa: string; total_paisa: string }[];
 };
@@ -34,6 +35,29 @@ export function WalletPanel({ path, account, request }: {
     queryFn: () => request<CreditInvoice[]>(`${route}credit-invoices/`),
     enabled: Boolean(wallet.data),
     retry: false,
+  });
+  const payCredit = useMutation({
+    mutationFn: ({ invoice, provider }: { invoice: string; provider: string }) => request<{
+      url: string; form_fields: Record<string, string>;
+    }>(`${route}credit-invoices/${invoice}/checkout/`, { provider }),
+    onSuccess: (checkout) => {
+      if (Object.keys(checkout.form_fields).length === 0) {
+        location.assign(checkout.url);
+        return;
+      }
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = checkout.url;
+      for (const [name, value] of Object.entries(checkout.form_fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.append(input);
+      }
+      document.body.append(form);
+      form.submit();
+    },
   });
   const locale = i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN";
   const tokens = new Intl.NumberFormat(locale);
@@ -91,12 +115,19 @@ export function WalletPanel({ path, account, request }: {
         <h4>{invoice.number} · <time dateTime={invoice.issued_on}>{invoice.issued_on}</time></h4>
         <p>{t("monthlyFeeTotals", { total: money(invoice.total_paisa), paid: money(invoice.paid_paisa), due: money(invoice.due_paisa) })}</p>
         <p>{t("creditInvoiceDueOn", { date: invoice.due_on })}</p>
+        {invoice.due_paisa !== "0" && invoice.payment_providers?.map((provider) => (
+          <button type="button" key={provider} disabled={payCredit.isPending}
+            onClick={() => { if (invoice.invoice_id) payCredit.mutate({ invoice: invoice.invoice_id, provider }); }}>
+            {t(`payCredit_${provider}`)}
+          </button>
+        ))}
         <ul>{invoice.lines.map((line, index) => <li key={index}>
           <time dateTime={line.service_day}>{line.service_day}</time> · {line.item} · {
             t("walletStatementLine", { count: line.quantity, price: money(line.unit_price_paisa), total: money(line.total_paisa) })
           } · {t("monthlyCreditSplit", { prepaid: money(line.prepaid_paisa), credit: money(line.total_paisa) })}
         </li>)}</ul>
       </article>)}
+      {payCredit.isError && <p role="alert" className="error">{t("creditCheckoutFailed")}</p>}
     </section>}
   </section>;
 }

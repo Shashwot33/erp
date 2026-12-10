@@ -102,6 +102,7 @@ DEMO_ROLE_SWITCHER = env.bool("DEMO_ROLE_SWITCHER", default=False)
 DEV_ROLE_HOSTS = env.list("DEV_ROLE_HOSTS", default=["localhost", "127.0.0.1", "[::1]"])
 AUTH_FAKE_SMS_ENABLED = False
 SCHOOL_FAKE_GATEWAY_ENABLED = False
+WALLET_CREDIT_GATEWAYS = env.json("WALLET_CREDIT_GATEWAYS", default={})
 SCHOOL_MAILBOX_FAKE_ENABLED = False
 ONBOARDING_CONTROL_TENANT = env("ONBOARDING_CONTROL_TENANT", default="")
 BACKUP_DATABASE_URL = env("BACKUP_DATABASE_URL", default="")
@@ -136,6 +137,10 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
 CELERY_BEAT_SCHEDULE = {
+    "wallet-credit-payment-checks": {
+        "task": "packs.school.wallet.tasks.schedule_credit_payment_checks",
+        "schedule": 60.0,
+    },
     "event-outbox": {
         "task": "config.tasks.schedule_outbox",
         "schedule": 60.0,

@@ -1,4 +1,11 @@
 {
+  "payCredit_esewa": "eSewa बाट तिर्नुहोस्",
+  "payCredit_khalti": "Khalti बाट तिर्नुहोस्",
+  "creditCheckoutFailed": "भुक्तानी सेवा अहिले उपलब्ध छैन। फेरि प्रयास गर्नुअघि भुक्तानीको स्थिति जाँच्नुहोस्।",
+  "creditPayment_pending": "भुक्तानी सेवा प्रदायकको पुष्टिको प्रतीक्षामा।",
+  "creditPayment_paid": "भुक्तानी पुष्टि भयो। वालेट उधारोको बाँकी रकम अद्यावधिक भयो।",
+  "creditPayment_closed": "सेवा प्रदायकले यो भुक्तानी प्रयास बन्द गर्‍यो।",
+  "creditPaymentCheck": "भुक्तानी स्थिति जाँच्नुहोस्",
   "walletCreditInvoices": "वालेट उधारोका मासिक बिलहरू",
   "walletOutstandingAmount": "तिर्न बाँकी वालेट उधारो: {{amount}}",
   "creditInvoiceDueOn": "{{date}} सम्म तिर्नुहोस्",

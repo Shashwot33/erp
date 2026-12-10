@@ -1,4 +1,11 @@
 {
+  "payCredit_esewa": "Pay with eSewa",
+  "payCredit_khalti": "Pay with Khalti",
+  "creditCheckoutFailed": "The payment service is unavailable right now. Check the payment status before trying again.",
+  "creditPayment_pending": "Waiting for the payment provider to confirm.",
+  "creditPayment_paid": "Payment confirmed. Your wallet credit balance has been updated.",
+  "creditPayment_closed": "The provider closed this payment attempt.",
+  "creditPaymentCheck": "Check payment status",
   "walletCreditInvoices": "Monthly wallet credit invoices",
   "walletOutstandingAmount": "Outstanding wallet credit: {{amount}}",
   "creditInvoiceDueOn": "Payment due {{date}}",

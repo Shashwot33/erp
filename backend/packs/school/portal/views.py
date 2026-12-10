@@ -5,6 +5,7 @@ from uuid import UUID
 from django.core.files.storage import storages
 from django.db import transaction
 from django.http import HttpResponse
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import Membership, User
@@ -15,10 +16,11 @@ from kernel.files.models import FileAsset
 from kernel.rbac.permissions import RequiresPermission
 from kernel.tenancy.context import tenant_id
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from shared.finance.credit_gateways import GatewayUnavailable
 from shared.finance.documents import read_document
 from shared.finance.selectors import posted_invoice_details
 from shared.finance.serializers import PaymentOutput
@@ -51,6 +53,12 @@ from packs.school.students.models import StudentProfile
 from packs.school.students.views import StudentOutput
 from packs.school.transport import selectors as transport_selectors
 from packs.school.wallet import selectors as wallet_selectors
+from packs.school.wallet.credit_payments import (
+    available_providers,
+    confirm_credit_checkout,
+    start_credit_checkout,
+)
+from packs.school.wallet.models import WalletCreditCheckout
 from packs.school.wallet.views import TopupOutput
 
 
@@ -247,8 +255,13 @@ class PostedFeeOutput(InputSerializer):
     lines = PostedFeeLineOutput(many=True)
 
 
+class CreditInvoiceOutput(PostedFeeOutput):
+    invoice_id = serializers.UUIDField()
+    payment_providers = serializers.ListField(child=serializers.CharField())
+
+
 class WalletCreditInvoices(FamilyView):
-    @extend_schema(responses=PostedFeeOutput(many=True))
+    @extend_schema(responses=CreditInvoiceOutput(many=True))
     def get(self, request: Request, student_id: UUID) -> Response:
         student = self.selected(request, student_id)
         bills = wallet_selectors.wallet_credit_bills().filter(
@@ -258,7 +271,64 @@ class WalletCreditInvoices(FamilyView):
         invoices = posted_invoice_details(
             bills.values_list("invoice_id", flat=True)[:100], date.min, date.max
         )
-        return Response([PostedFeeOutput(dict(invoice)).data for invoice in invoices])
+        providers = available_providers() if invoices else []
+        return Response(
+            [
+                CreditInvoiceOutput({**invoice, "payment_providers": providers}).data
+                for invoice in invoices
+            ]
+        )
+
+
+class CreditPaymentUnavailable(APIException):
+    status_code = 503
+    default_detail = _("Payment verification is temporarily unavailable.")
+
+
+class CreditCheckoutInput(InputSerializer):
+    provider = serializers.ChoiceField(choices=("esewa", "khalti"))
+
+
+class CreditHandoffOutput(InputSerializer):
+    id = serializers.UUIDField()
+    url = serializers.URLField()
+    form_fields = serializers.DictField(child=serializers.CharField())
+
+
+class WalletCreditInvoiceCheckout(FamilyView):
+    @extend_schema(request=CreditCheckoutInput, responses={201: CreditHandoffOutput})
+    def post(self, request: Request, student_id: UUID, invoice_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        bill = wallet_selectors.wallet_credit_bills().get(
+            wallet__student_id=student.pk, payer_id=request.user.pk, invoice_id=invoice_id
+        )
+        try:
+            attempt = start_credit_checkout(
+                bill, data_for(CreditCheckoutInput, request)["provider"]
+            )
+        except GatewayUnavailable as exc:
+            raise CreditPaymentUnavailable() from exc
+        return Response(
+            {"id": attempt.pk, "url": attempt.handoff_url, "form_fields": attempt.handoff_fields},
+            status=201,
+        )
+
+
+class CreditConfirmationOutput(InputSerializer):
+    status = serializers.ChoiceField(choices=("pending", "paid", "closed"))
+
+
+class WalletCreditConfirm(FamilyView):
+    @extend_schema(request=None, responses=CreditConfirmationOutput)
+    def post(self, request: Request, checkout_id: UUID) -> Response:
+        attempt = WalletCreditCheckout.objects.get(
+            pk=checkout_id, bill__payer_id=request.user.pk, is_void=False
+        )
+        try:
+            result = confirm_credit_checkout(attempt.pk)
+        except GatewayUnavailable as exc:
+            raise CreditPaymentUnavailable() from exc
+        return Response({"status": result.status})
 
 
 class WalletStatementOutput(InputSerializer):

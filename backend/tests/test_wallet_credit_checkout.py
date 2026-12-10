@@ -1,6 +1,6 @@
 from datetime import date
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -13,17 +13,40 @@ from packs.school.shop.models import Purchase
 from packs.school.shop.services import CheckoutItem, add_product, checkout, open_shop
 from packs.school.shop.statements import month_bounds
 from packs.school.students.services import link_guardian, register_student
-from packs.school.wallet.models import WalletCreditBill, WalletCreditBillPurchase
+from packs.school.wallet.models import (
+    WalletCreditBill,
+    WalletCreditBillPurchase,
+    WalletCreditCheckout,
+)
 from packs.school.wallet.services import cash_topup, issue_card, update_credit_limit
-from shared.finance.models import Account
+from packs.school.wallet.tasks import check_credit_payments
+from shared.finance.credit_gateways import GatewayUnavailable, Handoff, Verification
+from shared.finance.models import Account, Payment, PaymentMethod
 from shared.finance.services import create_fiscal_year, void_invoice
 from test_finance import setup_finance
 from test_kernel import add_member, authenticate, tenant_client
 from test_school_sis import setup_school
 
 
+class FakeHostedCredit:
+    result = Verification("pending")
+
+    def initiate(self, order: str, amount: int, return_url: str) -> Handoff:
+        assert amount == 2000
+        assert return_url.endswith(f"/wallet/payment/{order}")
+        return Handoff("fake-provider-reference", "https://provider.example.test/pay")
+
+    def verify(self, reference: str, amount: int) -> Verification:
+        assert reference == "fake-provider-reference"
+        assert amount == 2000
+        return self.result
+
+
 @pytest.mark.django_db
-def test_credit_checkout_posts_a_balanced_split_and_enforces_remaining_credit() -> None:
+@pytest.mark.parametrize("provider", ["esewa", "khalti"])
+def test_credit_checkout_posts_a_balanced_split_and_enforces_remaining_credit(
+    provider: str,
+) -> None:
     school = Tenant.objects.create(slug="credit-checkout", name="Credit checkout school")
     vendor = add_member(school, "credit-vendor@example.test", role="canteen_vendor")
     parent = add_member(school, "credit-buyer@example.test", role="parent")
@@ -186,3 +209,45 @@ def test_credit_checkout_posts_a_balanced_split_and_enforces_remaining_credit() 
             )
             assert process_bs_monthly_billing(reissued_run.pk).count == 1
             assert WalletCreditBill.objects.filter(invoice__is_void=False).count() == 1
+            online_bill = WalletCreditBill.objects.get(invoice__is_void=False)
+            method = PaymentMethod.objects.create(
+                label=provider, kind=provider, asset_account=finance.cash
+            )
+            FeatureFlag.objects.create(code="school-wallet-credit-online", enabled=True)
+
+        fake = FakeHostedCredit()
+
+        def provider_config(name: str) -> tuple[FakeHostedCredit, str, UUID]:
+            if name != provider:
+                raise GatewayUnavailable
+            return fake, "https://school.example.test", method.pk
+
+        with patch("packs.school.wallet.credit_payments.provider_for", side_effect=provider_config):
+            start = f"{credit_invoices}{online_bill.invoice_id}/checkout/"
+            assert family.get(credit_invoices).json()[0]["payment_providers"] == [provider]
+            assert replacement_client.post(start, {"provider": provider}).status_code == 404
+            handoff = family.post(start, {"provider": provider})
+            assert handoff.status_code == 201, handoff.content
+            key = handoff.json()["id"]
+            assert family.post(start, {"provider": provider}).json()["id"] == key
+            verify = f"/api/v1/school/portal/wallet/credit-checkouts/{key}/confirm/"
+            assert replacement_client.post(verify).status_code == 404
+            assert (
+                family.post(verify, {"status": "paid", "amount": 2000}).json()["status"]
+                == "pending"
+            )
+            fake.result = Verification("paid", 1999, "provider-receipt")
+            assert family.post(verify).status_code == 503
+            assert family.get(path).json()["outstanding_credit_paisa"] == "2000"
+            fake.result = Verification("paid", 2000, "provider-receipt")
+            with tenant_scope(school.pk):
+                attempt = WalletCreditCheckout.objects.get(pk=key)
+                attempt.next_check = timezone.now()
+                attempt.save()
+            check_credit_payments(str(school.pk))
+            assert family.post(verify).json()["status"] == "paid"
+            assert family.post(verify).json()["status"] == "paid"
+            assert family.get(path).json()["outstanding_credit_paisa"] == "0"
+            with tenant_scope(school.pk):
+                assert Payment.objects.filter(method=method).count() == 1
+                assert WalletCreditCheckout.objects.get(pk=key).payment_id is not None
