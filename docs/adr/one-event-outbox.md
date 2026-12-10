@@ -14,6 +14,8 @@ The attendance subscriber uses the scan's school day, existing enrollment eligib
 
 ## Operations
 
+Subscribers are registered by event name and payload schema version. Existing events use version 1. A worker without a matching subscriber retains the event for retry and logs its version.
+
 Inspect worker logs for the event UUID if delivery repeatedly fails. Once the problem is fixed, the scheduler retries pending events automatically. An operator can invoke `config.tasks.drain_outbox` with the affected tenant UUID after the retry window expires. Delivered events are skipped.
 
-The first checkpoint covers the gate and attendance event. The rest of the event catalogue, wallet relocation, and later PDF phases remain open.
+The first checkpoint covers the gate and attendance event. In the revised architecture PDF, this is part of P1 and supports the gate acceptance check in P5. The branch includes the Q10 history. Repository consolidation onto a default branch, the unified shell, and the remaining event producers and subscribers are still open.

@@ -46,6 +46,7 @@ def test_gate_scan_publishes_atomically_and_worker_projects_once() -> None:
         scan = scan_card(card.pk, "in", request_id)
         assert scan_card(card.pk, "in", request_id).pk == scan.pk
         event = OutboxEvent.objects.get(kind=EventKind.GATE_SCANNED, aggregate_id=scan.pk)
+        assert event.schema_version == 1
 
     assert drain_outbox(str(other.pk)) == 0
     with tenant_scope(other.pk):
@@ -73,7 +74,8 @@ def test_failed_consumer_rolls_back_effect_and_remains_replayable() -> None:
         def succeed(message: EventMessage) -> None:
             TenantSetting.objects.create(key="successful-effect", value=str(message.id))
 
-        assert not deliver(event.pk, {event.kind: fail})
+        route = (event.kind, event.schema_version)
+        assert not deliver(event.pk, {route: fail})
         event.refresh_from_db()
         assert event.delivered_at is None
         assert event.retry_after is not None
@@ -83,12 +85,13 @@ def test_failed_consumer_rolls_back_effect_and_remains_replayable() -> None:
         later = event.retry_after + timedelta(seconds=1)
         with patch("django.utils.timezone.now", return_value=later):
             assert pending_event_ids() == [event.pk]
-            assert deliver(event.pk, {event.kind: succeed})
-            assert not deliver(event.pk, {event.kind: succeed})
+            assert deliver(event.pk, {route: succeed})
+            assert not deliver(event.pk, {route: succeed})
         assert TenantSetting.objects.filter(key="successful-effect").count() == 1
 
 
 @pytest.mark.django_db
+@override_settings(DEBUG=True)
 def test_outbox_rls_hides_records_from_other_tenants_without_the_manager() -> None:
     school = Tenant.objects.create(slug="outbox-visible", name="Visible School")
     other = Tenant.objects.create(slug="outbox-hidden", name="Other School")

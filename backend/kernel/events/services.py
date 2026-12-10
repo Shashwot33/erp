@@ -21,7 +21,7 @@ def publish(kind: EventKind, aggregate_id: UUID) -> OutboxEvent:
 
 
 @transaction.atomic
-def deliver(event_id: UUID, handlers: Mapping[str, EventHandler]) -> bool:
+def deliver(event_id: UUID, handlers: Mapping[tuple[str, int], EventHandler]) -> bool:
     event = (
         OutboxEvent.objects.select_for_update(skip_locked=True)
         .filter(pk=event_id, delivered_at__isnull=True, is_void=False)
@@ -32,9 +32,11 @@ def deliver(event_id: UUID, handlers: Mapping[str, EventHandler]) -> bool:
 
     try:
         with transaction.atomic():
-            handlers[event.kind](EventMessage(event.pk, event.aggregate_id))
+            handlers[event.kind, event.schema_version](EventMessage(event.pk, event.aggregate_id))
     except Exception:
-        logger.exception("Outbox delivery failed for %s (%s)", event.pk, event.kind)
+        logger.exception(
+            "Outbox delivery failed for %s (%s v%s)", event.pk, event.kind, event.schema_version
+        )
         event.retry_after = timezone.now() + timedelta(minutes=5)
         event.save()
         return False

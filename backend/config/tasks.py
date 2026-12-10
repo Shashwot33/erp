@@ -8,7 +8,7 @@ from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import Tenant
 from packs.school.attendance.gate_import import project_gate_scan
 
-OUTBOX_HANDLERS = {EventKind.GATE_SCANNED.value: project_gate_scan}
+OUTBOX_HANDLERS = {(EventKind.GATE_SCANNED.value, 1): project_gate_scan}
 
 
 @shared_task  # type: ignore[untyped-decorator]
