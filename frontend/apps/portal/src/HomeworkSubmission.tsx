@@ -6,19 +6,34 @@ import type { Account } from "./api";
 import type { RequestApi } from "./session";
 
 export function HomeworkSubmission({ homework, path, account, request }: {
-  homework: { id: string; can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null };
+  homework: {
+    id: string; can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null;
+    paper_received_on?: string | null; marks?: string | null; max_marks?: string | null; feedback?: string | null;
+  };
   path: string;
   account: Account;
   request: RequestApi;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const query = useQueryClient();
   const [problem, setProblem] = useState("");
   const submit = useMutation({
     mutationFn: (data: { body: string } | FormData) => request(`${path}homework/${homework.id}/submission/`, data),
     onSuccess: () => query.invalidateQueries({ queryKey: [account.namespace, `${path}homework/`] }),
   });
-  if (homework.submitted_at) return <p>{t(homework.submitted_late ? "homeworkSubmittedLate" : "homeworkSubmitted")}</p>;
+  if (homework.submitted_at) {
+    const format = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN", { maximumFractionDigits: 2 });
+    return <>
+      <p>{homework.paper_received_on
+        ? t("homeworkPaperHandedIn", { date: homework.paper_received_on })
+        : t(homework.submitted_late ? "homeworkSubmittedLate" : "homeworkSubmitted")}</p>
+      {homework.paper_received_on && homework.submitted_late && <p>{t("homeworkSubmittedLate")}</p>}
+      {homework.marks != null && homework.max_marks != null && (
+        <p>{t("homeworkPublishedMarks", { marks: format.format(Number(homework.marks)), total: format.format(Number(homework.max_marks)) })}</p>
+      )}
+      {homework.feedback && <p style={{ whiteSpace: "pre-wrap" }}>{t("homeworkPublishedFeedback", { feedback: homework.feedback })}</p>}
+    </>;
+  }
   if (!homework.can_submit) return null;
   return <form onSubmit={(event) => {
     event.preventDefault();

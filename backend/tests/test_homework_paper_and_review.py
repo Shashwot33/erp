@@ -1,0 +1,112 @@
+from datetime import timedelta
+
+import pytest
+from django.core.management import call_command
+from django.test import override_settings
+from django.utils import timezone
+from kernel.audit.models import AuditEvent
+from kernel.tenancy.context import tenant_scope
+from kernel.tenancy.models import Tenant
+from packs.school.homework.models import Homework, Submission
+from packs.school.pilot.demo import demo_user
+from rest_framework.test import APIClient
+from test_kernel import add_member, authenticate, tenant_client
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True, DEV_ROLE_SWITCH=True, DEV_ROLE_HOSTS=["testserver"])
+def test_teacher_records_paper_and_shares_marks_only_with_the_linked_family() -> None:
+    call_command("seed_demo_school")
+    school = Tenant.objects.get(slug="demo-school")
+    other = Tenant.objects.create(name="Other", slug="paper-other")
+    add_member(school, "unassigned-paper@example.test", role="teacher")
+    add_member(school, "unlinked-parent@example.test", role="parent")
+    add_member(other, "outside-paper@example.test", role="teacher")
+    base = "/api/v1/school/portal/"
+
+    def demo(role: str) -> APIClient:
+        client = tenant_client(school)
+        login = client.post("/api/v1/dev/role-login/", {"role": role}, format="json")
+        assert login.status_code == 200
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.json()['access']}")
+        return client
+
+    student = demo("student")
+    parent = demo("parent")
+    teacher = demo("teacher")
+    child_id = student.get(f"{base}children/").json()[0]["id"]
+    family = f"{base}children/{child_id}/homework/"
+    homework_id = student.get(family).json()[0]["id"]
+    paper = f"{base}teacher/homework/{homework_id}/paper/"
+    with tenant_scope(school.pk):
+        assignment = Homework.objects.get(pk=homework_id)
+        assignment.due_on = timezone.localdate() - timedelta(days=1)
+        assignment.save()
+    roster = teacher.get(paper).json()
+    assert any(item["id"] == child_id for item in roster)
+    assert parent.get(paper).status_code == 403
+    assert teacher.post(paper, {"student_id": child_id}, format="json").status_code == 400
+    future = (timezone.localdate() + timedelta(days=1)).isoformat()
+    assert (
+        teacher.post(
+            paper, {"student_id": child_id, "received_on": future}, format="json"
+        ).status_code
+        == 400
+    )
+    with tenant_scope(school.pk):
+        assignment.allow_late = True
+        assignment.save()
+    marked = teacher.post(paper, {"student_id": child_id}, format="json")
+    assert marked.status_code == 201, marked.content
+    submission = marked.json()
+    assert submission["paper_received_on"] == timezone.localdate().isoformat()
+    assert submission["late"] is True
+    assert (
+        teacher.post(paper, {"student_id": child_id}, format="json").json()["id"]
+        == submission["id"]
+    )
+    assert all(item["id"] != child_id for item in teacher.get(paper).json())
+    assert (
+        student.post(f"{family}{homework_id}/submission/", {"body": "replacement"}).status_code
+        == 400
+    )
+    assert parent.get(family).json()[0]["marks"] is None
+
+    review = f"{base}teacher/homework/{homework_id}/submissions/{submission['id']}/review/"
+    grade = {
+        "marks": "8.50",
+        "max_marks": "10.00",
+        "feedback": "Show your working.",
+        "version": submission["version"],
+    }
+    assert parent.post(review, grade, format="json").status_code == 403
+    for tenant, email in (
+        (school, "unassigned-paper@example.test"),
+        (other, "outside-paper@example.test"),
+    ):
+        other_teacher = tenant_client(tenant)
+        authenticate(other_teacher, email)
+        assert other_teacher.post(review, grade, format="json").status_code == 404
+    assert teacher.post(review, {**grade, "marks": "11"}, format="json").status_code == 400
+    shared = teacher.post(review, grade, format="json")
+    assert shared.status_code == 200, shared.content
+    assert teacher.post(review, grade, format="json").json()["version"] == shared.json()["version"]
+    assert teacher.post(review, {**grade, "marks": "9"}, format="json").status_code == 400
+    for viewer in (student, parent):
+        row = viewer.get(family).json()[0]
+        assert (row["marks"], row["max_marks"], row["feedback"]) == (
+            "8.50",
+            "10.00",
+            "Show your working.",
+        )
+        assert row["reviewed_at"] is not None
+    unlinked_parent = tenant_client(school)
+    authenticate(unlinked_parent, "unlinked-parent@example.test")
+    assert unlinked_parent.get(family).status_code == 404
+    with tenant_scope(school.pk):
+        assert Submission.objects.count() == 1
+        assert AuditEvent.objects.filter(
+            object_id=submission["id"],
+            action="update",
+            created_by_id=demo_user("teacher").pk,
+        ).exists()

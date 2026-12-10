@@ -1,4 +1,7 @@
 {
+  "homeworkPaperHandedIn": "{{date}} मा कागजी गृहकार्य बुझाइयो",
+  "homeworkPublishedMarks": "प्राप्ताङ्क: {{marks}} / {{total}}",
+  "homeworkPublishedFeedback": "प्रतिक्रिया: {{feedback}}",
   "homeworkAnswerFile": "गृहकार्यको फोटो वा PDF संलग्न गर्नुहोस्",
   "homeworkFileSize": "१ बाइटदेखि २० एमबीसम्मको फाइल छान्नुहोस्।",
   "homeworkAnswerRequired": "उत्तर लेख्नुहोस् वा फाइल संलग्न गर्नुहोस्।",

@@ -5,7 +5,7 @@ from kernel.tenancy.models import FeatureFlag
 
 from packs.school.academics.models import TeacherAssignment
 from packs.school.homework.models import Homework, Submission
-from packs.school.students.models import StudentProfile
+from packs.school.students.models import Enrollment, StudentProfile
 
 
 def submission_files_enabled() -> bool:
@@ -23,6 +23,11 @@ def with_submission(
     return rows.annotate(
         submitted_at=Subquery(submission.values("created_at")[:1]),
         submitted_late=Subquery(submission.values("late")[:1]),
+        paper_received_on=Subquery(submission.values("paper_received_on")[:1]),
+        marks=Subquery(submission.values("marks")[:1]),
+        max_marks=Subquery(submission.values("max_marks")[:1]),
+        feedback=Subquery(submission.values("feedback")[:1]),
+        reviewed_at=Subquery(submission.values("reviewed_at")[:1]),
         can_submit=(
             ~Exists(submission) & (Q(allow_late=True) | Q(due_on__gte=timezone.localdate()))
         )
@@ -51,4 +56,31 @@ def submissions_for(homework: Homework) -> QuerySet[Submission]:
         Submission.objects.filter(homework=homework, is_void=False)
         .select_related("student__person", "attachment")
         .order_by("created_at", "pk")
+    )
+
+
+def eligible_students(homework: Homework) -> QuerySet[StudentProfile]:
+    enrolled = Enrollment.objects.filter(
+        student_id=OuterRef("pk"),
+        academic_year_id=homework.year_id,
+        academic_year__active=True,
+        academic_year__is_void=False,
+        section_id=homework.section_id,
+        section__is_void=False,
+        is_void=False,
+    )
+    return StudentProfile.objects.filter(
+        Exists(enrolled), is_void=False, status=StudentProfile.Status.ACTIVE
+    )
+
+
+def waiting_for_submission(homework: Homework) -> QuerySet[StudentProfile]:
+    submitted = Submission.objects.filter(
+        homework=homework, student_id=OuterRef("pk"), is_void=False
+    )
+    return (
+        eligible_students(homework)
+        .filter(~Exists(submitted))
+        .select_related("person")
+        .order_by("number", "pk")
     )

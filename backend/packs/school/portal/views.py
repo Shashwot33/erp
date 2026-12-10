@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
 
@@ -45,7 +46,11 @@ from packs.school.gate.models import BiometricConsent
 from packs.school.gate.services import set_consent
 from packs.school.homework import selectors as homework_selectors
 from packs.school.homework.models import Homework, Submission
-from packs.school.homework.services import submit_homework
+from packs.school.homework.services import (
+    mark_paper_submission,
+    publish_submission_review,
+    submit_homework,
+)
 from packs.school.notices.models import Notice
 from packs.school.portal import selectors, services
 from packs.school.portal.models import Thread, ThreadMessage
@@ -570,6 +575,11 @@ class ChildHomeworkOutput(HomeworkOutput):
     submitted_late = serializers.BooleanField(allow_null=True)
     can_submit = serializers.BooleanField()
     can_submit_file = serializers.BooleanField()
+    paper_received_on = serializers.DateField(allow_null=True)
+    marks = serializers.DecimalField(max_digits=7, decimal_places=2, allow_null=True)
+    max_marks = serializers.DecimalField(max_digits=7, decimal_places=2, allow_null=True)
+    feedback = serializers.CharField(allow_null=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
 
     class Meta(HomeworkOutput.Meta):
         fields = HomeworkOutput.Meta.fields + (
@@ -577,6 +587,11 @@ class ChildHomeworkOutput(HomeworkOutput):
             "submitted_late",
             "can_submit",
             "can_submit_file",
+            "paper_received_on",
+            "marks",
+            "max_marks",
+            "feedback",
+            "reviewed_at",
         )
 
 
@@ -587,6 +602,7 @@ class ChildHomework(FamilyView):
         enrollment = selectors.current_enrollment(student)
         if enrollment is None:
             return Response([])
+        record("read_sensitive", "school_homework.family_review", student.pk)
         rows = homework_selectors.with_submission(
             selectors.homework_for(enrollment),
             student,
@@ -810,6 +826,12 @@ class TeacherSubmissionOutput(serializers.ModelSerializer[Submission]):
             "created_at",
             "attachment_name",
             "attachment_status",
+            "paper_received_on",
+            "marks",
+            "max_marks",
+            "feedback",
+            "reviewed_at",
+            "version",
         )
 
 
@@ -826,6 +848,64 @@ class TeacherSubmissions(APIView):
         return Response(
             TeacherSubmissionOutput(homework_selectors.submissions_for(homework), many=True).data
         )
+
+
+class PaperHandInInput(InputSerializer):
+    student_id = serializers.UUIDField()
+    received_on = serializers.DateField(required=False)
+
+
+class PaperRosterOutput(serializers.ModelSerializer[StudentProfile]):
+    first_name = serializers.CharField(source="person.first_name")
+    last_name = serializers.CharField(source="person.last_name")
+
+    class Meta:
+        model = StudentProfile
+        fields = ("id", "number", "first_name", "last_name")
+
+
+class TeacherPaperSubmission(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(responses=PaperRosterOutput(many=True))
+    def get(self, request: Request, homework_id: UUID) -> Response:
+        homework = homework_selectors.assigned_homework(cast(User, request.user)).get(
+            pk=homework_id
+        )
+        record("read_sensitive", "school_homework.paper_roster", homework.pk)
+        return Response(
+            PaperRosterOutput(homework_selectors.waiting_for_submission(homework), many=True).data
+        )
+
+    @extend_schema(request=PaperHandInInput, responses={201: TeacherSubmissionOutput})
+    def post(self, request: Request, homework_id: UUID) -> Response:
+        row = mark_paper_submission(
+            cast(User, request.user), homework_id, **data_for(PaperHandInInput, request)
+        )
+        return Response(TeacherSubmissionOutput(row).data, status=201)
+
+
+class SubmissionReviewInput(InputSerializer):
+    marks = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=0)
+    max_marks = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal("0.01"))
+    feedback = serializers.CharField(max_length=4000, allow_blank=True, default="")
+    version = serializers.IntegerField(min_value=1)
+
+
+class TeacherSubmissionReview(APIView):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.teacher.tools"
+
+    @extend_schema(request=SubmissionReviewInput, responses=TeacherSubmissionOutput)
+    def post(self, request: Request, homework_id: UUID, submission_id: UUID) -> Response:
+        row = publish_submission_review(
+            cast(User, request.user),
+            homework_id,
+            submission_id,
+            **data_for(SubmissionReviewInput, request),
+        )
+        return Response(TeacherSubmissionOutput(row).data)
 
 
 class TeacherSubmissionAttachment(APIView):

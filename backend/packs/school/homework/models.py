@@ -23,6 +23,11 @@ class Submission(BaseModel):
     body = models.TextField(max_length=10000)
     attachment = models.ForeignKey(FileAsset, on_delete=models.PROTECT, null=True, blank=True)
     late = models.BooleanField(default=False)
+    paper_received_on = models.DateField(null=True, blank=True)
+    marks = models.DecimalField(max_digits=7, decimal_places=2, null=True)
+    max_marks = models.DecimalField(max_digits=7, decimal_places=2, null=True)
+    feedback = models.TextField(max_length=4000, blank=True)
+    reviewed_at = models.DateTimeField(null=True)
 
     class Meta(BaseModel.Meta):
         constraints = [
@@ -30,5 +35,27 @@ class Submission(BaseModel):
                 fields=["tenant", "homework", "student"],
                 condition=models.Q(is_void=False),
                 name="school_active_homework_submission",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(paper_received_on__isnull=True)
+                | models.Q(body="", attachment__isnull=True),
+                name="school_homework_paper_submission",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    marks__isnull=True,
+                    max_marks__isnull=True,
+                    reviewed_at__isnull=True,
+                    feedback="",
+                )
+                | models.Q(
+                    marks__isnull=False,
+                    max_marks__isnull=False,
+                    reviewed_at__isnull=False,
+                    marks__gte=0,
+                    max_marks__gt=0,
+                    marks__lte=models.F("max_marks"),
+                ),
+                name="school_homework_submission_review",
+            ),
         ]

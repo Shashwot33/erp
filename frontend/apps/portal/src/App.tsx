@@ -43,7 +43,11 @@ function navigateFamily(path: string, replace = false): void {
 type Student = { id: string; first_name: string; last_name: string };
 type Notice = { id: string; title: string; body: string; published_on: string };
 type InboxMessage = { id: string; subject: string; body: string };
-type Homework = { id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null; can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null };
+type Homework = {
+  id: string; title: string; instructions: string; subject: string; due_on: string; file_id: string | null;
+  can_submit: boolean; can_submit_file?: boolean; submitted_at: string | null; submitted_late: boolean | null;
+  paper_received_on?: string | null; marks?: string | null; max_marks?: string | null; feedback?: string | null;
+};
 type Summary = {
   balance: number; attendance: Record<string, number>; notices: Notice[];
   exams: { subject__name: string; exam_date: string; starts_at: string }[];

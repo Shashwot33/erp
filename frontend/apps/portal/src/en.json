@@ -1,4 +1,7 @@
 {
+  "homeworkPaperHandedIn": "Paper handed in on {{date}}",
+  "homeworkPublishedMarks": "Marks: {{marks}} / {{total}}",
+  "homeworkPublishedFeedback": "Feedback: {{feedback}}",
   "homeworkAnswerFile": "Attach a homework photo or PDF",
   "homeworkFileSize": "Choose a file between 1 byte and 20 MB.",
   "homeworkAnswerRequired": "Enter an answer or attach a file.",

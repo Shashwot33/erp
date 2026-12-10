@@ -308,3 +308,19 @@ test("applies the family portal display theme", async ({ page }) => {
   await theme.selectOption("light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+test("family homework shows the paper receipt and published review", async ({ page }) => {
+  await page.route("**/api/v1/school/portal/children/*/homework/**", (route) => route.fulfill({
+    json: [{
+      id: "assignment", title: "Number pairs", instructions: "Find three pairs.",
+      due_on: "2026-12-15", subject: "Mathematics", file_id: null,
+      can_submit: false, submitted_at: "2026-12-10T07:00:00Z", submitted_late: false,
+      paper_received_on: "2026-12-10", marks: "8.50", max_marks: "10.00", feedback: "Show your working.",
+    }],
+  }));
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Homework", exact: true }).click();
+  await expect(page.getByText("Paper handed in on 2026-12-10")).toBeVisible();
+  await expect(page.getByText("Marks: 8.5 / 10")).toBeVisible();
+  await expect(page.getByText("Feedback: Show your working.")).toBeVisible();
+});
