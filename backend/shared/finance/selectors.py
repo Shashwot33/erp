@@ -12,6 +12,7 @@ from shared.finance.models import (
     JournalEntry,
     JournalLine,
     Payment,
+    PaymentAllocation,
 )
 
 
@@ -22,11 +23,14 @@ class PostedInvoiceLine(TypedDict):
     discount_paisa: str
     tax_paisa: str
     total_paisa: str
+    service_day: date | None
+    prepaid_paisa: str
 
 
 class PostedInvoice(TypedDict):
     number: str
     issued_on: date
+    due_on: date
     total_paisa: str
     paid_paisa: str
     due_paisa: str
@@ -62,6 +66,7 @@ def posted_invoice_details(
             {
                 "number": invoice.number,
                 "issued_on": invoice.issued_on,
+                "due_on": invoice.due_on,
                 "total_paisa": str(invoice.total),
                 "paid_paisa": str(paid),
                 "due_paisa": str(invoice.total - paid),
@@ -70,7 +75,9 @@ def posted_invoice_details(
                         "item": line.description,
                         "quantity": line.quantity,
                         "unit_price_paisa": str(line.unit_price),
-                        "discount_paisa": str(line.discount),
+                        "discount_paisa": str(0 if line.transfer_account_id else line.discount),
+                        "prepaid_paisa": str(line.discount if line.transfer_account_id else 0),
+                        "service_day": line.service_day,
                         "tax_paisa": str(line.tax),
                         "total_paisa": str(
                             line.quantity * line.unit_price - line.discount + line.tax
@@ -81,6 +88,24 @@ def posted_invoice_details(
             }
         )
     return result
+
+
+def total_allocated_to(invoice_ids: QuerySet[Any]) -> int:
+    return int(
+        PaymentAllocation.objects.filter(
+            invoice_id__in=invoice_ids, is_void=False, invoice__is_void=False
+        ).aggregate(paid=Sum("amount"))["paid"]
+        or 0
+    )
+
+
+def asset_debits_by_journal(journal_ids: list[UUID]) -> dict[UUID, tuple[UUID, int]]:
+    return {
+        journal_id: (account_id, amount)
+        for journal_id, account_id, amount in JournalLine.objects.filter(
+            entry_id__in=journal_ids, account__kind=Account.Kind.ASSET, debit__gt=0, is_void=False
+        ).values_list("entry_id", "account_id", "debit")
+    }
 
 
 def day_book(start: date, end: date) -> QuerySet[JournalEntry]:

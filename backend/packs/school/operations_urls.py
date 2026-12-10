@@ -32,6 +32,9 @@ urlpatterns = [
     ),
     path("fees/bills/", fees.Bills.as_view(), name="school-fee-bills"),
     path(
+        "fees/credit-bills/", fees.CreditCollectionBills.as_view(), name="school-credit-fee-bills"
+    ),
+    path(
         "fees/bills/<uuid:bill_id>/checkout/", fees.Checkout.as_view(), name="school-fee-checkout"
     ),
     path("fees/methods/", fees.Methods.as_view(), name="school-fee-methods"),

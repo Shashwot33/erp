@@ -1,4 +1,7 @@
 {
+  "walletCreditInvoices": "वालेट उधारोका मासिक बिलहरू",
+  "walletOutstandingAmount": "तिर्न बाँकी वालेट उधारो: {{amount}}",
+  "creditInvoiceDueOn": "{{date}} सम्म तिर्नुहोस्",
   "walletOutstandingCredit": "तिर्न बाँकी वालेट उधारो: {{tokens}} टोकन",
   "monthlyCreditPurchases": "उधारो खरिद · {{amount}} उधारो",
   "monthlyCreditSplit": "पहिले तिरेको {{prepaid}} · उधारो {{credit}}",

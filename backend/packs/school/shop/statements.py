@@ -1,5 +1,6 @@
 from datetime import date
 from typing import TypedDict
+from uuid import UUID
 
 from django.utils import timezone
 from kernel.i18n.calendars import convert_date
@@ -39,6 +40,25 @@ def month_bounds(day: date) -> tuple[str, date, date]:
     start = convert_date(f"{period}-01", "BS").ad
     end = convert_date(f"{next_year:04d}-{next_month:02d}-01", "BS").ad
     return period, start, end
+
+
+def credit_purchase_items(purchase_ids: list[UUID]) -> list[tuple[UUID, str, int, int, int]]:
+    return list(
+        PurchaseLine.objects.filter(
+            purchase__wallet_transaction_id__in=purchase_ids,
+            credit_paisa__gt=0,
+            purchase__is_void=False,
+            is_void=False,
+        )
+        .order_by("purchase_id", "pk")
+        .values_list(
+            "purchase__wallet_transaction_id",
+            "item_name",
+            "quantity",
+            "unit_price_paisa",
+            "credit_paisa",
+        )
+    )
 
 
 def wallet_statement(student: StudentProfile, day: date | None = None) -> WalletStatement:

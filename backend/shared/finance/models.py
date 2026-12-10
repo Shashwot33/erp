@@ -165,15 +165,40 @@ class Invoice(BaseModel):
 
 class InvoiceLine(BaseModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="lines")
-    charge = models.ForeignKey(ChargeItem, on_delete=models.PROTECT)
+    charge = models.ForeignKey(ChargeItem, on_delete=models.PROTECT, null=True)
     description = models.CharField(max_length=150)
     quantity = models.PositiveIntegerField(default=1)
     unit_price = models.PositiveBigIntegerField()
     discount = models.PositiveBigIntegerField(default=0)
     discount_rule = models.ForeignKey(DiscountRule, on_delete=models.PROTECT, null=True)
     tax = models.PositiveBigIntegerField(default=0)
-    income_account = models.ForeignKey(Account, on_delete=models.PROTECT)
+    income_account = models.ForeignKey(Account, on_delete=models.PROTECT, null=True)
     tax_account = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="+")
+    transfer_account = models.ForeignKey(
+        Account, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    service_day = models.DateField(null=True)
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    transfer_account__isnull=True,
+                    charge__isnull=False,
+                    income_account__isnull=False,
+                )
+                | models.Q(
+                    transfer_account__isnull=False,
+                    charge__isnull=True,
+                    income_account__isnull=True,
+                    discount_rule__isnull=True,
+                    tax_account__isnull=True,
+                    tax=0,
+                    service_day__isnull=False,
+                ),
+                name="finance_invoice_line_posting_kind",
+            )
+        ]
 
 
 class Payment(BaseModel):

@@ -58,7 +58,12 @@ def context_for(kind: str, record_id: UUID, language: str) -> dict[str, Any]:
         )
         rows = [
             (
-                line.description,
+                (
+                    f"{line.service_day.isoformat()} · {line.description} · "
+                    f"{line.quantity} × {Money(line.unit_price).format(nepali=is_nepali)}"
+                    if line.service_day is not None
+                    else line.description
+                ),
                 Money(line.quantity * line.unit_price - line.discount + line.tax).format(
                     nepali=is_nepali
                 ),

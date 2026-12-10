@@ -5,6 +5,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from kernel.accounts.models import User
 from kernel.i18n.calendars import convert_date
@@ -25,6 +26,7 @@ from shared.workflow.services import WorkflowApproval
 
 from packs.school.academics.models import AcademicYear, Class
 from packs.school.attendance.services import due_schedule, guardian_phone
+from packs.school.fees.credit_billing import bill_closed_wallet_credit
 from packs.school.fees.models import (
     FeeAssignment,
     FeeBill,
@@ -34,6 +36,7 @@ from packs.school.fees.models import (
     MonthlyBillingRun,
     OnlineCheckout,
 )
+from packs.school.shop.statements import month_bounds
 from packs.school.students.models import Enrollment, GuardianLink, StudentProfile
 from packs.school.students.selectors import visible_students
 
@@ -315,6 +318,15 @@ def process_bs_monthly_billing(run_id: UUID) -> MonthlyBillingRun:
                 "bills": created_count,
             }
         )
+    cutoff = min(
+        convert_date(f"{billing_run.period}-01", "BS").ad, month_bounds(timezone.localdate())[1]
+    )
+    credit_count = bill_closed_wallet_credit(
+        billing_run.period, cutoff, billing_run.due_on, dry_run=billing_run.dry_run
+    )
+    if credit_count:
+        report.append({"kind": "wallet_credit", "bills": credit_count})
+    count += credit_count
     billing_run.status = "preview" if billing_run.dry_run else "done"
     billing_run.count = count
     billing_run.report = report

@@ -3,13 +3,14 @@ import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { action, control } from "./controls";
+import { formatNpr } from "./formatNpr";
 import type { RequestApi } from "./useSession";
 
 type Scope = { year_id: string; section_id: string; year: string; section: string };
 type Mark = { id: string; first_name: string; last_name: string; status: string; mark_source?: string };
 type Bill = {
   id: string; customer_id: string; invoice_id: string; number: string; student: string;
-  surname: string; due_on: string; due: number;
+  surname: string; due_on: string; due: number | string;
 };
 type Page<T> = { results: T[] };
 type Method = { id: string; label: string; kind: string };
@@ -98,6 +99,11 @@ export function CollectionCounter({ request }: { request: RequestApi }) {
     queryFn: () => request<Page<Bill>>(`school/fees/bills/?q=${encodeURIComponent(term)}`),
     retry: false,
   });
+  const creditBills = useQuery({
+    queryKey: ["school", "due-bills", "wallet-credit", term],
+    queryFn: () => request<Page<Bill>>(`school/fees/credit-bills/?q=${encodeURIComponent(term)}`),
+    retry: false,
+  });
   const methods = useQuery({
     queryKey: ["school", "methods"], queryFn: () => request<Page<Method>>("school/fees/methods/"), retry: false,
   });
@@ -141,17 +147,27 @@ export function CollectionCounter({ request }: { request: RequestApi }) {
         {bills.data?.results.map((row) => (
           <li key={row.id} className="flex flex-wrap justify-between gap-2 py-3">
             <button className="text-primary underline" onClick={() => setBill(row)}>{row.student} {row.surname} · {row.number}</button>
-            <span>{new Intl.NumberFormat(i18n.language, { style: "currency", currency: "NPR" }).format(row.due / 100)}</span>
+            <span>{formatNpr(String(row.due), i18n.language)}</span>
           </li>
         ))}
       </ul>
+      {!!creditBills.data?.results.length && <>
+        <h3 className="mt-4 font-semibold">{t("creditCollectionHeading")}</h3>
+        <ul className="divide-y divide-border">
+          {creditBills.data.results.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-2 py-3">
+            <button className="text-primary underline" onClick={() => setBill(row)}>{row.student} {row.surname} · {row.number}</button>
+            <span>{formatNpr(String(row.due), i18n.language)}</span>
+          </li>)}
+        </ul>
+      </>}
       {bill && (
         <form className="my-5 flex flex-wrap items-end gap-3" onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
           pay.mutate({ amount: String(values.get("amount")), method_id: String(values.get("method")) });
         }}>
-          <label className="grid gap-2">{t("amountNpr")}<input name="amount" className={control} inputMode="decimal" required defaultValue={(bill.due / 100).toFixed(2)} key={bill.id} /></label>
+          <label className="grid gap-2">{t("amountNpr")}<input name="amount" className={control} inputMode="decimal" required
+            defaultValue={`${BigInt(bill.due) / 100n}.${String(BigInt(bill.due) % 100n).padStart(2, "0")}`} key={bill.id} /></label>
           <label className="grid gap-2">{t("paymentMethod")}<select name="method" className={control} required>
             {methods.data?.results.map((method) => <option key={method.id} value={method.id}>{method.label}</option>)}
           </select></label>
@@ -179,7 +195,7 @@ type MonthlyRun = {
   dry_run: boolean;
   status: string;
   count: number;
-  report: { structure_id: string; students: number; monthly_charge_lines: number; bills: number }[];
+  report: { structure_id?: string; kind?: string; students?: number; monthly_charge_lines?: number; bills: number }[];
 };
 
 export function MonthlyBillingAdmin({ request }: { request: RequestApi }) {
@@ -241,8 +257,10 @@ export function MonthlyBillingAdmin({ request }: { request: RequestApi }) {
           <p role="status">{t(`billing_${run.data.status}`)} · {run.data.period} · {run.data.due_on} · {run.data.count}</p>
           <ul className="mt-2 divide-y divide-border">
             {run.data.report.map((item) => (
-              <li key={item.structure_id} className="py-2">
-                {t("students")}: {item.students} · {t("monthlyChargeLines")}: {item.monthly_charge_lines} · {t("bills")}: {item.bills}
+              <li key={item.structure_id ?? item.kind} className="py-2">
+                {item.kind === "wallet_credit"
+                  ? <>{t("creditCollectionHeading")} · {item.bills}</>
+                  : <>{t("students")}: {item.students} · {t("monthlyChargeLines")}: {item.monthly_charge_lines} · {t("bills")}: {item.bills}</>}
               </li>
             ))}
           </ul>

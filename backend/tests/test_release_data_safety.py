@@ -10,6 +10,8 @@ def test_recent_school_tables_enforce_postgresql_rls() -> None:
         "school_wallet_wallet",
         "school_wallet_walletcard",
         "school_wallet_wallettransaction",
+        "school_wallet_walletcreditbill",
+        "school_wallet_walletcreditbillpurchase",
         "school_shop_shop",
         "school_shop_product",
         "school_shop_purchase",

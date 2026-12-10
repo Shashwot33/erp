@@ -17,7 +17,7 @@ from packs.school.wallet.selectors import (
     credit_limits_enabled,
     daily_limit,
     enabled,
-    outstanding_credit_tokens,
+    outstanding_credit,
     spending_limits_enabled,
     spent_on,
 )
@@ -209,12 +209,24 @@ def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> Wall
     credit_tokens = tokens - prepaid_tokens
     settings = policy()
     postings = []
+    payer_id = None
+    customer_id = None
     if credit_tokens:
         allowed = approved_credit_limit(wallet) if credit_checkout_enabled() else 0
-        if allowed == 0:
+        guardian_id = wallet.credit_approval_guardian_id
+        if allowed == 0 or guardian_id is None:
             raise ValidationError(_("The wallet has insufficient tokens."))
-        if outstanding_credit_tokens(wallet) + credit_tokens > allowed:
+        if outstanding_credit(wallet).tokens + credit_tokens > allowed:
             raise ValidationError(_("This purchase would exceed the approved wallet credit limit."))
+        debtor = (
+            credit_guardians(wallet)
+            .filter(pk=guardian_id)
+            .values_list("account_id", "relation__person_id")
+            .first()
+        )
+        if debtor is None:
+            raise ValidationError(_("The wallet has no active credit approval."))
+        payer_id, customer_id = debtor
         clearing = Account.objects.get(
             code=account_code(settings, "credit_receivable_account"),
             kind=Account.Kind.ASSET,
@@ -246,6 +258,8 @@ def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> Wall
         credit_tokens=credit_tokens,
         credit_paisa=credit_tokens * wallet.paisa_per_token,
         credit_guardian_id=wallet.credit_approval_guardian_id if credit_tokens else None,
+        credit_payer_id=payer_id,
+        credit_customer_id=customer_id,
         balance_after_tokens=wallet.balance_tokens,
         kind=WalletTransaction.Kind.PURCHASE,
         idempotency_key=key,

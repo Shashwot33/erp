@@ -28,6 +28,11 @@ urlpatterns = [
     path("children/<uuid:student_id>/bus/", views.FamilyBus.as_view(), name="portal-bus"),
     path("children/<uuid:student_id>/wallet/", views.FamilyWallet.as_view(), name="portal-wallet"),
     path(
+        "children/<uuid:student_id>/wallet/credit-invoices/",
+        views.WalletCreditInvoices.as_view(),
+        name="portal-wallet-credit-invoices",
+    ),
+    path(
         "children/<uuid:student_id>/wallet/statement/",
         views.WalletStatementView.as_view(),
         name="portal-wallet-statement",

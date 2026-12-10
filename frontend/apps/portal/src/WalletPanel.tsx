@@ -8,8 +8,13 @@ import { WalletStatement } from "./WalletStatement";
 
 type Topup = { id: string; tokens: string; cash_paisa: string; created_at: string };
 type Wallet = {
-  enabled: boolean; balance_tokens: string; outstanding_credit_tokens?: string; topups: Topup[];
+  enabled: boolean; balance_tokens: string; outstanding_credit_tokens?: string; outstanding_credit_paisa?: string; topups: Topup[];
   can_edit_daily_limit?: boolean; can_edit_credit_limit?: boolean;
+};
+
+type CreditInvoice = {
+  number: string; issued_on: string; due_on: string; total_paisa: string; paid_paisa: string; due_paisa: string;
+  lines: { item: string; quantity: number; service_day: string; unit_price_paisa: string; prepaid_paisa: string; total_paisa: string }[];
 };
 
 export function WalletPanel({ path, account, request }: {
@@ -22,6 +27,12 @@ export function WalletPanel({ path, account, request }: {
   const wallet = useQuery({
     queryKey: [account.namespace, route],
     queryFn: () => request<Wallet>(route),
+    retry: false,
+  });
+  const creditInvoices = useQuery({
+    queryKey: [account.namespace, route, "credit-invoices"],
+    queryFn: () => request<CreditInvoice[]>(`${route}credit-invoices/`),
+    enabled: Boolean(wallet.data),
     retry: false,
   });
   const locale = i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN";
@@ -39,9 +50,11 @@ export function WalletPanel({ path, account, request }: {
     {wallet.data && !wallet.data.enabled && <p>{t("walletUnavailable")}</p>}
     {wallet.data?.enabled && <>
       <p>{t("walletBalance", { tokens: tokens.format(BigInt(wallet.data.balance_tokens)) })}</p>
-      {wallet.data.outstanding_credit_tokens && wallet.data.outstanding_credit_tokens !== "0" && (
-        <p>{t("walletOutstandingCredit", { tokens: tokens.format(BigInt(wallet.data.outstanding_credit_tokens)) })}</p>
-      )}
+      {wallet.data.outstanding_credit_tokens && wallet.data.outstanding_credit_tokens !== "0" && <p>
+        {wallet.data.outstanding_credit_paisa
+          ? t("walletOutstandingAmount", { amount: money(wallet.data.outstanding_credit_paisa) })
+          : t("walletOutstandingCredit", { tokens: tokens.format(BigInt(wallet.data.outstanding_credit_tokens)) })}
+      </p>}
       {wallet.data.can_edit_daily_limit && <DailyLimitForm
         key={path} path={`${path}wallet/daily-limit/`} request={request}
         format={(amount) => tokens.format(BigInt(amount))}
@@ -72,5 +85,18 @@ export function WalletPanel({ path, account, request }: {
       })}</ul>
       <WalletStatement path={path} account={account} request={request} money={money} />
     </>}
+    {!!creditInvoices.data?.length && <section className="spaced">
+      <h3>{t("walletCreditInvoices")}</h3>
+      {creditInvoices.data.map((invoice) => <article key={invoice.number}>
+        <h4>{invoice.number} · <time dateTime={invoice.issued_on}>{invoice.issued_on}</time></h4>
+        <p>{t("monthlyFeeTotals", { total: money(invoice.total_paisa), paid: money(invoice.paid_paisa), due: money(invoice.due_paisa) })}</p>
+        <p>{t("creditInvoiceDueOn", { date: invoice.due_on })}</p>
+        <ul>{invoice.lines.map((line, index) => <li key={index}>
+          <time dateTime={line.service_day}>{line.service_day}</time> · {line.item} · {
+            t("walletStatementLine", { count: line.quantity, price: money(line.unit_price_paisa), total: money(line.total_paisa) })
+          } · {t("monthlyCreditSplit", { prepaid: money(line.prepaid_paisa), credit: money(line.total_paisa) })}
+        </li>)}</ul>
+      </article>)}
+    </section>}
   </section>;
 }

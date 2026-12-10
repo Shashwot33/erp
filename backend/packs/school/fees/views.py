@@ -15,7 +15,7 @@ from rest_framework import generics, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from shared.finance.models import PaymentMethod
+from shared.finance.models import Invoice, PaymentMethod
 from shared.finance.services import invoice_paid
 
 from packs.school.academics.views import IdOutput
@@ -24,6 +24,8 @@ from packs.school.fees.models import FeeBill, FeeLine, MonthlyBillingRun
 from packs.school.fees.tasks import generate_fee_run, process_monthly_billing
 from packs.school.students.models import StudentProfile
 from packs.school.students.selectors import visible_students
+from packs.school.wallet.models import WalletCreditBill
+from packs.school.wallet.selectors import wallet_credit_bills
 
 
 class AssignInput(InputSerializer):
@@ -148,6 +150,62 @@ class Bills(generics.ListAPIView[FeeBill]):
     @extend_schema(parameters=[OpenApiParameter("q", str)])
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         record("read_sensitive", "school_fees.feebill")
+        return super().get(request, *args, **kwargs)
+
+
+class CreditCollectionBillOutput(serializers.ModelSerializer[WalletCreditBill]):
+    id = serializers.UUIDField()
+    invoice_id = serializers.UUIDField()
+    customer_id = serializers.UUIDField(source="invoice.customer_id")
+    number = serializers.CharField(source="invoice.number")
+    student = serializers.CharField(source="wallet.student.person.first_name")
+    surname = serializers.CharField(source="wallet.student.person.last_name")
+    due_on = serializers.DateField(source="invoice.due_on")
+    due = serializers.SerializerMethodField()
+
+    def get_due(self, bill: WalletCreditBill) -> str:
+        return str(bill.invoice.total - invoice_paid(bill.invoice))
+
+    class Meta:
+        model = WalletCreditBill
+        fields = (
+            "id",
+            "invoice_id",
+            "customer_id",
+            "number",
+            "student",
+            "surname",
+            "due_on",
+            "due",
+        )
+
+
+class CreditCollectionBills(generics.ListAPIView[WalletCreditBill]):
+    permission_classes = [RequiresPermission]
+    permission_code = "school.fees.collect"
+    serializer_class = CreditCollectionBillOutput
+
+    def get_queryset(self) -> QuerySet[WalletCreditBill]:
+        if getattr(self, "swagger_fake_view", False):
+            return WalletCreditBill.objects.none()
+        bills = wallet_credit_bills().filter(
+            invoice__status__in=[Invoice.Status.ISSUED, Invoice.Status.PARTIAL]
+        )
+        search = self.request.query_params.get("q", "")[:100]
+        if search:
+            from django.db.models import Q
+
+            bills = bills.filter(
+                Q(wallet__student__number__icontains=search)
+                | Q(wallet__student__person__first_name__icontains=search)
+                | Q(wallet__student__person__last_name__icontains=search)
+                | Q(invoice__number__icontains=search)
+            )
+        return bills
+
+    @extend_schema(parameters=[OpenApiParameter("q", str)])
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        record("read_sensitive", "school_wallet.credit_bills")
         return super().get(request, *args, **kwargs)
 
 

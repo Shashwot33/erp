@@ -1,11 +1,13 @@
+from dataclasses import dataclass
 from datetime import date
 
 from django.db.models import QuerySet, Sum
 from kernel.accounts.models import Membership
 from kernel.tenancy.models import FeatureFlag
+from shared.finance.selectors import total_allocated_to
 
 from packs.school.students.models import GuardianLink, StudentProfile
-from packs.school.wallet.models import Wallet, WalletTransaction
+from packs.school.wallet.models import Wallet, WalletCreditBill, WalletTransaction
 
 
 def enabled() -> bool:
@@ -62,12 +64,31 @@ def credit_checkout_enabled() -> bool:
     ).exists()
 
 
-def outstanding_credit_tokens(wallet: Wallet) -> int:
-    return (
-        wallet.transactions.filter(credit_tokens__gt=0).aggregate(total=Sum("credit_tokens"))[
-            "total"
-        ]
+@dataclass(frozen=True)
+class OutstandingCredit:
+    paisa: int
+    tokens: int
+
+
+def outstanding_credit(wallet: Wallet) -> OutstandingCredit:
+    credit = (
+        wallet.transactions.filter(credit_paisa__gt=0).aggregate(total=Sum("credit_paisa"))["total"]
         or 0
+    )
+    invoice_ids = WalletCreditBill.objects.filter(wallet=wallet, is_void=False).values_list(
+        "invoice_id", flat=True
+    )
+    remaining = max(0, credit - total_allocated_to(invoice_ids))
+    return OutstandingCredit(
+        remaining, (remaining + wallet.paisa_per_token - 1) // wallet.paisa_per_token
+    )
+
+
+def wallet_credit_bills() -> QuerySet[WalletCreditBill]:
+    return (
+        WalletCreditBill.objects.filter(is_void=False, invoice__is_void=False)
+        .select_related("invoice", "wallet__student__person")
+        .order_by("-invoice__issued_on", "pk")
     )
 
 

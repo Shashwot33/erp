@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any, cast
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from shared.finance.documents import read_document
+from shared.finance.selectors import posted_invoice_details
 from shared.finance.serializers import PaymentOutput
 from shared.finance.tasks import generate_finance_pdf
 from shared.notify.selectors import delivery_preferences
@@ -148,6 +150,7 @@ class FamilyWalletOutput(InputSerializer):
     enabled = serializers.BooleanField()
     balance_tokens = serializers.CharField()
     outstanding_credit_tokens = serializers.CharField()
+    outstanding_credit_paisa = serializers.CharField()
     topups = TopupOutput(many=True)
     can_edit_daily_limit = serializers.BooleanField()
     can_edit_credit_limit = serializers.BooleanField()
@@ -163,6 +166,7 @@ class FamilyWallet(FamilyView):
                     "enabled": False,
                     "balance_tokens": "0",
                     "outstanding_credit_tokens": "0",
+                    "outstanding_credit_paisa": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
                     "can_edit_credit_limit": False,
@@ -176,12 +180,14 @@ class FamilyWallet(FamilyView):
                     "enabled": True,
                     "balance_tokens": "0",
                     "outstanding_credit_tokens": "0",
+                    "outstanding_credit_paisa": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
                     "can_edit_credit_limit": False,
                 }
             )
         history = TopupOutput(wallet_selectors.recent_topups(wallet), many=True)
+        credit = wallet_selectors.outstanding_credit(wallet)
         daily_enabled = wallet_selectors.spending_limits_enabled()
         credit_enabled = wallet_selectors.credit_limits_enabled()
         guardian = (
@@ -193,9 +199,8 @@ class FamilyWallet(FamilyView):
             {
                 "enabled": True,
                 "balance_tokens": str(wallet.balance_tokens),
-                "outstanding_credit_tokens": str(
-                    wallet_selectors.outstanding_credit_tokens(wallet)
-                ),
+                "outstanding_credit_tokens": str(credit.tokens),
+                "outstanding_credit_paisa": str(credit.paisa),
                 "topups": history.data,
                 "can_edit_daily_limit": guardian and daily_enabled,
                 "can_edit_credit_limit": guardian and credit_enabled,
@@ -223,6 +228,8 @@ class PostedFeeLineOutput(InputSerializer):
     discount_paisa = serializers.CharField()
     tax_paisa = serializers.CharField()
     total_paisa = serializers.CharField()
+    service_day = serializers.DateField(allow_null=True)
+    prepaid_paisa = serializers.CharField()
 
 
 class CreditStatementLineOutput(WalletStatementLineOutput):
@@ -233,10 +240,25 @@ class CreditStatementLineOutput(WalletStatementLineOutput):
 class PostedFeeOutput(InputSerializer):
     number = serializers.CharField()
     issued_on = serializers.DateField()
+    due_on = serializers.DateField()
     total_paisa = serializers.CharField()
     paid_paisa = serializers.CharField()
     due_paisa = serializers.CharField()
     lines = PostedFeeLineOutput(many=True)
+
+
+class WalletCreditInvoices(FamilyView):
+    @extend_schema(responses=PostedFeeOutput(many=True))
+    def get(self, request: Request, student_id: UUID) -> Response:
+        student = self.selected(request, student_id)
+        bills = wallet_selectors.wallet_credit_bills().filter(
+            wallet__student_id=student.pk, payer_id=request.user.pk
+        )
+        record("read_sensitive", "school_wallet.credit_bills", student.pk)
+        invoices = posted_invoice_details(
+            bills.values_list("invoice_id", flat=True)[:100], date.min, date.max
+        )
+        return Response([PostedFeeOutput(dict(invoice)).data for invoice in invoices])
 
 
 class WalletStatementOutput(InputSerializer):

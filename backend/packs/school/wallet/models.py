@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.utils.translation import gettext as _
@@ -70,6 +71,12 @@ class WalletTransaction(BaseModel):
     credit_guardian = models.ForeignKey(
         "school_students.GuardianLink", on_delete=models.PROTECT, null=True, blank=True
     )
+    credit_payer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
+    )
+    credit_customer = models.ForeignKey(
+        "people.Person", on_delete=models.PROTECT, null=True, blank=True
+    )
     journal = models.OneToOneField(JournalEntry, on_delete=models.PROTECT)
 
     class Meta(BaseModel.Meta):
@@ -96,9 +103,37 @@ class WalletTransaction(BaseModel):
                 ),
                 name="school_wallet_transaction_credit",
             ),
+            models.CheckConstraint(
+                condition=models.Q(credit_payer__isnull=True, credit_customer__isnull=True)
+                | models.Q(
+                    credit_payer__isnull=False, credit_customer__isnull=False, credit_tokens__gt=0
+                ),
+                name="school_wallet_credit_debtor_pair",
+            ),
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             raise PermissionDenied(_("Wallet transactions are append-only."))
         super().save(*args, **kwargs)
+
+
+class WalletCreditBill(BaseModel):
+    wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT)
+    invoice = models.OneToOneField("finance.Invoice", on_delete=models.PROTECT)
+    payer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    period = models.CharField(max_length=7)
+
+
+class WalletCreditBillPurchase(BaseModel):
+    bill = models.ForeignKey(WalletCreditBill, on_delete=models.PROTECT)
+    purchase = models.ForeignKey(
+        WalletTransaction, on_delete=models.PROTECT, related_name="credit_bills"
+    )
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bill", "purchase"], name="school_wallet_credit_bill_purchase_unique"
+            )
+        ]

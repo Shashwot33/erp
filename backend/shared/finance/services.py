@@ -55,6 +55,16 @@ class LineInput:
 
 
 @dataclass(frozen=True)
+class ReceivableLineInput:
+    description: str
+    day: date
+    quantity: int
+    unit_price: int
+    credit_amount: int
+    asset_account_id: UUID
+
+
+@dataclass(frozen=True)
 class Posting:
     account_id: UUID
     debit: int = 0
@@ -304,6 +314,40 @@ def draft_invoice(
 
 
 @transaction.atomic
+def draft_receivable_invoice(
+    customer_id: UUID, due_on: date, lines: list[ReceivableLineInput]
+) -> Invoice:
+    if not lines:
+        raise ValidationError(_("At least one invoice line is required."))
+    invoice = Invoice.objects.create(customer_id=customer_id, due_on=due_on)
+    assets = set(
+        Account.objects.filter(
+            pk__in={line.asset_account_id for line in lines}, kind=Account.Kind.ASSET, is_void=False
+        ).values_list("pk", flat=True)
+    )
+    total = 0
+    for line in lines:
+        price = checked_paisa(line.unit_price, positive=True)
+        amount = checked_paisa(line.credit_amount, positive=True)
+        gross = checked_paisa(line.quantity * price, positive=True)
+        if line.asset_account_id not in assets or line.quantity < 1 or amount > gross:
+            raise ValidationError(_("Enter a valid wallet receivable line."))
+        InvoiceLine.objects.create(
+            invoice=invoice,
+            description=line.description,
+            quantity=line.quantity,
+            unit_price=price,
+            discount=gross - amount,
+            service_day=line.day,
+            transfer_account_id=line.asset_account_id,
+        )
+        total = checked_paisa(total + amount)
+    invoice.total = total
+    invoice.save()
+    return invoice
+
+
+@transaction.atomic
 def issue_invoice(invoice_id: UUID, *, day: date | None = None) -> Invoice:
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id, is_void=False)
     if invoice.status != Invoice.Status.DRAFT:
@@ -319,8 +363,11 @@ def issue_invoice(invoice_id: UUID, *, day: date | None = None) -> Invoice:
         lines = [Posting(receivable.pk, debit=invoice.total)]
         for line in invoice.lines.filter(is_void=False):
             net = line.quantity * line.unit_price - line.discount
+            account_id = line.transfer_account_id or line.income_account_id
+            if account_id is None:
+                raise ValidationError(_("An invoice line is missing its ledger account."))
             if net:
-                lines.append(Posting(line.income_account_id, credit=net))
+                lines.append(Posting(account_id, credit=net))
             if line.tax and line.tax_account_id is not None:
                 lines.append(Posting(line.tax_account_id, credit=line.tax))
         invoice.issued_entry = post_journal(

@@ -1,4 +1,7 @@
 {
+  "walletCreditInvoices": "Monthly wallet credit invoices",
+  "walletOutstandingAmount": "Outstanding wallet credit: {{amount}}",
+  "creditInvoiceDueOn": "Payment due {{date}}",
   "walletOutstandingCredit": "Outstanding wallet credit: {{tokens}} tokens",
   "monthlyCreditPurchases": "Credit purchases · {{amount}} on credit",
   "monthlyCreditSplit": "Prepaid {{prepaid}} · Credit {{credit}}",

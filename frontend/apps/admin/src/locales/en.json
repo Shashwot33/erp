@@ -1,4 +1,5 @@
 {
+  "creditCollectionHeading": "Wallet credit invoices",
   "posCreditAmount": "{{amount}} on credit",
   "creditApprovalHeading": "Wallet credit approval",
   "schoolCreditLimit": "School credit ceiling in tokens",
