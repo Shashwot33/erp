@@ -1,0 +1,109 @@
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+from kernel.accounts.models import Membership
+from kernel.tenancy.context import tenant_scope
+from kernel.tenancy.models import Tenant
+from shared.notify.models import Channel, Message, Template
+from test_kernel import add_member, authenticate, tenant_client
+
+
+@pytest.mark.django_db
+def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> None:
+    school = Tenant.objects.create(name="School", slug="read-school")
+    other = Tenant.objects.create(name="Other", slug="read-other")
+    student_email = "read-student@example.test"
+    parent_email = "read-parent@example.test"
+    student_member = add_member(school, student_email, role="student")
+    parent_member = add_member(school, parent_email, role="parent")
+    earlier = timezone.now() - timedelta(days=1)
+
+    with tenant_scope(school.pk):
+        template = Template.objects.create(
+            code="school-update", channel=Channel.IN_APP, language="en"
+        )
+        sms = Template.objects.create(code="school-update", channel=Channel.SMS, language="en")
+        for sequence in range(51):
+            Message.objects.create(
+                template=template,
+                user_id=student_member.user_id,
+                key=f"student:{sequence}",
+                status="sent",
+                sent_at=earlier,
+            )
+        Message.objects.create(
+            template=template,
+            user_id=parent_member.user_id,
+            key="parent",
+            status="sent",
+            sent_at=earlier,
+        )
+        already_read = Message.objects.create(
+            template=template,
+            user_id=student_member.user_id,
+            key="already-read",
+            status="sent",
+            sent_at=earlier,
+            read_at=earlier,
+        )
+        pending = Message.objects.create(
+            template=template, user_id=student_member.user_id, key="pending"
+        )
+        sent_sms = Message.objects.create(
+            template=sms,
+            user_id=student_member.user_id,
+            key="sms",
+            status="sent",
+            sent_at=earlier,
+        )
+    with tenant_scope(other.pk):
+        Membership.objects.create(user_id=student_member.user_id, display_name="Same student")
+        other_template = Template.objects.create(
+            code="school-update", channel=Channel.IN_APP, language="en"
+        )
+        Message.objects.create(
+            template=other_template,
+            user_id=student_member.user_id,
+            key="other-tenant",
+            status="sent",
+            sent_at=earlier,
+        )
+
+    student, parent, same_student_other_school = (
+        tenant_client(school),
+        tenant_client(school),
+        tenant_client(other),
+    )
+    authenticate(student, student_email)
+    authenticate(parent, parent_email)
+    authenticate(same_student_other_school, student_email)
+    inbox = "/api/v1/notify/inbox/"
+    read_all = f"{inbox}read-all/"
+    count = f"{inbox}unread-count/"
+    assert tenant_client(school).post(read_all).status_code == 401
+    assert student.get(count).json() == {"unread_count": 51}
+    assert len(student.get(inbox).json()["results"]) == 50
+    assert student.post(read_all).status_code == 204
+    assert student.get(count).json() == {"unread_count": 0}
+    assert all(item["read_at"] for item in student.get(f"{inbox}?page=2").json()["results"])
+    assert parent.get(count).json() == {"unread_count": 1}
+    assert same_student_other_school.get(count).json() == {"unread_count": 1}
+    assert parent.post(read_all).status_code == 204
+    assert parent.get(count).json() == {"unread_count": 0}
+    with tenant_scope(school.pk):
+        marks = set(
+            Message.objects.filter(key__startswith="student:").values_list("read_at", flat=True)
+        )
+        assert len(marks) == 1 and None not in marks
+    assert student.post(read_all).status_code == 204
+    with tenant_scope(school.pk):
+        assert (
+            set(
+                Message.objects.filter(key__startswith="student:").values_list("read_at", flat=True)
+            )
+            == marks
+        )
+        assert Message.objects.get(pk=already_read.pk).read_at == earlier
+        assert Message.objects.get(pk=pending.pk).read_at is None
+        assert Message.objects.get(pk=sent_sms.pk).read_at is None

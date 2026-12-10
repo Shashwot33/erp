@@ -20,13 +20,17 @@ export function useMarkNotificationRead(account: Account, request: RequestApi) {
   });
 }
 
-export function UnreadNotifications({ account, request }: { account: Account; request: RequestApi }) {
-  const { t, i18n } = useTranslation();
-  const unread = useQuery({
+function useUnreadNotifications(account: Account, request: RequestApi) {
+  return useQuery({
     queryKey: [account.namespace, "inbox", "unread-count"],
     queryFn: () => request<{ unread_count: number }>(`${inboxPath}unread-count/`),
     refetchInterval: 60_000,
   });
+}
+
+export function UnreadNotifications({ account, request }: { account: Account; request: RequestApi }) {
+  const { t, i18n } = useTranslation();
+  const unread = useUnreadNotifications(account, request);
   if (typeof unread.data?.unread_count !== "number") return null;
   const number = new Intl.NumberFormat(i18n.resolvedLanguage === "ne" ? "ne-NP" : "en-IN");
   return <span aria-live="polite" className="tabular-nums">
@@ -38,6 +42,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   account: Account; request: RequestApi; openReview: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const { t } = useTranslation();
+  const client = useQueryClient();
   const [page, setPage] = useState(1);
   const path = page === 1 ? inboxPath : `${inboxPath}?page=${page}`;
   const inbox = useQuery({
@@ -46,14 +51,25 @@ export function SchoolUpdates({ account, request, openReview }: {
     networkMode: "always",
   });
   const markRead = useMarkNotificationRead(account, request);
+  const unread = useUnreadNotifications(account, request);
+  const markAllRead = useMutation({
+    mutationFn: () => request<void>(`${inboxPath}read-all/`, {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
+  });
+  const saving = markRead.isPending || markAllRead.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   if (!messages.length && !inbox.isError && page === 1) return null;
   return <section className="panel">
-    <h2>{t("schoolUpdates")}</h2>
+    <div className="row">
+      <h2>{t("schoolUpdates")}</h2>
+      <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
+        onClick={() => markAllRead.mutate()}>{t("markAllNotificationsRead")}</button>
+    </div>
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
+    {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
       {message.template_code === "homework-review-shared"
         ? <a href={`/family/homework/review/${message.id}`} onClick={openReview}>
@@ -63,7 +79,7 @@ export function SchoolUpdates({ account, request, openReview }: {
       {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
       <p>{message.body}</p>
       {message.read_at === null && message.template_code !== "homework-review-shared" &&
-        <button type="button" disabled={markRead.isPending} onClick={() => markRead.mutate(message.id)}>
+        <button type="button" disabled={saving} onClick={() => markRead.mutate(message.id)}>
           {t("markNotificationRead")}
         </button>}
     </li>)}</ul>

@@ -21,7 +21,7 @@ from shared.notify.models import (
     Template,
     UserPreference,
 )
-from shared.notify.selectors import sent_in_app_for
+from shared.notify.selectors import sent_in_app_for, unread_in_app_for
 
 MAX_ATTEMPTS = 5
 
@@ -33,6 +33,15 @@ def mark_in_app_read(user: User, message_id: UUID) -> Message:
         message.read_at = timezone.now()
         message.save()
     return message
+
+
+@transaction.atomic
+def mark_all_in_app_read(user: User) -> None:
+    unread = unread_in_app_for(user).select_for_update(of=("self",)).order_by("pk")
+    read_at = timezone.now()
+    for message in unread:
+        message.read_at = read_at
+        message.save()
 
 
 def interpolate(text: str, values: dict[str, str]) -> str:

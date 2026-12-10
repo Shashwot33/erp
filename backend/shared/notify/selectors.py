@@ -13,6 +13,10 @@ def sent_in_app_for(user: User) -> QuerySet[Message]:
     )
 
 
+def unread_in_app_for(user: User) -> QuerySet[Message]:
+    return sent_in_app_for(user).filter(read_at__isnull=True)
+
+
 class DeliveryPreferences(TypedDict):
     sms: bool
     email: bool

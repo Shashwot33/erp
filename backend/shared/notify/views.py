@@ -14,8 +14,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shared.notify.models import Message, Template
-from shared.notify.selectors import sent_in_app_for
-from shared.notify.services import add_sms_credit, enqueue, mark_in_app_read
+from shared.notify.selectors import sent_in_app_for, unread_in_app_for
+from shared.notify.services import add_sms_credit, enqueue, mark_all_in_app_read, mark_in_app_read
 
 
 class MessageInput(InputSerializer):
@@ -95,7 +95,7 @@ class InboxUnreadCount(APIView):
 
     @extend_schema(responses=InboxUnreadCountOutput)
     def get(self, request: Request) -> Response:
-        unread = sent_in_app_for(cast(User, request.user)).filter(read_at__isnull=True).count()
+        unread = unread_in_app_for(cast(User, request.user)).count()
         return Response({"unread_count": unread}, headers={"Cache-Control": "no-store"})
 
 
@@ -114,3 +114,13 @@ class InboxRead(APIView):
             InboxReadOutput({"read_at": message.read_at}).data,
             headers={"Cache-Control": "no-store"},
         )
+
+
+class InboxReadAll(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request: Request) -> Response:
+        mark_all_in_app_read(cast(User, request.user))
+        return Response(status=204)

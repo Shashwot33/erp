@@ -3,6 +3,8 @@
   "unreadNotifications_other": "{{amount}} unread notifications",
   "notificationUnread": "Unread",
   "markNotificationRead": "Mark as read",
+  "markAllNotificationsRead": "Mark all as read",
+  "notificationReadAllFailed": "Could not mark all notifications as read.",
   "notificationReadFailed": "Could not mark this notification as read.",
   "previousUpdates": "Previous updates",
   "nextUpdates": "Next updates",

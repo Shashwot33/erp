@@ -3,6 +3,8 @@
   "unreadNotifications_other": "{{amount}} नपढिएका सूचनाहरू",
   "notificationUnread": "नपढिएको",
   "markNotificationRead": "पढिएको भनी चिन्ह लगाउनुहोस्",
+  "markAllNotificationsRead": "सबैलाई पढिएको भनी चिन्ह लगाउनुहोस्",
+  "notificationReadAllFailed": "सबै सूचनालाई पढिएको भनी चिन्ह लगाउन सकिएन।",
   "notificationReadFailed": "यो सूचनालाई पढिएको भनी चिन्ह लगाउन सकिएन।",
   "previousUpdates": "अघिल्ला सूचनाहरू",
   "nextUpdates": "पछिल्ला सूचनाहरू",

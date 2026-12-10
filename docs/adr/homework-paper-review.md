@@ -15,3 +15,5 @@ Homework review notices open the review by notification ID. The API resolves the
 ## Read state
 
 Each delivered in-app message has a read timestamp scoped to its recipient and tenant. Opening an authorized homework review marks its notification read through an explicit request. Repeating the request preserves the original timestamp. The unread count includes all delivered in-app messages for the signed-in account. Existing messages start unread because earlier versions did not record opens.
+
+Mark all as read applies to every delivered in-app notification in the current recipient's tenant, including older pages. It preserves existing read timestamps and refreshes the inbox and unread count from the server after the request succeeds.

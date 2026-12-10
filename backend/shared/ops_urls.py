@@ -10,7 +10,14 @@ from shared.hr.views import (
     PayrollRules,
     RequestLeave,
 )
-from shared.notify.views import Credit, InAppInbox, InboxRead, InboxUnreadCount, SendMessage
+from shared.notify.views import (
+    Credit,
+    InAppInbox,
+    InboxRead,
+    InboxReadAll,
+    InboxUnreadCount,
+    SendMessage,
+)
 from shared.reports.views import ReportRun, SavedReports
 from shared.workflow.views import Decide, DefineWorkflow, Inbox
 
@@ -22,6 +29,7 @@ urlpatterns = [
     path("notify/credit/", Credit.as_view(), name="notify-credit"),
     path("notify/inbox/", InAppInbox.as_view(), name="notify-inbox"),
     path("notify/inbox/unread-count/", InboxUnreadCount.as_view(), name="notify-unread-count"),
+    path("notify/inbox/read-all/", InboxReadAll.as_view(), name="notify-inbox-read-all"),
     path("notify/inbox/<uuid:message_id>/read/", InboxRead.as_view(), name="notify-inbox-read"),
     path("hr/payroll/", GeneratePayslip.as_view(), name="hr-payroll"),
     path("hr/payroll/rules/", PayrollRules.as_view(), name="hr-payroll-rules"),
