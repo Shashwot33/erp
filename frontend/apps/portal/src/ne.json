@@ -1,4 +1,7 @@
 {
+  "walletOutstandingCredit": "तिर्न बाँकी वालेट उधारो: {{tokens}} टोकन",
+  "monthlyCreditPurchases": "उधारो खरिद · {{amount}} उधारो",
+  "monthlyCreditSplit": "पहिले तिरेको {{prepaid}} · उधारो {{credit}}",
   "creditApprovalHeading": "वालेट उधारो स्वीकृति",
   "guardianCreditLimit": "टोकनमा उधारो स्वीकृत गर्नुहोस्",
   "guardianCreditHelp": "विद्यालयको अधिकतम सीमासम्म टोकन छान्नुहोस्। स्वीकृति हटाउन ० राख्नुहोस्। यो सेटिङले भविष्यको उधारो खरिदका लागि स्वीकृति रेकर्ड गर्छ।",

@@ -11,10 +11,13 @@ from shared.finance.services import Posting, checked_paisa, post_journal
 from packs.school.students.models import StudentProfile
 from packs.school.wallet.models import Wallet, WalletCard, WalletTransaction
 from packs.school.wallet.selectors import (
+    approved_credit_limit,
+    credit_checkout_enabled,
     credit_guardians,
     credit_limits_enabled,
     daily_limit,
     enabled,
+    outstanding_credit_tokens,
     spending_limits_enabled,
     spent_on,
 )
@@ -196,31 +199,53 @@ def spend(card_id: UUID, amount_paisa: int, income_code: str, key: UUID) -> Wall
     tokens, remainder = divmod(checked_paisa(amount_paisa, positive=True), wallet.paisa_per_token)
     if remainder:
         raise ValidationError(_("The total must convert to whole wallet tokens."))
-    if wallet.balance_tokens < tokens:
-        raise ValidationError(_("The wallet has insufficient tokens."))
     if WalletTransaction.objects.filter(wallet=wallet, idempotency_key=key).exists():
         raise ValidationError(_("That request key has already been used."))
     day = timezone.localdate()
     limit = daily_limit(wallet) if spending_limits_enabled() else None
     if limit is not None and spent_on(wallet, day) + tokens > limit:
         raise ValidationError(_("This purchase would exceed the daily wallet spending limit."))
-    liability = Account.objects.get(
-        code=account_code(policy(), "liability_account"), kind=Account.Kind.LIABILITY, is_void=False
-    )
+    prepaid_tokens = min(tokens, wallet.balance_tokens)
+    credit_tokens = tokens - prepaid_tokens
+    settings = policy()
+    postings = []
+    if credit_tokens:
+        allowed = approved_credit_limit(wallet) if credit_checkout_enabled() else 0
+        if allowed == 0:
+            raise ValidationError(_("The wallet has insufficient tokens."))
+        if outstanding_credit_tokens(wallet) + credit_tokens > allowed:
+            raise ValidationError(_("This purchase would exceed the approved wallet credit limit."))
+        clearing = Account.objects.get(
+            code=account_code(settings, "credit_receivable_account"),
+            kind=Account.Kind.ASSET,
+            is_void=False,
+        )
+        postings.append(Posting(clearing.pk, debit=credit_tokens * wallet.paisa_per_token))
+    if prepaid_tokens:
+        liability = Account.objects.get(
+            code=account_code(settings, "liability_account"),
+            kind=Account.Kind.LIABILITY,
+            is_void=False,
+        )
+        postings.append(Posting(liability.pk, debit=prepaid_tokens * wallet.paisa_per_token))
     income = Account.objects.get(code=income_code, kind=Account.Kind.INCOME, is_void=False)
+    postings.append(Posting(income.pk, credit=amount_paisa))
     reference = uuid4()
     journal = post_journal(
-        [Posting(liability.pk, debit=amount_paisa), Posting(income.pk, credit=amount_paisa)],
+        postings,
         source="school-wallet-pos",
         reference=reference,
         day=day,
     )
-    wallet.balance_tokens -= tokens
+    wallet.balance_tokens -= prepaid_tokens
     row = WalletTransaction.objects.create(
         id=reference,
         wallet=wallet,
         tokens=tokens,
         cash_paisa=0,
+        credit_tokens=credit_tokens,
+        credit_paisa=credit_tokens * wallet.paisa_per_token,
+        credit_guardian_id=wallet.credit_approval_guardian_id if credit_tokens else None,
         balance_after_tokens=wallet.balance_tokens,
         kind=WalletTransaction.Kind.PURCHASE,
         idempotency_key=key,

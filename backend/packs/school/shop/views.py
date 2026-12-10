@@ -113,6 +113,7 @@ class PosCheckoutOutput(InputSerializer):
     id = serializers.UUIDField()
     total_paisa = serializers.CharField()
     balance_tokens = serializers.CharField()
+    credit_paisa = serializers.CharField()
 
 
 class Checkout(APIView):
@@ -131,5 +132,6 @@ class Checkout(APIView):
                 "id": purchase.pk,
                 "total_paisa": str(purchase.total_paisa),
                 "balance_tokens": str(purchase.wallet_transaction.balance_after_tokens),
+                "credit_paisa": str(purchase.wallet_transaction.credit_paisa),
             }
         )

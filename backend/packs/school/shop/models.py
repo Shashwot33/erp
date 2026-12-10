@@ -54,11 +54,18 @@ class PurchaseLine(BaseModel):
     item_name = models.CharField(max_length=150)
     quantity = models.PositiveIntegerField()
     unit_price_paisa = models.PositiveBigIntegerField()
+    credit_paisa = models.PositiveBigIntegerField(default=0)
 
     class Meta(BaseModel.Meta):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(quantity__gt=0, unit_price_paisa__gt=0),
                 name="school_shop_purchase_line_positive",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    credit_paisa__lte=models.F("quantity") * models.F("unit_price_paisa")
+                ),
+                name="school_shop_purchase_line_credit",
+            ),
         ]

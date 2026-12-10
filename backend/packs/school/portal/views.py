@@ -147,6 +147,7 @@ class FamilyBus(FamilyView):
 class FamilyWalletOutput(InputSerializer):
     enabled = serializers.BooleanField()
     balance_tokens = serializers.CharField()
+    outstanding_credit_tokens = serializers.CharField()
     topups = TopupOutput(many=True)
     can_edit_daily_limit = serializers.BooleanField()
     can_edit_credit_limit = serializers.BooleanField()
@@ -161,6 +162,7 @@ class FamilyWallet(FamilyView):
                 {
                     "enabled": False,
                     "balance_tokens": "0",
+                    "outstanding_credit_tokens": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
                     "can_edit_credit_limit": False,
@@ -173,6 +175,7 @@ class FamilyWallet(FamilyView):
                 {
                     "enabled": True,
                     "balance_tokens": "0",
+                    "outstanding_credit_tokens": "0",
                     "topups": [],
                     "can_edit_daily_limit": False,
                     "can_edit_credit_limit": False,
@@ -190,6 +193,9 @@ class FamilyWallet(FamilyView):
             {
                 "enabled": True,
                 "balance_tokens": str(wallet.balance_tokens),
+                "outstanding_credit_tokens": str(
+                    wallet_selectors.outstanding_credit_tokens(wallet)
+                ),
                 "topups": history.data,
                 "can_edit_daily_limit": guardian and daily_enabled,
                 "can_edit_credit_limit": guardian and credit_enabled,
@@ -219,6 +225,11 @@ class PostedFeeLineOutput(InputSerializer):
     total_paisa = serializers.CharField()
 
 
+class CreditStatementLineOutput(WalletStatementLineOutput):
+    credit_paisa = serializers.CharField()
+    prepaid_paisa = serializers.CharField()
+
+
 class PostedFeeOutput(InputSerializer):
     number = serializers.CharField()
     issued_on = serializers.DateField()
@@ -234,6 +245,8 @@ class WalletStatementOutput(InputSerializer):
     ends_before = serializers.DateField()
     total_paisa = serializers.CharField()
     lines = WalletStatementLineOutput(many=True)
+    credit_lines = CreditStatementLineOutput(many=True)
+    credit_total_paisa = serializers.CharField()
     invoices = PostedFeeOutput(many=True)
 
 
@@ -268,10 +281,21 @@ class WalletStatementCsv(WalletStatementBase):
     )
     def get(self, request: Request, student_id: UUID) -> HttpResponse:
         result = self.statement(request, student_id)
-        columns = ("date", "shop", "item", "quantity", "unit_price_paisa", "total_paisa")
-        return csv_response(
-            f"wallet-{result['month_bs']}", columns, [dict(row) for row in result["lines"]]
+        columns: tuple[str, ...] = (
+            "date",
+            "shop",
+            "item",
+            "quantity",
+            "unit_price_paisa",
+            "total_paisa",
         )
+        rows = [dict(row) for row in result["lines"]]
+        if result["credit_lines"]:
+            columns += ("credit_paisa", "prepaid_paisa")
+            rows = [
+                {**row, "credit_paisa": "0", "prepaid_paisa": row["total_paisa"]} for row in rows
+            ] + [dict(row) for row in result["credit_lines"]]
+        return csv_response(f"wallet-{result['month_bs']}", columns, rows)
 
 
 class PortalDeliveryPreferencesInput(InputSerializer):

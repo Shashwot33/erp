@@ -1,4 +1,5 @@
 {
+  "posCreditAmount": "{{amount}} on credit",
   "creditApprovalHeading": "Wallet credit approval",
   "schoolCreditLimit": "School credit ceiling in tokens",
   "schoolCreditHelp": "Enter 0 to withdraw approval. Increases require fresh guardian approval for the higher amount. This setting records approval for future credit checkout.",

@@ -11,6 +11,11 @@ type Statement = {
   ends_before: string;
   total_paisa: string;
   lines: { date: string; shop: string; item: string; quantity: number; unit_price_paisa: string; total_paisa: string }[];
+  credit_total_paisa?: string;
+  credit_lines?: {
+    date: string; shop: string; item: string; quantity: number; unit_price_paisa: string;
+    total_paisa: string; credit_paisa: string; prepaid_paisa: string;
+  }[];
   invoices?: {
     number: string; issued_on: string; total_paisa: string; paid_paisa: string; due_paisa: string;
     lines: { item: string; quantity: number; unit_price_paisa: string; discount_paisa: string; tax_paisa: string; total_paisa: string }[];
@@ -57,6 +62,14 @@ export function WalletStatement({ path, account, request, money }: {
         {" · "}{line.shop}{" · "}{line.item}{" · "}
         {t("walletStatementLine", { count: line.quantity, price: money(line.unit_price_paisa), total: money(line.total_paisa) })}
       </li>)}</ul>
+      {!!statement.data.credit_lines?.length && <>
+        <h4>{t("monthlyCreditPurchases", { amount: money(statement.data.credit_total_paisa ?? "0") })}</h4>
+        <ul>{statement.data.credit_lines.map((line, index) => <li key={index}>
+          <time dateTime={line.date}>{line.date}</time> · {line.shop} · {line.item} · {
+            t("walletStatementLine", { count: line.quantity, price: money(line.unit_price_paisa), total: money(line.total_paisa) })
+          } · {t("monthlyCreditSplit", { credit: money(line.credit_paisa), prepaid: money(line.prepaid_paisa) })}
+        </li>)}</ul>
+      </>}
     </>}
   </section>;
 }

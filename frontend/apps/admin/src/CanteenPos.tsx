@@ -7,7 +7,7 @@ import { formatNpr } from "./formatNpr";
 import type { RequestApi } from "./useSession";
 
 type Shop = { id: string; name: string };
-type Receipt = { id: string; total_paisa: string; balance_tokens: string };
+type Receipt = { id: string; total_paisa: string; balance_tokens: string; credit_paisa?: string };
 type CartLine = { product: Product; quantity: number };
 type Product = { id: string; name: string; barcode: string; category: string; price_paisa: string; stock: number };
 
@@ -107,7 +107,12 @@ export function CanteenPos({ request }: { request: RequestApi }) {
         }} /></label>
       <button className={control} disabled={checkout.isPending}>{t("posCheckout")}</button>
     </form>}
-    {checkout.data && <p role="status">{t("posReceipt", { id: checkout.data.id })} · {formatNpr(checkout.data.total_paisa, locale)}</p>}
+    {checkout.data && <p role="status">
+      {t("posReceipt", { id: checkout.data.id })} · {formatNpr(checkout.data.total_paisa, locale)}
+      {checkout.data.credit_paisa && checkout.data.credit_paisa !== "0" && (
+        <> · {t("posCreditAmount", { amount: formatNpr(checkout.data.credit_paisa, locale) })}</>
+      )}
+    </p>}
     {checkout.isError && <p role="alert">{t("requestFailed")}</p>}
     {(shops.isError || products.isError) && <p role="alert">{t("requestFailed")}</p>}
   </section>;

@@ -1,4 +1,7 @@
 {
+  "walletOutstandingCredit": "Outstanding wallet credit: {{tokens}} tokens",
+  "monthlyCreditPurchases": "Credit purchases · {{amount}} on credit",
+  "monthlyCreditSplit": "Prepaid {{prepaid}} · Credit {{credit}}",
   "creditApprovalHeading": "Wallet credit approval",
   "guardianCreditLimit": "Approve credit in tokens",
   "guardianCreditHelp": "Choose an amount up to the school ceiling. Enter 0 to withdraw your approval. This setting records approval for future credit checkout.",

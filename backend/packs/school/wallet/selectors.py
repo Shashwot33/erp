@@ -56,6 +56,21 @@ def approved_credit_limit(wallet: Wallet) -> int:
     return min(wallet.school_credit_limit_tokens, wallet.guardian_credit_limit_tokens)
 
 
+def credit_checkout_enabled() -> bool:
+    return FeatureFlag.objects.filter(
+        code="school-wallet-credit-checkout", enabled=True, is_void=False
+    ).exists()
+
+
+def outstanding_credit_tokens(wallet: Wallet) -> int:
+    return (
+        wallet.transactions.filter(credit_tokens__gt=0).aggregate(total=Sum("credit_tokens"))[
+            "total"
+        ]
+        or 0
+    )
+
+
 def daily_limit(wallet: Wallet) -> int | None:
     configured = (
         value

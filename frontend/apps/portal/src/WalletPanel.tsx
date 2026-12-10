@@ -7,7 +7,10 @@ import type { RequestApi } from "./session";
 import { WalletStatement } from "./WalletStatement";
 
 type Topup = { id: string; tokens: string; cash_paisa: string; created_at: string };
-type Wallet = { enabled: boolean; balance_tokens: string; topups: Topup[]; can_edit_daily_limit?: boolean; can_edit_credit_limit?: boolean };
+type Wallet = {
+  enabled: boolean; balance_tokens: string; outstanding_credit_tokens?: string; topups: Topup[];
+  can_edit_daily_limit?: boolean; can_edit_credit_limit?: boolean;
+};
 
 export function WalletPanel({ path, account, request }: {
   path: string;
@@ -36,6 +39,9 @@ export function WalletPanel({ path, account, request }: {
     {wallet.data && !wallet.data.enabled && <p>{t("walletUnavailable")}</p>}
     {wallet.data?.enabled && <>
       <p>{t("walletBalance", { tokens: tokens.format(BigInt(wallet.data.balance_tokens)) })}</p>
+      {wallet.data.outstanding_credit_tokens && wallet.data.outstanding_credit_tokens !== "0" && (
+        <p>{t("walletOutstandingCredit", { tokens: tokens.format(BigInt(wallet.data.outstanding_credit_tokens)) })}</p>
+      )}
       {wallet.data.can_edit_daily_limit && <DailyLimitForm
         key={path} path={`${path}wallet/daily-limit/`} request={request}
         format={(amount) => tokens.format(BigInt(amount))}

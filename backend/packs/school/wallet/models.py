@@ -65,6 +65,11 @@ class WalletTransaction(BaseModel):
     tokens = models.PositiveBigIntegerField()
     balance_after_tokens = models.PositiveBigIntegerField()
     cash_paisa = models.PositiveBigIntegerField()
+    credit_tokens = models.PositiveBigIntegerField(default=0)
+    credit_paisa = models.PositiveBigIntegerField(default=0)
+    credit_guardian = models.ForeignKey(
+        "school_students.GuardianLink", on_delete=models.PROTECT, null=True, blank=True
+    )
     journal = models.OneToOneField(JournalEntry, on_delete=models.PROTECT)
 
     class Meta(BaseModel.Meta):
@@ -79,6 +84,17 @@ class WalletTransaction(BaseModel):
                     | models.Q(kind="purchase", cash_paisa=0)
                 ),
                 name="school_wallet_transaction_amounts",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(credit_tokens=0, credit_paisa=0, credit_guardian__isnull=True)
+                | models.Q(
+                    kind="purchase",
+                    credit_tokens__gt=0,
+                    credit_paisa__gt=0,
+                    credit_tokens__lte=models.F("tokens"),
+                    credit_guardian__isnull=False,
+                ),
+                name="school_wallet_transaction_credit",
             ),
         ]
 

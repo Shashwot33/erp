@@ -79,6 +79,23 @@ test("shows school invoices beside prepaid purchases for the same month", async 
   await expect(page.getByText(/School store.*Notebook/)).toBeVisible();
 });
 
+test("shows credit and prepaid shares of a mixed wallet purchase", async ({ page }) => {
+  await page.route("**/wallet/", (route) => route.fulfill({
+    json: { enabled: true, balance_tokens: "0", outstanding_credit_tokens: "5", topups: [] },
+  }));
+  await page.route("**/wallet/statement/", (route) => route.fulfill({
+    json: {
+      month_bs: "2083-08", total_paisa: "1000", credit_total_paisa: "500", invoices: [], lines: [],
+      credit_lines: [{ date: "2026-12-09", shop: "School store", item: "Notebook", quantity: 1,
+        unit_price_paisa: "1500", total_paisa: "1500", prepaid_paisa: "1000", credit_paisa: "500" }],
+    },
+  }));
+  await signIn(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Wallet", exact: true }).click();
+  await expect(page.getByText("Outstanding wallet credit: 5 tokens")).toBeVisible();
+  await expect(page.getByText(/Notebook.*Prepaid Rs\. 10\.00.*Credit Rs\. 5\.00/)).toBeVisible();
+});
+
 test("a guardian can set a daily wallet limit and see the effective cap", async ({ page }) => {
   await page.route("**/wallet/", (route) => route.fulfill({
     json: { enabled: true, balance_tokens: "50", topups: [], can_edit_daily_limit: true },

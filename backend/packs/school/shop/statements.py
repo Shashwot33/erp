@@ -17,12 +17,19 @@ class StatementLine(TypedDict):
     total_paisa: str
 
 
+class CreditStatementLine(StatementLine):
+    credit_paisa: str
+    prepaid_paisa: str
+
+
 class WalletStatement(TypedDict):
     month_bs: str
     starts_on: date
     ends_before: date
     total_paisa: str
     lines: list[StatementLine]
+    credit_lines: list[CreditStatementLine]
+    credit_total_paisa: str
 
 
 def month_bounds(day: date) -> tuple[str, date, date]:
@@ -56,27 +63,39 @@ def wallet_statement(student: StudentProfile, day: date | None = None) -> Wallet
             "item_name",
             "quantity",
             "unit_price_paisa",
+            "credit_paisa",
         )
     )
     lines: list[StatementLine] = []
+    credit_lines: list[CreditStatementLine] = []
     total = 0
+    credit_total = 0
     for row in rows:
         amount = row["unit_price_paisa"] * row["quantity"]
-        total += amount
-        lines.append(
-            {
-                "date": row["purchase__wallet_transaction__journal__date"],
-                "shop": row["purchase__shop__name"],
-                "item": row["item_name"],
-                "quantity": row["quantity"],
-                "unit_price_paisa": str(row["unit_price_paisa"]),
-                "total_paisa": str(amount),
-            }
-        )
+        credit = row["credit_paisa"]
+        prepaid = amount - credit
+        total += prepaid
+        line: StatementLine = {
+            "date": row["purchase__wallet_transaction__journal__date"],
+            "shop": row["purchase__shop__name"],
+            "item": row["item_name"],
+            "quantity": row["quantity"],
+            "unit_price_paisa": str(row["unit_price_paisa"]),
+            "total_paisa": str(amount),
+        }
+        if credit:
+            credit_total += credit
+            credit_lines.append(
+                {**line, "credit_paisa": str(credit), "prepaid_paisa": str(prepaid)}
+            )
+        else:
+            lines.append(line)
     return {
         "month_bs": period,
         "starts_on": start,
         "ends_before": end,
         "total_paisa": str(total),
         "lines": lines,
+        "credit_lines": credit_lines,
+        "credit_total_paisa": str(credit_total),
     }

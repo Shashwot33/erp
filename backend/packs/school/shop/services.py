@@ -101,14 +101,19 @@ def checkout(
         request_digest=digest,
         total_paisa=total,
     )
+    prepaid_remaining = total - debit.credit_paisa
     for product in products:
         quantity = quantities[product.pk]
+        line_total = quantity * product.price_paisa
+        prepaid = min(prepaid_remaining, line_total)
+        prepaid_remaining -= prepaid
         PurchaseLine.objects.create(
             purchase=purchase,
             product=product,
             item_name=product.name,
             quantity=quantity,
             unit_price_paisa=product.price_paisa,
+            credit_paisa=line_total - prepaid,
         )
         product.stock -= quantity
         product.save()
