@@ -374,7 +374,7 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("button", { name: "Enter demo" }).click();
     if (role === "parent") await expect(page.getByRole("combobox", { name: "Student", exact: true })).toHaveValue("sibling");
     await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
-    await expect(page.getByText("Unread", { exact: true })).toBeVisible();
+    await expect(page.getByRole("listitem").getByText("Unread", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Homework reviewed" }).click();
     await expect(page).toHaveURL(new RegExp(reviewPath + "$"));
     await expect(page.getByRole("heading", { name: "Number pairs" })).toBeVisible();
@@ -387,12 +387,12 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Overview" }).click();
     await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
-    await expect(page.getByText("Unread", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("listitem").getByText("Unread", { exact: true })).toHaveCount(0);
   });
 }
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} marks every school update as read from the inbox`, async ({ page }) => {
+  test(`${role} filters unread school updates across pages and clears the filter with mark all`, async ({ page }) => {
     let readAt: string | null = null;
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
@@ -407,11 +407,17 @@ for (const role of ["student", "parent"] as const) {
         json: { unread_count: readAt ? 0 : 2 },
       });
       const olderPage = url.searchParams.get("page") === "2";
+      const unreadOnly = url.searchParams.get("filter") === "unread";
+      if (unreadOnly && readAt && olderPage) return route.fulfill({ status: 404, json: {} });
+      const messages = olderPage
+        ? [{ id: "older", subject: "Earlier school update", body: "A school notice.", read_at: readAt }]
+        : [
+          { id: "homework", subject: "Homework reviewed", body: "Marks are available.", template_code: "homework-review-shared", read_at: readAt },
+          { id: "read", subject: "Already read announcement", body: "A previous update.", read_at: "2026-12-09T08:00:00Z" },
+        ];
       return route.fulfill({ json: {
-        next: olderPage ? null : "?page=2", previous: olderPage ? "?page=1" : null,
-        results: olderPage
-          ? [{ id: "older", subject: "Earlier school update", body: "A school notice.", read_at: readAt }]
-          : [{ id: "homework", subject: "Homework reviewed", body: "Marks are available.", template_code: "homework-review-shared", read_at: readAt }],
+        next: olderPage || (unreadOnly && readAt) ? null : "?page=2", previous: olderPage ? "?page=1" : null,
+        results: unreadOnly ? messages.filter((message) => message.read_at === null) : messages,
       } });
     });
     await page.route("**/api/v1/dev/role-login/", (route) => {
@@ -422,15 +428,26 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
     await page.getByRole("button", { name: "Enter demo" }).click();
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
-    await expect(page.getByText("Unread", { exact: true })).toBeVisible();
+    const filters = page.getByRole("group", { name: "Filter school updates" });
+    await expect(filters.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Already read announcement")).toBeVisible();
+    await page.getByRole("button", { name: "Next updates" }).click();
+    await expect(page.getByText("Earlier school update")).toBeVisible();
+    await filters.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(filters.getByRole("button", { name: "Unread", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
+    await expect(page.getByText("Already read announcement")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next updates" }).click();
+    await expect(page.getByText("Earlier school update")).toBeVisible();
     const markAll = page.getByRole("button", { name: "Mark all as read" });
     await markAll.click();
     await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
-    await expect(page.getByText("Unread", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Earlier school update")).toHaveCount(0);
     await expect(markAll).toBeDisabled();
-    await page.getByRole("button", { name: "Next updates" }).click();
-    await expect(page.getByText("Earlier school update")).toBeVisible();
-    await expect(page.getByText("Unread", { exact: true })).toHaveCount(0);
+    await filters.getByRole("button", { name: "All", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
+    await expect(page.getByText("Already read announcement")).toBeVisible();
     await page.reload();
     await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
   });

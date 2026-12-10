@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cachedRead, type Account } from "./api";
+import { ApiError, cachedRead, type Account } from "./api";
 import type { RequestApi } from "./session";
 
 const inboxPath = "notify/inbox/";
+const inboxFilters = ["all", "unread"] as const;
+type InboxFilter = typeof inboxFilters[number];
 type InboxPage = {
   next: string | null;
   previous: string | null;
@@ -44,11 +46,16 @@ export function SchoolUpdates({ account, request, openReview }: {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [page, setPage] = useState(1);
-  const path = page === 1 ? inboxPath : `${inboxPath}?page=${page}`;
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const params = new URLSearchParams();
+  if (filter === "unread") params.set("filter", filter);
+  if (page > 1) params.set("page", String(page));
+  const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
-    queryKey: [account.namespace, "inbox", page],
+    queryKey: [account.namespace, "inbox", filter, page],
     queryFn: () => cachedRead(account.namespace, path, () => request<InboxPage>(path)),
     networkMode: "always",
+    retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
   });
   const markRead = useMarkNotificationRead(account, request);
   const unread = useUnreadNotifications(account, request);
@@ -59,15 +66,26 @@ export function SchoolUpdates({ account, request, openReview }: {
   const saving = markRead.isPending || markAllRead.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
-  if (!messages.length && !inbox.isError && page === 1) return null;
+  const resetUnreadPage = () => {
+    if (filter === "unread") setPage(1);
+  };
   return <section className="panel">
     <div className="row">
       <h2>{t("schoolUpdates")}</h2>
       <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
-        onClick={() => markAllRead.mutate()}>{t("markAllNotificationsRead")}</button>
+        onClick={() => markAllRead.mutate(undefined, { onSuccess: resetUnreadPage })}>{t("markAllNotificationsRead")}</button>
+    </div>
+    <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
+      {inboxFilters.map((option) => <button key={option} type="button"
+        aria-pressed={filter === option} onClick={() => {
+          setFilter(option);
+          setPage(1);
+        }}>{t(option === "all" ? "allSchoolUpdates" : "notificationUnread")}</button>)}
     </div>
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
+    {updates && !messages.length &&
+      <p>{t(filter === "unread" ? "noUnreadSchoolUpdates" : "noSchoolUpdates")}</p>}
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
@@ -79,7 +97,8 @@ export function SchoolUpdates({ account, request, openReview }: {
       {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
       <p>{message.body}</p>
       {message.read_at === null && message.template_code !== "homework-review-shared" &&
-        <button type="button" disabled={saving} onClick={() => markRead.mutate(message.id)}>
+        <button type="button" disabled={saving}
+          onClick={() => markRead.mutate(message.id, { onSuccess: resetUnreadPage })}>
           {t("markNotificationRead")}
         </button>}
     </li>)}</ul>

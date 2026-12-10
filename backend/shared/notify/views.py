@@ -70,6 +70,11 @@ class Credit(APIView):
         return Response({"balance": credit.balance})
 
 
+class InboxFilter(InputSerializer):
+    filter = serializers.ChoiceField(choices=("all", "unread"), default="all")
+
+
+@extend_schema(parameters=[InboxFilter])
 class InAppInbox(generics.ListAPIView[Message]):
     permission_classes = [IsAuthenticated]
     permission_code = "auth.self"
@@ -78,11 +83,15 @@ class InAppInbox(generics.ListAPIView[Message]):
     def get_queryset(self) -> QuerySet[Message]:
         if getattr(self, "swagger_fake_view", False):
             return Message.objects.none()
-        return (
-            sent_in_app_for(cast(User, self.request.user))
-            .select_related("template")
-            .order_by("-sent_at", "id")
+        filters = InboxFilter(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        user = cast(User, self.request.user)
+        messages = (
+            unread_in_app_for(user)
+            if filters.validated_data["filter"] == "unread"
+            else sent_in_app_for(user)
         )
+        return messages.select_related("template").order_by("-sent_at", "id")
 
 
 class InboxUnreadCountOutput(InputSerializer):

@@ -81,11 +81,26 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     inbox = "/api/v1/notify/inbox/"
     read_all = f"{inbox}read-all/"
     count = f"{inbox}unread-count/"
+    unread = f"{inbox}?filter=unread"
     assert tenant_client(school).post(read_all).status_code == 401
+    assert tenant_client(school).get(unread).status_code == 401
     assert student.get(count).json() == {"unread_count": 51}
     assert len(student.get(inbox).json()["results"]) == 50
+    assert student.get(f"{inbox}?filter=all").json()["count"] == 52
+    first_unread_page = student.get(unread).json()
+    assert first_unread_page["count"] == 51
+    assert len(first_unread_page["results"]) == 50
+    assert all(item["read_at"] is None for item in first_unread_page["results"])
+    remaining = student.get(f"{unread}&page=2").json()["results"]
+    assert len(remaining) == 1 and remaining[0]["read_at"] is None
+    assert parent.get(unread).json()["count"] == 1
+    assert same_student_other_school.get(unread).json()["count"] == 1
+    assert student.get(f"{inbox}?filter=invalid").status_code == 400
     assert student.post(read_all).status_code == 204
     assert student.get(count).json() == {"unread_count": 0}
+    assert student.get(unread).json()["results"] == []
+    assert parent.get(unread).json()["count"] == 1
+    assert same_student_other_school.get(unread).json()["count"] == 1
     assert all(item["read_at"] for item in student.get(f"{inbox}?page=2").json()["results"])
     assert parent.get(count).json() == {"unread_count": 1}
     assert same_student_other_school.get(count).json() == {"unread_count": 1}
