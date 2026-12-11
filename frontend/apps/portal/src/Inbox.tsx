@@ -13,6 +13,7 @@ const inboxFilters = [
 ] as const;
 type InboxFilter = typeof inboxFilters[number];
 type NotificationAction = "archive" | "restore" | "read" | "unread";
+const emptyDateRange = { from: "", to: "" };
 type InboxPage = {
   next: string | null;
   previous: string | null;
@@ -54,16 +55,21 @@ export function SchoolUpdates({ account, request, openReview }: {
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [dateInput, setDateInput] = useState(emptyDateRange);
+  const [dateRange, setDateRange] = useState(emptyDateRange);
+  const [dateError, setDateError] = useState(false);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [undoToken, setUndoToken] = useState<string | null>(null);
   const archived = filter.value === "archived";
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
   if (search) params.set("search", search);
+  if (dateRange.from) params.set("from_date", dateRange.from);
+  if (dateRange.to) params.set("to_date", dateRange.to);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
-    queryKey: [account.namespace, "inbox", filter.value, search, page],
+    queryKey: [account.namespace, "inbox", path],
     queryFn: () => cachedRead(account.namespace, path, () => request<InboxPage>(path)),
     networkMode: "always",
     retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
@@ -131,19 +137,41 @@ export function SchoolUpdates({ account, request, openReview }: {
     {undo.isError && <p role="alert" className="error">{t("notificationUndoFailed")}</p>}
     <form className="row" role="search" aria-label={t("searchSchoolUpdates")} onSubmit={(event) => {
       event.preventDefault();
+      if (dateInput.from && dateInput.to && dateInput.from > dateInput.to) {
+        setDateError(true);
+        return;
+      }
+      setDateError(false);
       setSearch(searchInput.trim());
+      setDateRange(dateInput);
       goToPage(1);
     }}>
       <label>{t("searchSchoolUpdates")}
         <input type="search" maxLength={200} value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)} />
       </label>
+      <label>{t("notificationFromDate")}
+        <input type="date" value={dateInput.from} onChange={(event) => {
+          setDateError(false);
+          setDateInput({ ...dateInput, from: event.target.value });
+        }} />
+      </label>
+      <label>{t("notificationToDate")}
+        <input type="date" value={dateInput.to} onChange={(event) => {
+          setDateError(false);
+          setDateInput({ ...dateInput, to: event.target.value });
+        }} />
+      </label>
       <button type="submit">{t("searchNotifications")}</button>
-      {(searchInput || search) && <button type="button" onClick={() => {
+      {(searchInput || search || dateInput.from || dateInput.to || dateRange.from || dateRange.to) && <button type="button" onClick={() => {
         setSearchInput("");
         setSearch("");
+        setDateInput(emptyDateRange);
+        setDateRange(emptyDateRange);
+        setDateError(false);
         goToPage(1);
-      }}>{t("clearNotificationSearch")}</button>}
+      }}>{t(dateInput.from || dateInput.to || dateRange.from || dateRange.to ? "clearNotificationFilters" : "clearNotificationSearch")}</button>}
+      {dateError && <p role="alert" className="error">{t("invalidNotificationDateRange")}</p>}
     </form>
     <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
       {inboxFilters.map((option) => <button key={option.value} type="button"
@@ -180,7 +208,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {updates && !messages.length && <p>{t(search ? "noMatchingNotifications" : filter.empty)}</p>}
+    {updates && !messages.length && <p>{t(search || dateRange.from || dateRange.to ? "noMatchingNotifications" : filter.empty)}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     {changeNotifications.isError && <p role="alert" className="error">{t(
       changeNotifications.variables?.action === "restore" ? "notificationRestoreFailed"

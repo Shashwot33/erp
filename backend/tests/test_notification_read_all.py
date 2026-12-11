@@ -1,7 +1,6 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from django.utils import timezone
 from kernel.accounts.models import Membership
 from kernel.tenancy.context import tenant_scope
 from kernel.tenancy.models import Tenant
@@ -17,7 +16,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     parent_email = "read-parent@example.test"
     student_member = add_member(school, student_email, role="student")
     parent_member = add_member(school, parent_email, role="parent")
-    earlier = timezone.now() - timedelta(days=1)
+    earlier = datetime(2026, 12, 10, 18, 15, tzinfo=UTC)
 
     with tenant_scope(school.pk):
         template = Template.objects.create(
@@ -97,6 +96,14 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
         ("Assembly schedule", ""),
     ]
     assert student.get(f"{search}&filter=unread").json()["results"] == [matches[1]]
+    assert student.get(f"{search}&from_date=2026-12-11&to_date=2026-12-11").json()["results"] == [
+        matches[0]
+    ]
+    assert student.get(f"{search}&filter=unread&to_date=2026-12-10").json()["results"] == [
+        matches[1]
+    ]
+    assert student.get(f"{inbox}?from_date=2026-12-11&to_date=2026-12-10").status_code == 400
+    assert student.get(f"{inbox}?from_date=invalid").status_code == 400
     assert parent.get(search).json()["results"][0]["body"] == "Private assembly details"
     assert same_student_other_school.get(search).json()["results"][0]["subject"] == (
         "Other school assembly"
@@ -189,6 +196,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert item["id"] == str(already_read.pk)
     assert item["archived_at"] and item["read_at"] is None
     assert student.get(f"{search}&filter=archived").json()["results"] == [item]
+    assert student.get(f"{search}&filter=archived&from_date=2026-12-11").json()["results"] == [item]
     assert student.post(archive).status_code == 204
     assert student.get(archived).json()["results"] == [item]
     assert student.get(count).json() == {"unread_count": 0}

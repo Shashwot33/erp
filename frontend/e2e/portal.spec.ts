@@ -761,12 +761,12 @@ for (const role of ["student", "parent"] as const) {
 }
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} searches titles and messages across school updates filters`, async ({ page }) => {
+  test(`${role} combines date ranges, title and message search, and school updates filters`, async ({ page }) => {
     const messages = [
-      { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false },
-      { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false },
-      { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true },
-      { id: "other", subject: "School calendar", body: "No matching term.", read_at: null, archived: false },
+      { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false, date: "2026-12-10" },
+      { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false, date: "2026-12-11" },
+      { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true, date: "2026-12-11" },
+      { id: "other", subject: "School calendar", body: "Earlier assembly details.", read_at: null, archived: false, date: "2026-12-09" },
     ];
     await page.route("**/api/v1/dev/role-login/", (route) => {
       expect(route.request().postDataJSON()).toEqual({ role });
@@ -778,8 +778,11 @@ for (const role of ["student", "parent"] as const) {
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({ json: { unread_count: 2 } });
       const search = url.searchParams.get("search")?.toLowerCase() ?? "";
       const filter = url.searchParams.get("filter");
+      const from = url.searchParams.get("from_date");
+      const to = url.searchParams.get("to_date");
       const filtered = messages.filter((item) =>
         item.archived === (filter === "archived") && (filter !== "unread" || !item.read_at) &&
+        (!from || item.date >= from) && (!to || item.date <= to) &&
         (item.subject.toLowerCase().includes(search) || item.body.toLowerCase().includes(search)),
       );
       const secondPage = url.searchParams.get("page") === "2";
@@ -794,21 +797,32 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("button", { name: "Next updates" }).click();
     await expect(page.getByText("School calendar")).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search school updates" });
+    const from = page.getByLabel("From date", { exact: true });
+    const to = page.getByLabel("To date", { exact: true });
     await search.fill("  aSsEmBlY  ");
-    await search.press("Enter");
+    await from.fill("2026-12-10");
+    await to.fill("2026-12-11");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByText("Assembly schedule")).toBeVisible();
     await expect(page.getByText("Friday reminder")).toBeVisible();
     await expect(page.getByText("School calendar")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Next updates" })).toHaveCount(0);
     await page.getByRole("button", { name: "Unread", exact: true }).click();
     await expect(page.getByText("Assembly schedule")).toBeVisible();
     await expect(page.getByText("Friday reminder")).toHaveCount(0);
     await page.getByRole("button", { name: "Archived", exact: true }).click();
     await expect(page.getByText("Last term")).toBeVisible();
     await expect(page.getByText("Assembly schedule")).toHaveCount(0);
-    await search.fill("missing");
+    await to.fill("2026-12-09");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("To date must be on or after From date.")).toBeVisible();
+    await to.fill("2026-12-10");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByText("No matching notifications.")).toBeVisible();
-    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.getByRole("button", { name: "Clear search and dates" }).click();
+    await expect(from).toHaveValue("");
+    await expect(to).toHaveValue("");
+    await expect(search).toHaveValue("");
     await expect(page.getByText("Last term")).toBeVisible();
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
   });

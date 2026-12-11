@@ -1,5 +1,9 @@
 {
   "searchSchoolUpdates": "Search school updates",
+  "notificationFromDate": "From date",
+  "notificationToDate": "To date",
+  "clearNotificationFilters": "Clear search and dates",
+  "invalidNotificationDateRange": "To date must be on or after From date.",
   "searchNotifications": "Search",
   "clearNotificationSearch": "Clear search",
   "noMatchingNotifications": "No matching notifications.",

@@ -1,5 +1,9 @@
 {
   "searchSchoolUpdates": "विद्यालयका सूचना खोज्नुहोस्",
+  "notificationFromDate": "सुरु मिति",
+  "notificationToDate": "अन्तिम मिति",
+  "clearNotificationFilters": "खोज र मिति हटाउनुहोस्",
+  "invalidNotificationDateRange": "अन्तिम मिति सुरु मितिभन्दा अगाडि हुन मिल्दैन।",
   "searchNotifications": "खोज्नुहोस्",
   "clearNotificationSearch": "खोज हटाउनुहोस्",
   "noMatchingNotifications": "खोजसँग मिल्ने सूचना भेटिएनन्।",
