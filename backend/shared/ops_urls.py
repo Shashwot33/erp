@@ -17,6 +17,7 @@ from shared.notify.views import (
     InboxBulkState,
     InboxBulkUndo,
     InboxMarkUnread,
+    InboxPreferences,
     InboxRead,
     InboxReadAll,
     InboxUnreadCount,
@@ -32,6 +33,7 @@ urlpatterns = [
     path("notify/messages/", SendMessage.as_view(), name="notify-send"),
     path("notify/credit/", Credit.as_view(), name="notify-credit"),
     path("notify/inbox/", InAppInbox.as_view(), name="notify-inbox"),
+    path("notify/inbox/preferences/", InboxPreferences.as_view(), name="notify-inbox-preferences"),
     path("notify/inbox/unread-count/", InboxUnreadCount.as_view(), name="notify-unread-count"),
     path("notify/inbox/read-all/", InboxReadAll.as_view(), name="notify-inbox-read-all"),
     path(

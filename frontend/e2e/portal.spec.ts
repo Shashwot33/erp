@@ -13,8 +13,13 @@ async function signIn(page: Page, url = "/") {
 }
 
 test.beforeEach(async ({ page }) => {
+  let savedFilters: string | null = null;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/notify/inbox/preferences/")) {
+      if (route.request().method() === "POST") savedFilters = route.request().postDataJSON().query;
+      return route.fulfill({ json: { query: savedFilters } });
+    }
     if (path.endsWith("/auth/otp/request/")) return route.fulfill({ json: { challenge: "demo-otp" } });
     if (path.endsWith("/auth/otp/verify/")) return route.fulfill({ json: { access: "test-token", refresh: "test-refresh" } });
     if (path.endsWith("/children/")) return route.fulfill({ json: [student] });
@@ -415,6 +420,7 @@ for (const role of ["student", "parent"] as const) {
     let readAt: string | null = null;
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/preferences/")) return route.fallback();
       const path = url.pathname;
       if (path.endsWith("/read-all/")) {
         expect(route.request().method()).toBe("POST");
@@ -497,6 +503,7 @@ for (const role of ["student", "parent"] as const) {
     });
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/preferences/")) return route.fallback();
       const path = url.pathname;
       expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
       if (path.endsWith("/unread-count/")) return route.fulfill({
@@ -590,6 +597,7 @@ for (const role of ["student", "parent"] as const) {
     });
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/preferences/")) return route.fallback();
       expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({
         json: { unread_count: items.filter((item) => !item.read_at && !archived.has(item.id)).length },
@@ -700,6 +708,7 @@ for (const role of ["student", "parent"] as const) {
     });
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/preferences/")) return route.fallback();
       expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({
         json: { unread_count: items.filter((item) => !item.read_at).length },
@@ -775,6 +784,7 @@ for (const role of ["student", "parent"] as const) {
     });
     await page.route("**/api/v1/notify/inbox/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/preferences/")) return route.fallback();
       expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({ json: { unread_count: 2 } });
       const search = url.searchParams.get("search")?.toLowerCase() ?? "";
@@ -923,5 +933,74 @@ for (const role of ["student", "parent"] as const) {
     await expect(search).toHaveValue("");
     await expect(assemblyResults).toHaveText(["Friday reminder", "Assembly schedule"]);
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+  });
+}
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} loads account filters after sign-in on a fresh device and resets them`, async ({ browser }) => {
+    let saved: string | null = null;
+    const origin = role === "parent" ? "http://localhost:5193/family" : "http://localhost:5194/";
+    const openDevice = async () => {
+      const context = await browser.newContext({ serviceWorkers: "block" });
+      await context.route("**/api/v1/**", (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/dev/role-login/")) {
+          expect(route.request().postDataJSON()).toEqual({ role });
+          return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+        }
+        expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+        if (path.endsWith("/notify/inbox/preferences/")) {
+          if (route.request().method() === "POST") saved = route.request().postDataJSON().query;
+          return route.fulfill({ json: { query: saved } });
+        }
+        if (path.endsWith("/children/")) return route.fulfill({ json: [student] });
+        if (path.endsWith("/dashboard/")) return route.fulfill({ json: {
+          balance: 0, attendance: {}, notices: [], exams: [],
+        } });
+        if (path.endsWith("/notify/inbox/unread-count/")) return route.fulfill({ json: { unread_count: 0 } });
+        if (path.endsWith("/notify/inbox/")) return route.fulfill({ json: { results: [] } });
+        return route.fulfill({ status: 404, json: {} });
+      });
+      return context.newPage();
+    };
+    const enter = async (device: Page) => {
+      await device.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+      await device.getByRole("button", { name: "Enter demo" }).click();
+    };
+
+    const first = await openDevice();
+    let second: Page | undefined;
+    try {
+      await first.goto(origin);
+      await enter(first);
+      await first.getByRole("combobox", { name: "Sort school updates" }).selectOption("oldest");
+      await first.getByRole("combobox", { name: "Notification type" }).selectOption("homework");
+      await first.getByRole("button", { name: "Archived", exact: true }).click();
+      await first.getByRole("searchbox", { name: "Search school updates" }).fill("assembly");
+      await first.getByRole("button", { name: "Last 7 days", exact: true }).click();
+      await expect.poll(() => saved).toBe("filter=archived&sort=oldest&type=homework&search=assembly&period=last_7_days");
+
+      await first.getByRole("button", { name: "Switch role" }).click();
+      await enter(first);
+      await expect(first.getByRole("searchbox")).toHaveValue("assembly");
+      second = await openDevice();
+      await second.goto(origin);
+      await enter(second);
+      await expect(second.getByRole("searchbox")).toHaveValue("assembly");
+      await expect(second.getByRole("combobox", { name: "Sort school updates" })).toHaveValue("oldest");
+      await expect(second.getByRole("combobox", { name: "Notification type" })).toHaveValue("homework");
+      await expect(second.getByRole("button", { name: "Archived", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(second.getByRole("button", { name: "Last 7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+      await second.getByRole("button", { name: "Clear all filters" }).click();
+      await expect.poll(() => saved).toBe("");
+      await first.reload();
+      await expect(first.getByRole("searchbox")).toHaveValue("");
+      await expect(first.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(first.getByRole("combobox", { name: "Sort school updates" })).toHaveValue("newest");
+    } finally {
+      await first.context().close();
+      await second?.context().close();
+    }
   });
 }

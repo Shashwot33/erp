@@ -4,6 +4,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db.models import F, Q, QuerySet
+from django.http import QueryDict
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
@@ -19,7 +20,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shared.notify.models import Message, Template
-from shared.notify.selectors import active_in_app_for, sent_in_app_for, unread_in_app_for
+from shared.notify.selectors import (
+    active_in_app_for,
+    inbox_preference,
+    sent_in_app_for,
+    unread_in_app_for,
+)
 from shared.notify.services import (
     InboxStateField,
     InboxUndoConflict,
@@ -27,6 +33,7 @@ from shared.notify.services import (
     change_in_app_state,
     enqueue,
     mark_all_in_app_read,
+    save_inbox_preference,
     sign_in_app_undo,
     undo_in_app_change,
 )
@@ -109,6 +116,40 @@ class InboxFilter(InputSerializer):
                 {"to_date": _("End date must be on or after start date.")}
             )
         return attrs
+
+
+class InboxPreferenceInput(InputSerializer):
+    query = serializers.CharField(max_length=3500, allow_blank=True)
+
+    def validate_query(self, value: str) -> str:
+        query = QueryDict(value)
+        filters = InboxFilter(data=query)
+        if set(query) - set(filters.fields):
+            raise serializers.ValidationError(_("Unknown inbox filter."))
+        if any(len(values) != 1 for _, values in query.lists()):
+            raise serializers.ValidationError(_("Each inbox filter must have one value."))
+        filters.is_valid(raise_exception=True)
+        return query.urlencode()
+
+
+class InboxPreferenceOutput(InputSerializer):
+    query = serializers.CharField(allow_blank=True, allow_null=True)
+
+
+class InboxPreferences(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+
+    @extend_schema(responses=InboxPreferenceOutput)
+    def get(self, request: Request) -> Response:
+        query = inbox_preference(cast(User, request.user))
+        return Response({"query": query}, headers={"Cache-Control": "no-store"})
+
+    @extend_schema(request=InboxPreferenceInput, responses=InboxPreferenceOutput)
+    def post(self, request: Request) -> Response:
+        filters = data_for(InboxPreferenceInput, request)
+        query = save_inbox_preference(cast(User, request.user), filters["query"])
+        return Response({"query": query}, headers={"Cache-Control": "no-store"})
 
 
 @extend_schema(parameters=[InboxFilter])

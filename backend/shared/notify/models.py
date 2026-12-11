@@ -69,6 +69,16 @@ class UserPreference(BaseModel):
         ]
 
 
+class InboxPreference(BaseModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    query = models.CharField(max_length=3500, blank=True)
+
+    class Meta(BaseModel.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "user"], name="notify_inbox_pref_unique")
+        ]
+
+
 class SmsCredit(BaseModel):
     balance = models.PositiveBigIntegerField(default=0)
 

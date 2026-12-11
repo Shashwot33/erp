@@ -19,6 +19,7 @@ from shared.notify.adapters import sms_adapter
 from shared.notify.models import (
     Channel,
     DeliveryAttempt,
+    InboxPreference,
     Message,
     SmsCredit,
     SmsUsage,
@@ -31,6 +32,17 @@ MAX_ATTEMPTS = 5
 UNDO_SALT = "notify.inbox.bulk-undo"
 UNDO_MAX_AGE = 600
 InboxStateField = Literal["read_at", "archived_at"]
+
+
+@transaction.atomic
+def save_inbox_preference(user: User, query: str) -> str:
+    preference, created = InboxPreference.objects.select_for_update().get_or_create(
+        user=user, defaults={"query": query}
+    )
+    if not created and preference.query != query:
+        preference.query = query
+        preference.save()
+    return preference.query
 
 
 class InboxStateChange(TypedDict):

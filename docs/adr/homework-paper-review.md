@@ -49,3 +49,5 @@ School Updates defaults to All types. Homework uses the registered homework revi
 Clear all filters restores All, All types, and Newest first. It clears search and both date modes, returns to page one, and clears the current selection.
 
 School Updates remembers applied filters across refreshes within the signed-in browser tab. The portal stores them in the account session, starts on page one after refresh, and clears the stored filters when the account changes or Clear all filters restores the defaults.
+
+School Updates stores applied filters per account and tenant. A new sign-in or device loads the saved account settings. Local session settings are a fallback when the account settings are unavailable, and migrate on first load if the account has never saved filters. Clear all filters saves the defaults to the account.

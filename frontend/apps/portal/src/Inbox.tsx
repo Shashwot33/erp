@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, cachedRead, schoolUpdatesStorageKey, type Account } from "./api";
 import type { RequestApi } from "./session";
 
 const inboxPath = "notify/inbox/";
+const preferencesPath = `${inboxPath}preferences/`;
 const inboxFilters = [
   { value: "all", label: "allSchoolUpdates", empty: "noSchoolUpdates" },
   { value: "unread", label: "notificationUnread", empty: "noUnreadSchoolUpdates" },
@@ -26,13 +27,16 @@ type InboxPage = {
   results: { id: string; subject: string; body: string; template_code?: string; read_at?: string | null }[];
 };
 
-function readSavedFilters(key: string) {
-  let params = new URLSearchParams();
+function readLocalFilters(key: string) {
   try {
-    params = new URLSearchParams(sessionStorage.getItem(key) ?? "");
+    return sessionStorage.getItem(key) ?? "";
   } catch {
-    // Session storage can be unavailable.
+    return "";
   }
+}
+
+function readSavedFilters(query: string) {
+  const params = new URLSearchParams(query);
   const filter = inboxFilters.find((option) => option.value === params.get("filter")) ?? inboxFilters[0];
   const quickDate = quickDateFilters.find((option) => option.value === params.get("period"))?.value ?? null;
   const sort = params.get("sort");
@@ -74,13 +78,39 @@ export function UnreadNotifications({ account, request }: { account: Account; re
   </span>;
 }
 
-export function SchoolUpdates({ account, request, openReview }: {
+type SchoolUpdatesProps = {
   account: Account; request: RequestApi; openReview: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
+type SavedInboxFilters = { query: string | null };
+
+export function SchoolUpdates(props: SchoolUpdatesProps) {
+  const { t } = useTranslation();
+  const preferences = useQuery({
+    queryKey: [props.account.namespace, preferencesPath],
+    queryFn: () => props.request<SavedInboxFilters>(preferencesPath),
+    retry: false,
+    staleTime: Infinity,
+    networkMode: "always",
+  });
+  if (preferences.isPending) return <p role="status">{t("loading")}</p>;
+  return <SchoolUpdatesList {...props} serverQuery={preferences.data?.query} />;
+}
+
+function SchoolUpdatesList({ account, request, openReview, serverQuery }: SchoolUpdatesProps & {
+  serverQuery: string | null | undefined;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const storageKey = schoolUpdatesStorageKey(account.namespace);
-  const [saved] = useState(() => readSavedFilters(storageKey));
+  const [initialQuery] = useState(() => serverQuery ?? readLocalFilters(storageKey));
+  const [saved] = useState(() => readSavedFilters(initialQuery));
+  const lastRequested = useRef(serverQuery === undefined ? initialQuery : serverQuery ?? "");
+  const preferences = useMutation({
+    mutationFn: (query: string) => request<SavedInboxFilters>(preferencesPath, { query }),
+    scope: { id: storageKey },
+    onSuccess: (result) => client.setQueryData([account.namespace, preferencesPath], result),
+  });
+  const savePreferences = preferences.mutate;
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(saved.filter);
   const [sort, setSort] = useState<"newest" | "oldest">(saved.sort === "oldest" ? "oldest" : "newest");
@@ -113,6 +143,12 @@ export function SchoolUpdates({ account, request, openReview }: {
       // Filters still work if session storage is unavailable.
     }
   }, [appliedFilters, storageKey]);
+  useEffect(() => {
+    if (lastRequested.current !== appliedFilters) {
+      lastRequested.current = appliedFilters;
+      savePreferences(appliedFilters);
+    }
+  }, [appliedFilters, savePreferences]);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
@@ -197,6 +233,11 @@ export function SchoolUpdates({ account, request, openReview }: {
       </button>
     </div>}
     {undo.isError && <p role="alert" className="error">{t("notificationUndoFailed")}</p>}
+    {preferences.isPending && <p role="status">{t("savingNotificationFilters")}</p>}
+    {preferences.isError && <div role="alert" className="error">
+      <p>{t("notificationFiltersSaveFailed")}</p>
+      <button type="button" onClick={() => savePreferences(appliedFilters)}>{t("retryNotificationFilters")}</button>
+    </div>}
     <form className="row" role="search" aria-label={t("searchSchoolUpdates")} onSubmit={(event) => {
       event.preventDefault();
       if (dateInput.from && dateInput.to && dateInput.from > dateInput.to) {
