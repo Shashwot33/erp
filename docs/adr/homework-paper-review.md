@@ -27,3 +27,5 @@ Archived notifications live under Archived. All, Unread, the unread count, and M
 Recipients can select multiple notifications on the current page and archive or restore them together. The server checks ownership and tenant for the entire selection before changing any row. A batch preserves read timestamps, and replaying it preserves archive timestamps for rows already in the requested state.
 
 Select all toggles only the notifications on the current page. A mixed selection displays an indeterminate checkbox and becomes fully selected on the next click. Changing the page or filter clears the selection.
+
+School Updates supports marking selected notifications read or unread in one request. The server validates the whole batch before changing it and preserves timestamps on notifications already in the requested state. After a successful change, the portal refreshes the unread count and filter results.

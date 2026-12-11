@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from django.utils import timezone
@@ -219,3 +219,30 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert student.get(archived).json()["results"] == []
     assert student.get(count).json() == {"unread_count": 1}
     assert student.get(unread).json()["results"][0]["id"] == str(already_read.pk)
+
+    bulk_read = f"{inbox}bulk-read/"
+    bulk_unread = f"{inbox}bulk-unread/"
+    assert tenant_client(school).post(bulk_read, payload, format="json").status_code == 401
+    assert parent.post(bulk_read, payload, format="json").status_code == 404
+    assert same_student_other_school.post(bulk_unread, payload, format="json").status_code == 404
+    mixed = {"message_ids": [*student_ids, parent_message]}
+    assert student.post(bulk_read, mixed, format="json").status_code == 404
+    assert student.get(count).json() == {"unread_count": 1}
+    original_read_at = next(item["read_at"] for item in archived_rows if item["id"] == read_id)
+    assert student.post(bulk_read, payload, format="json").status_code == 204
+    with tenant_scope(school.pk):
+        assert Message.objects.get(pk=read_id).read_at == datetime.fromisoformat(original_read_at)
+    assert student.get(unread).json()["results"] == []
+    assert student.get(count).json() == {"unread_count": 0}
+    assert student.post(bulk_unread, mixed, format="json").status_code == 404
+    assert student.get(count).json() == {"unread_count": 0}
+    assert student.post(bulk_unread, payload, format="json").status_code == 204
+    assert student.post(bulk_unread, payload, format="json").status_code == 204
+    assert student.get(count).json() == {"unread_count": 2}
+    assert {item["id"] for item in student.get(unread).json()["results"]} == set(student_ids)
+    assert parent.get(count).json() == {"unread_count": 0}
+    assert (
+        parent.post(bulk_unread, {"message_ids": [parent_message]}, format="json").status_code
+        == 204
+    )
+    assert parent.get(count).json() == {"unread_count": 1}

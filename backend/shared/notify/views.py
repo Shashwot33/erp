@@ -126,7 +126,7 @@ class InboxRead(APIView):
 
     @extend_schema(request=None, responses=InboxReadOutput)
     def post(self, request: Request, message_id: UUID) -> Response:
-        message = set_in_app_read_state(cast(User, request.user), message_id, read=True)
+        (message,) = set_in_app_read_state(cast(User, request.user), [message_id], read=True)
         return Response(
             InboxReadOutput({"read_at": message.read_at}).data,
             headers={"Cache-Control": "no-store"},
@@ -139,7 +139,7 @@ class InboxMarkUnread(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, message_id: UUID) -> Response:
-        set_in_app_read_state(cast(User, request.user), message_id, read=False)
+        set_in_app_read_state(cast(User, request.user), [message_id], read=False)
         return Response(status=204)
 
 
@@ -164,7 +164,7 @@ class InboxArchiveState(APIView):
         return Response(status=204)
 
 
-class InboxBulkArchiveInput(InputSerializer):
+class InboxBulkSelection(InputSerializer):
     message_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=50)
 
 
@@ -173,10 +173,22 @@ class InboxBulkArchiveState(APIView):
     permission_code = "auth.self"
     archived = True
 
-    @extend_schema(request=InboxBulkArchiveInput, responses={204: None})
+    @extend_schema(request=InboxBulkSelection, responses={204: None})
     def post(self, request: Request) -> Response:
-        data = data_for(InboxBulkArchiveInput, request)
+        data = data_for(InboxBulkSelection, request)
         set_in_app_archive_state(
             cast(User, request.user), data["message_ids"], archived=self.archived
         )
+        return Response(status=204)
+
+
+class InboxBulkReadState(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+    read = True
+
+    @extend_schema(request=InboxBulkSelection, responses={204: None})
+    def post(self, request: Request) -> Response:
+        data = data_for(InboxBulkSelection, request)
+        set_in_app_read_state(cast(User, request.user), data["message_ids"], read=self.read)
         return Response(status=204)

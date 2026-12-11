@@ -80,10 +80,21 @@ export function SchoolUpdates({ account, request, openReview }: {
       return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
     },
   });
-  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending || changeArchive.isPending;
+  const changeSelectedRead = useMutation({
+    mutationFn: ({ ids, read }: { ids: string[]; read: boolean }) =>
+      request<void>(`${inboxPath}bulk-${read ? "read" : "unread"}/`, { message_ids: ids }),
+    onSuccess: () => {
+      if (filter.value === "unread") setPage(1);
+      setSelection(new Set());
+      return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
+    },
+  });
+  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending ||
+    changeArchive.isPending || changeSelectedRead.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
-  const selectedIds = messages.filter((message) => selection.has(message.id)).map((message) => message.id);
+  const selected = messages.filter((message) => selection.has(message.id));
+  const selectedIds = selected.map((message) => message.id);
   const allSelected = messages.length > 0 && selectedIds.length === messages.length;
   const archiveAction = archived ? "restore" : "archive";
   const goToPage = (next: number) => {
@@ -121,6 +132,16 @@ export function SchoolUpdates({ account, request, openReview }: {
         onClick={() => changeArchive.mutate({ ids: selectedIds, action: archiveAction })}>
         {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
       </button>
+      {!archived && <>
+        <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at === null)}
+          onClick={() => changeSelectedRead.mutate({ ids: selectedIds, read: true })}>
+          {t("markSelectedNotificationsRead")}
+        </button>
+        <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at != null)}
+          onClick={() => changeSelectedRead.mutate({ ids: selectedIds, read: false })}>
+          {t("markSelectedNotificationsUnread")}
+        </button>
+      </>}
     </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
@@ -128,6 +149,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {markUnread.isError && <p role="alert" className="error">{t("notificationMarkUnreadFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
+    {changeSelectedRead.isError && <p role="alert" className="error">{t("notificationBulkReadFailed")}</p>}
     {changeArchive.isError && <p role="alert" className="error">{t(
       changeArchive.variables?.action === "restore" ? "notificationRestoreFailed" : "notificationArchiveFailed",
     )}</p>}

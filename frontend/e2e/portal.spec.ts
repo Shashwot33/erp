@@ -615,3 +615,60 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByRole("checkbox", { name: "Select Homework" })).toHaveCount(0);
   });
 }
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} marks selected notifications read and unread together`, async ({ page }) => {
+    const readAt = "2026-12-10T07:00:00Z";
+    const items = [
+      { id: "one", subject: "Assembly", body: "First update.", read_at: null as string | null },
+      { id: "two", subject: "Homework", body: "Second update.", read_at: null as string | null },
+      { id: "three", subject: "School calendar", body: "Third update.", read_at: readAt },
+    ];
+    await page.route("**/api/v1/dev/role-login/", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ role });
+      return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+    });
+    await page.route("**/api/v1/notify/inbox/**", (route) => {
+      const url = new URL(route.request().url());
+      expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+      if (url.pathname.endsWith("/unread-count/")) return route.fulfill({
+        json: { unread_count: items.filter((item) => !item.read_at).length },
+      });
+      const markRead = url.pathname.endsWith("/bulk-read/");
+      if (markRead || url.pathname.endsWith("/bulk-unread/")) {
+        expect(route.request().method()).toBe("POST");
+        expect(route.request().postDataJSON()).toEqual({ message_ids: ["one", "two"] });
+        for (const item of items.slice(0, 2)) item.read_at = markRead ? readAt : null;
+        return route.fulfill({ status: 204 });
+      }
+      if (route.request().method() !== "GET") return route.fulfill({ status: 405 });
+      return route.fulfill({ json: {
+        results: url.searchParams.get("filter") === "unread" ? items.filter((item) => !item.read_at) : items,
+      } });
+    });
+    await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
+    await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    const unread = page.getByRole("button", { name: "Unread", exact: true });
+    const markSelectedRead = page.getByRole("button", { name: "Mark selected as read", exact: true });
+    const markSelectedUnread = page.getByRole("button", { name: "Mark selected as unread", exact: true });
+    await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+    await unread.click();
+    await expect(markSelectedRead).toBeDisabled();
+    await page.getByRole("checkbox", { name: "Select all", exact: true }).check();
+    await expect(markSelectedUnread).toBeDisabled();
+    await markSelectedRead.click();
+    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
+    await expect(page.getByText("No unread notifications.")).toBeVisible();
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Select Assembly" }).check();
+    await page.getByRole("checkbox", { name: "Select Homework" }).check();
+    await expect(markSelectedRead).toBeDisabled();
+    await markSelectedUnread.click();
+    await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+    await unread.click();
+    await expect(page.getByRole("checkbox", { name: "Select Assembly" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Select Homework" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Select School calendar" })).toHaveCount(0);
+  });
+}
