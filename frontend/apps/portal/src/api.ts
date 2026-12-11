@@ -57,6 +57,15 @@ export async function cachedRead<T>(
   }
 }
 
+export function schoolUpdatesStorageKey(namespace: string): string {
+  return `sansar-school-updates:${namespace}`;
+}
+
 export async function clearCache(namespace: string): Promise<void> {
+  try {
+    sessionStorage.removeItem(schoolUpdatesStorageKey(namespace));
+  } catch {
+    // Session storage can be unavailable.
+  }
   await cache.snapshots.where("session").equals(namespace).delete().catch(() => undefined);
 }

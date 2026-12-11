@@ -47,3 +47,5 @@ School Updates defaults to Newest first by delivery time. Oldest first reverses 
 School Updates defaults to All types. Homework uses the registered homework review template code, including existing notices. General includes other in-app notifications. Type filters apply before pagination alongside search, date, sort, and inbox state.
 
 Clear all filters restores All, All types, and Newest first. It clears search and both date modes, returns to page one, and clears the current selection.
+
+School Updates remembers applied filters across refreshes within the signed-in browser tab. The portal stores them in the account session, starts on page one after refresh, and clears the stored filters when the account changes or Clear all filters restores the defaults.

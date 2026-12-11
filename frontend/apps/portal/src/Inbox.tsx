@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, cachedRead, type Account } from "./api";
+import { ApiError, cachedRead, schoolUpdatesStorageKey, type Account } from "./api";
 import type { RequestApi } from "./session";
 
 const inboxPath = "notify/inbox/";
@@ -25,6 +25,28 @@ type InboxPage = {
   previous: string | null;
   results: { id: string; subject: string; body: string; template_code?: string; read_at?: string | null }[];
 };
+
+function readSavedFilters(key: string) {
+  let params = new URLSearchParams();
+  try {
+    params = new URLSearchParams(sessionStorage.getItem(key) ?? "");
+  } catch {
+    // Session storage can be unavailable.
+  }
+  const filter = inboxFilters.find((option) => option.value === params.get("filter")) ?? inboxFilters[0];
+  const quickDate = quickDateFilters.find((option) => option.value === params.get("period"))?.value ?? null;
+  const sort = params.get("sort");
+  const type = params.get("type");
+  const from = params.get("from_date") ?? "";
+  const to = params.get("to_date") ?? "";
+  const validDate = (value: string) => {
+    const time = Date.parse(value);
+    return !value || (Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value);
+  };
+  const dateRange = !quickDate && validDate(from) && validDate(to) && (!from || !to || from <= to)
+    ? { from, to } : emptyDateRange;
+  return { filter, quickDate, sort, type, dateRange, search: (params.get("search") ?? "").slice(0, 200) };
+}
 
 export function useSetNotificationRead(account: Account, request: RequestApi) {
   const client = useQueryClient();
@@ -57,15 +79,19 @@ export function SchoolUpdates({ account, request, openReview }: {
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const storageKey = schoolUpdatesStorageKey(account.namespace);
+  const [saved] = useState(() => readSavedFilters(storageKey));
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
-  const [sort, setSort] = useState<"newest" | "oldest">("newest");
-  const [notificationType, setNotificationType] = useState("all");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [dateInput, setDateInput] = useState(emptyDateRange);
-  const [dateRange, setDateRange] = useState(emptyDateRange);
-  const [quickDate, setQuickDate] = useState<QuickDateFilter | null>(null);
+  const [filter, setFilter] = useState<InboxFilter>(saved.filter);
+  const [sort, setSort] = useState<"newest" | "oldest">(saved.sort === "oldest" ? "oldest" : "newest");
+  const [notificationType, setNotificationType] = useState<string>(
+    saved.type === "homework" || saved.type === "general" ? saved.type : "all",
+  );
+  const [searchInput, setSearchInput] = useState(saved.search);
+  const [search, setSearch] = useState(saved.search);
+  const [dateInput, setDateInput] = useState(saved.dateRange);
+  const [dateRange, setDateRange] = useState(saved.dateRange);
+  const [quickDate, setQuickDate] = useState<QuickDateFilter | null>(saved.quickDate);
   const [dateError, setDateError] = useState(false);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [undoToken, setUndoToken] = useState<string | null>(null);
@@ -78,6 +104,15 @@ export function SchoolUpdates({ account, request, openReview }: {
   if (dateRange.from) params.set("from_date", dateRange.from);
   if (dateRange.to) params.set("to_date", dateRange.to);
   if (quickDate) params.set("period", quickDate);
+  const appliedFilters = params.toString();
+  useEffect(() => {
+    try {
+      if (appliedFilters) sessionStorage.setItem(storageKey, appliedFilters);
+      else sessionStorage.removeItem(storageKey);
+    } catch {
+      // Filters still work if session storage is unavailable.
+    }
+  }, [appliedFilters, storageKey]);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
