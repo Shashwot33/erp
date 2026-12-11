@@ -14,11 +14,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shared.notify.models import Message, Template
-from shared.notify.selectors import sent_in_app_for, unread_in_app_for
+from shared.notify.selectors import active_in_app_for, sent_in_app_for, unread_in_app_for
 from shared.notify.services import (
     add_sms_credit,
     enqueue,
     mark_all_in_app_read,
+    set_in_app_archive_state,
     set_in_app_read_state,
 )
 
@@ -41,7 +42,7 @@ class InboxMessageOutput(MessageOutput):
     template_code = serializers.CharField(source="template.code")
 
     class Meta(MessageOutput.Meta):
-        fields = (*MessageOutput.Meta.fields, "template_code", "read_at")
+        fields = (*MessageOutput.Meta.fields, "template_code", "read_at", "archived_at")
 
 
 class SendMessage(APIView):
@@ -76,7 +77,7 @@ class Credit(APIView):
 
 
 class InboxFilter(InputSerializer):
-    filter = serializers.ChoiceField(choices=("all", "unread"), default="all")
+    filter = serializers.ChoiceField(choices=("all", "unread", "archived"), default="all")
 
 
 @extend_schema(parameters=[InboxFilter])
@@ -91,11 +92,13 @@ class InAppInbox(generics.ListAPIView[Message]):
         filters = InboxFilter(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
         user = cast(User, self.request.user)
-        messages = (
-            unread_in_app_for(user)
-            if filters.validated_data["filter"] == "unread"
-            else sent_in_app_for(user)
-        )
+        match filters.validated_data["filter"]:
+            case "unread":
+                messages = unread_in_app_for(user)
+            case "archived":
+                messages = sent_in_app_for(user).filter(archived_at__isnull=False)
+            case _:
+                messages = active_in_app_for(user)
         return messages.select_related("template").order_by("-sent_at", "id")
 
 
@@ -147,4 +150,15 @@ class InboxReadAll(APIView):
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request) -> Response:
         mark_all_in_app_read(cast(User, request.user))
+        return Response(status=204)
+
+
+class InboxArchiveState(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+    archived = True
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request: Request, message_id: UUID) -> Response:
+        set_in_app_archive_state(cast(User, request.user), message_id, archived=self.archived)
         return Response(status=204)

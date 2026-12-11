@@ -145,3 +145,37 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert parent.post(f"{inbox}{parent_message}/unread/").status_code == 204
     assert parent.get(count).json() == {"unread_count": 1}
     assert parent.get(unread).json()["results"][0]["id"] == parent_message
+
+    archive = f"{inbox}{already_read.pk}/archive/"
+    restore = f"{inbox}{already_read.pk}/restore/"
+    archived = f"{inbox}?filter=archived"
+    assert tenant_client(school).post(archive).status_code == 401
+    assert parent.post(archive).status_code == 404
+    assert same_student_other_school.post(restore).status_code == 404
+    assert student.post(f"{inbox}{sent_sms.pk}/archive/").status_code == 404
+    assert student.post(archive).status_code == 204
+    item = student.get(archived).json()["results"][0]
+    assert item["id"] == str(already_read.pk)
+    assert item["archived_at"] and item["read_at"] is None
+    assert student.post(archive).status_code == 204
+    assert student.get(archived).json()["results"] == [item]
+    assert student.get(count).json() == {"unread_count": 0}
+    assert student.get(unread).json()["results"] == []
+    assert student.get(inbox).json()["count"] == 51
+    assert parent.get(archived).json()["results"] == []
+    assert same_student_other_school.get(archived).json()["results"] == []
+    assert student.post(read_all).status_code == 204
+    assert student.post(restore).status_code == 204
+    assert student.post(restore).status_code == 204
+    assert student.get(archived).json()["results"] == []
+    assert student.get(count).json() == {"unread_count": 1}
+    assert student.get(unread).json()["results"][0]["id"] == str(already_read.pk)
+
+    assert parent.post(read_all).status_code == 204
+    parent_read_at = parent.get(inbox).json()["results"][0]["read_at"]
+    assert parent.post(f"{inbox}{parent_message}/archive/").status_code == 204
+    assert parent.get(inbox).json()["results"] == []
+    assert parent.get(archived).json()["results"][0]["read_at"] == parent_read_at
+    assert parent.post(f"{inbox}{parent_message}/restore/").status_code == 204
+    assert parent.get(inbox).json()["results"][0]["read_at"] == parent_read_at
+    assert parent.get(count).json() == {"unread_count": 0}

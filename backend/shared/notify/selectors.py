@@ -13,8 +13,12 @@ def sent_in_app_for(user: User) -> QuerySet[Message]:
     )
 
 
+def active_in_app_for(user: User) -> QuerySet[Message]:
+    return sent_in_app_for(user).filter(archived_at__isnull=True)
+
+
 def unread_in_app_for(user: User) -> QuerySet[Message]:
-    return sent_in_app_for(user).filter(read_at__isnull=True)
+    return active_in_app_for(user).filter(read_at__isnull=True)
 
 
 class DeliveryPreferences(TypedDict):

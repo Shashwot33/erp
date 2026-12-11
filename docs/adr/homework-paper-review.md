@@ -21,3 +21,5 @@ Mark all as read applies to every delivered in-app notification in the current r
 School Updates defaults to All. The Unread filter applies to the recipient's delivered notifications before pagination, so older unread updates are included. Each filter starts on the first page when selected and uses its own cached results.
 
 Recipients can mark a read notification unread from All. This clears its read timestamp so it returns to Unread and counts again. Repeating the action leaves the notification unread, and reopening an authorized homework review marks it read again.
+
+Archived notifications live under Archived. All, Unread, the unread count, and Mark all as read cover the active inbox. Archive and restore preserve the current read status. Restoring an unread notification returns it to the Unread list and count. Archive and restore are scoped to the current recipient and tenant.

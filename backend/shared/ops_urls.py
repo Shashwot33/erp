@@ -13,6 +13,7 @@ from shared.hr.views import (
 from shared.notify.views import (
     Credit,
     InAppInbox,
+    InboxArchiveState,
     InboxMarkUnread,
     InboxRead,
     InboxReadAll,
@@ -31,6 +32,16 @@ urlpatterns = [
     path("notify/inbox/", InAppInbox.as_view(), name="notify-inbox"),
     path("notify/inbox/unread-count/", InboxUnreadCount.as_view(), name="notify-unread-count"),
     path("notify/inbox/read-all/", InboxReadAll.as_view(), name="notify-inbox-read-all"),
+    path(
+        "notify/inbox/<uuid:message_id>/archive/",
+        InboxArchiveState.as_view(),
+        name="notify-inbox-archive",
+    ),
+    path(
+        "notify/inbox/<uuid:message_id>/restore/",
+        InboxArchiveState.as_view(archived=False),
+        name="notify-inbox-restore",
+    ),
     path("notify/inbox/<uuid:message_id>/read/", InboxRead.as_view(), name="notify-inbox-read"),
     path(
         "notify/inbox/<uuid:message_id>/unread/",

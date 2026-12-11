@@ -6,7 +6,11 @@ import { ApiError, cachedRead, type Account } from "./api";
 import type { RequestApi } from "./session";
 
 const inboxPath = "notify/inbox/";
-const inboxFilters = ["all", "unread"] as const;
+const inboxFilters = [
+  { value: "all", label: "allSchoolUpdates", empty: "noSchoolUpdates" },
+  { value: "unread", label: "notificationUnread", empty: "noUnreadSchoolUpdates" },
+  { value: "archived", label: "archivedSchoolUpdates", empty: "noArchivedSchoolUpdates" },
+] as const;
 type InboxFilter = typeof inboxFilters[number];
 type InboxPage = {
   next: string | null;
@@ -46,13 +50,14 @@ export function SchoolUpdates({ account, request, openReview }: {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
+  const archived = filter.value === "archived";
   const params = new URLSearchParams();
-  if (filter === "unread") params.set("filter", filter);
+  if (filter.value !== "all") params.set("filter", filter.value);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
-    queryKey: [account.namespace, "inbox", filter, page],
+    queryKey: [account.namespace, "inbox", filter.value, page],
     queryFn: () => cachedRead(account.namespace, path, () => request<InboxPage>(path)),
     networkMode: "always",
     retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
@@ -64,32 +69,42 @@ export function SchoolUpdates({ account, request, openReview }: {
     mutationFn: () => request<void>(`${inboxPath}read-all/`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
-  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending;
+  const changeArchive = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "archive" | "restore" }) =>
+      request<void>(`${inboxPath}${id}/${action}/`, {}),
+    onSuccess: () => {
+      setPage(1);
+      return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
+    },
+  });
+  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending || changeArchive.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   const resetUnreadPage = () => {
-    if (filter === "unread") setPage(1);
+    if (filter.value === "unread") setPage(1);
   };
   return <section className="panel">
     <div className="row">
       <h2>{t("schoolUpdates")}</h2>
-      <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
-        onClick={() => markAllRead.mutate(undefined, { onSuccess: resetUnreadPage })}>{t("markAllNotificationsRead")}</button>
+      {!archived && <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
+        onClick={() => markAllRead.mutate(undefined, { onSuccess: resetUnreadPage })}>{t("markAllNotificationsRead")}</button>}
     </div>
     <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
-      {inboxFilters.map((option) => <button key={option} type="button"
-        aria-pressed={filter === option} onClick={() => {
+      {inboxFilters.map((option) => <button key={option.value} type="button"
+        aria-pressed={filter.value === option.value} onClick={() => {
           setFilter(option);
           setPage(1);
-        }}>{t(option === "all" ? "allSchoolUpdates" : "notificationUnread")}</button>)}
+        }}>{t(option.label)}</button>)}
     </div>
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {updates && !messages.length &&
-      <p>{t(filter === "unread" ? "noUnreadSchoolUpdates" : "noSchoolUpdates")}</p>}
+    {updates && !messages.length && <p>{t(filter.empty)}</p>}
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {markUnread.isError && <p role="alert" className="error">{t("notificationMarkUnreadFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
+    {changeArchive.isError && <p role="alert" className="error">{t(
+      changeArchive.variables?.action === "restore" ? "notificationRestoreFailed" : "notificationArchiveFailed",
+    )}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
       {message.template_code === "homework-review-shared"
         ? <a href={`/family/homework/review/${message.id}`} onClick={openReview}>
@@ -98,15 +113,19 @@ export function SchoolUpdates({ account, request, openReview }: {
         : message.subject && <strong>{message.subject}</strong>}
       {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
       <p>{message.body}</p>
-      {message.read_at != null &&
+      {!archived && message.read_at != null &&
         <button type="button" disabled={saving || inbox.data?.offline} onClick={() => markUnread.mutate(message.id)}>
           {t("markNotificationUnread")}
         </button>}
-      {message.read_at === null && message.template_code !== "homework-review-shared" &&
+      {!archived && message.read_at === null && message.template_code !== "homework-review-shared" &&
         <button type="button" disabled={saving}
           onClick={() => markRead.mutate(message.id, { onSuccess: resetUnreadPage })}>
           {t("markNotificationRead")}
         </button>}
+      <button type="button" disabled={saving || inbox.data?.offline}
+        onClick={() => changeArchive.mutate({ id: message.id, action: archived ? "restore" : "archive" })}>
+        {t(archived ? "restoreNotification" : "archiveNotification")}
+      </button>
     </li>)}</ul>
     {(page > 1 || updates?.next) && <div className="row">
       <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>{t("previousUpdates")}</button>

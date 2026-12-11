@@ -470,3 +470,61 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
   });
 }
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} can archive and restore a school update`, async ({ page }) => {
+    let archivedAt: string | null = null;
+    const readAt = role === "parent" ? "2026-12-10T07:00:00Z" : null;
+    await page.route("**/api/v1/dev/role-login/", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ role });
+      return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+    });
+    await page.route("**/api/v1/notify/inbox/**", (route) => {
+      const url = new URL(route.request().url());
+      const path = url.pathname;
+      expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+      if (path.endsWith("/unread-count/")) return route.fulfill({
+        json: { unread_count: archivedAt || readAt ? 0 : 1 },
+      });
+      if (path.endsWith("/school-update/archive/") || path.endsWith("/school-update/restore/")) {
+        expect(route.request().method()).toBe("POST");
+        archivedAt = path.endsWith("/archive/") ? "2026-12-10T08:00:00Z" : null;
+        return route.fulfill({ status: 204 });
+      }
+      const filter = url.searchParams.get("filter");
+      const show = filter === "archived" ? !!archivedAt : !archivedAt && (filter !== "unread" || !readAt);
+      return route.fulfill({ json: {
+        results: show ? [{
+          id: "school-update", subject: "School assembly", body: "Assembly starts at 9.",
+          read_at: readAt, archived_at: archivedAt,
+        }] : [],
+      } });
+    });
+    await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
+    await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    const filters = page.getByRole("group", { name: "Filter school updates" });
+    const update = page.getByText("School assembly", { exact: true });
+    await expect(update).toBeVisible();
+    await page.getByRole("button", { name: "Archive", exact: true }).click();
+    await expect(update).toHaveCount(0);
+    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
+    await filters.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
+    await filters.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(update).toBeVisible();
+    await expect(page.getByText("Assembly starts at 9.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Restore", exact: true }).click();
+    await expect(page.getByText("No archived notifications.", { exact: true })).toBeVisible();
+    await filters.getByRole("button", { name: "All", exact: true }).click();
+    await expect(update).toBeVisible();
+    if (role === "student") {
+      await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
+      await filters.getByRole("button", { name: "Unread", exact: true }).click();
+      await expect(update).toBeVisible();
+    } else {
+      await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Mark as unread", exact: true })).toBeVisible();
+    }
+  });
+}

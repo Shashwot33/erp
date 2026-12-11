@@ -36,6 +36,14 @@ def set_in_app_read_state(user: User, message_id: UUID, *, read: bool) -> Messag
 
 
 @transaction.atomic
+def set_in_app_archive_state(user: User, message_id: UUID, *, archived: bool) -> None:
+    message = sent_in_app_for(user).select_for_update(of=("self",)).get(pk=message_id)
+    if archived != (message.archived_at is not None):
+        message.archived_at = timezone.now() if archived else None
+        message.save()
+
+
+@transaction.atomic
 def mark_all_in_app_read(user: User) -> None:
     unread = unread_in_app_for(user).select_for_update(of=("self",)).order_by("pk")
     read_at = timezone.now()
