@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import timedelta
 from string import Template as TextTemplate
 from uuid import UUID
@@ -36,11 +37,18 @@ def set_in_app_read_state(user: User, message_id: UUID, *, read: bool) -> Messag
 
 
 @transaction.atomic
-def set_in_app_archive_state(user: User, message_id: UUID, *, archived: bool) -> None:
-    message = sent_in_app_for(user).select_for_update(of=("self",)).get(pk=message_id)
-    if archived != (message.archived_at is not None):
-        message.archived_at = timezone.now() if archived else None
-        message.save()
+def set_in_app_archive_state(user: User, message_ids: Collection[UUID], *, archived: bool) -> None:
+    targets = set(message_ids)
+    messages = list(
+        sent_in_app_for(user).filter(pk__in=targets).select_for_update(of=("self",)).order_by("pk")
+    )
+    if len(messages) != len(targets):
+        raise Message.DoesNotExist
+    archived_at = timezone.now() if archived else None
+    for message in messages:
+        if archived != (message.archived_at is not None):
+            message.archived_at = archived_at
+            message.save()
 
 
 @transaction.atomic

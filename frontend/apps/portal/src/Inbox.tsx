@@ -51,6 +51,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
+  const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const archived = filter.value === "archived";
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
@@ -70,18 +71,26 @@ export function SchoolUpdates({ account, request, openReview }: {
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
   const changeArchive = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "archive" | "restore" }) =>
-      request<void>(`${inboxPath}${id}/${action}/`, {}),
+    mutationFn: ({ ids, action }: { ids: string[]; action: "archive" | "restore" }) => ids.length === 1
+      ? request<void>(`${inboxPath}${ids[0]}/${action}/`, {})
+      : request<void>(`${inboxPath}bulk-${action}/`, { message_ids: ids }),
     onSuccess: () => {
       setPage(1);
+      setSelection(new Set());
       return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
     },
   });
   const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending || changeArchive.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
+  const selectedIds = messages.filter((message) => selection.has(message.id)).map((message) => message.id);
+  const archiveAction = archived ? "restore" : "archive";
+  const goToPage = (next: number) => {
+    setPage(next);
+    setSelection(new Set());
+  };
   const resetUnreadPage = () => {
-    if (filter.value === "unread") setPage(1);
+    if (filter.value === "unread") goToPage(1);
   };
   return <section className="panel">
     <div className="row">
@@ -93,9 +102,13 @@ export function SchoolUpdates({ account, request, openReview }: {
       {inboxFilters.map((option) => <button key={option.value} type="button"
         aria-pressed={filter.value === option.value} onClick={() => {
           setFilter(option);
-          setPage(1);
+          goToPage(1);
         }}>{t(option.label)}</button>)}
     </div>
+    {!!messages.length && <button type="button" disabled={saving || !selectedIds.length || inbox.data?.offline}
+      onClick={() => changeArchive.mutate({ ids: selectedIds, action: archiveAction })}>
+      {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
+    </button>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {updates && !messages.length && <p>{t(filter.empty)}</p>}
@@ -106,6 +119,17 @@ export function SchoolUpdates({ account, request, openReview }: {
       changeArchive.variables?.action === "restore" ? "notificationRestoreFailed" : "notificationArchiveFailed",
     )}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
+      <input type="checkbox" checked={selection.has(message.id)} disabled={saving || inbox.data?.offline}
+        aria-label={t("selectNotification", { subject: message.subject || t("schoolUpdates") })}
+        onChange={(event) => {
+          const checked = event.currentTarget.checked;
+          setSelection((current) => {
+            const next = new Set(current);
+            if (checked) next.add(message.id);
+            else next.delete(message.id);
+            return next;
+          });
+        }} />
       {message.template_code === "homework-review-shared"
         ? <a href={`/family/homework/review/${message.id}`} onClick={openReview}>
           {message.subject || t("homeworkReview")}
@@ -123,13 +147,13 @@ export function SchoolUpdates({ account, request, openReview }: {
           {t("markNotificationRead")}
         </button>}
       <button type="button" disabled={saving || inbox.data?.offline}
-        onClick={() => changeArchive.mutate({ id: message.id, action: archived ? "restore" : "archive" })}>
+        onClick={() => changeArchive.mutate({ ids: [message.id], action: archiveAction })}>
         {t(archived ? "restoreNotification" : "archiveNotification")}
       </button>
     </li>)}</ul>
     {(page > 1 || updates?.next) && <div className="row">
-      <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>{t("previousUpdates")}</button>
-      <button type="button" disabled={!updates?.next} onClick={() => setPage(page + 1)}>{t("nextUpdates")}</button>
+      <button type="button" disabled={page === 1} onClick={() => goToPage(page - 1)}>{t("previousUpdates")}</button>
+      <button type="button" disabled={!updates?.next} onClick={() => goToPage(page + 1)}>{t("nextUpdates")}</button>
     </div>}
   </section>;
 }

@@ -14,6 +14,7 @@ from shared.notify.views import (
     Credit,
     InAppInbox,
     InboxArchiveState,
+    InboxBulkArchiveState,
     InboxMarkUnread,
     InboxRead,
     InboxReadAll,
@@ -32,6 +33,16 @@ urlpatterns = [
     path("notify/inbox/", InAppInbox.as_view(), name="notify-inbox"),
     path("notify/inbox/unread-count/", InboxUnreadCount.as_view(), name="notify-unread-count"),
     path("notify/inbox/read-all/", InboxReadAll.as_view(), name="notify-inbox-read-all"),
+    path(
+        "notify/inbox/bulk-archive/",
+        InboxBulkArchiveState.as_view(),
+        name="notify-inbox-bulk-archive",
+    ),
+    path(
+        "notify/inbox/bulk-restore/",
+        InboxBulkArchiveState.as_view(archived=False),
+        name="notify-inbox-bulk-restore",
+    ),
     path(
         "notify/inbox/<uuid:message_id>/archive/",
         InboxArchiveState.as_view(),

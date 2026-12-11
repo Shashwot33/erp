@@ -528,3 +528,59 @@ for (const role of ["student", "parent"] as const) {
     }
   });
 }
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} archives and restores selected notifications together`, async ({ page }) => {
+    const archived = new Set<string>();
+    const items = [
+      { id: "one", subject: "Assembly", body: "First update.", read_at: null },
+      { id: "two", subject: "Homework", body: "Second update.", read_at: "2026-12-10T07:00:00Z" },
+      { id: "three", subject: "School calendar", body: "Third update.", read_at: null },
+    ];
+    await page.route("**/api/v1/dev/role-login/", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ role });
+      return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+    });
+    await page.route("**/api/v1/notify/inbox/**", (route) => {
+      const url = new URL(route.request().url());
+      expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+      if (url.pathname.endsWith("/unread-count/")) return route.fulfill({
+        json: { unread_count: items.filter((item) => !item.read_at && !archived.has(item.id)).length },
+      });
+      if (url.pathname.endsWith("/bulk-archive/") || url.pathname.endsWith("/bulk-restore/")) {
+        expect(route.request().method()).toBe("POST");
+        expect(route.request().postDataJSON()).toEqual({ message_ids: ["one", "two"] });
+        for (const id of ["one", "two"]) {
+          if (url.pathname.endsWith("/bulk-archive/")) archived.add(id);
+          else archived.delete(id);
+        }
+        return route.fulfill({ status: 204 });
+      }
+      if (route.request().method() !== "GET") return route.fulfill({ status: 405 });
+      const filter = url.searchParams.get("filter");
+      return route.fulfill({ json: { results: items.filter((item) =>
+        filter === "archived" ? archived.has(item.id) : !archived.has(item.id) && (filter !== "unread" || !item.read_at),
+      ) } });
+    });
+    await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
+    await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    const archiveSelected = page.getByRole("button", { name: "Archive selected" });
+    await expect(archiveSelected).toBeDisabled();
+    await page.getByRole("checkbox", { name: "Select Assembly" }).check();
+    await page.getByRole("checkbox", { name: "Select Homework" }).check();
+    await archiveSelected.click();
+    await expect(page.getByRole("checkbox", { name: "Select Assembly" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "Select School calendar" })).toBeVisible();
+    await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Select Assembly" }).check();
+    await page.getByRole("checkbox", { name: "Select Homework" }).check();
+    await page.getByRole("button", { name: "Restore selected" }).click();
+    await expect(page.getByText("No archived notifications.")).toBeVisible();
+    await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: "Select Assembly" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Select Homework" })).toHaveCount(0);
+  });
+}

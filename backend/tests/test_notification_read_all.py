@@ -106,6 +106,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert same_student_other_school.get(count).json() == {"unread_count": 1}
     assert parent.post(read_all).status_code == 204
     assert parent.get(count).json() == {"unread_count": 0}
+
     with tenant_scope(school.pk):
         marks = set(
             Message.objects.filter(key__startswith="student:").values_list("read_at", flat=True)
@@ -179,3 +180,42 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert parent.post(f"{inbox}{parent_message}/restore/").status_code == 204
     assert parent.get(inbox).json()["results"][0]["read_at"] == parent_read_at
     assert parent.get(count).json() == {"unread_count": 0}
+
+    bulk_archive = f"{inbox}bulk-archive/"
+    bulk_restore = f"{inbox}bulk-restore/"
+    student_rows = student.get(inbox).json()["results"]
+    read_id = next(item["id"] for item in student_rows if item["read_at"])
+    student_ids = [str(already_read.pk), read_id]
+    payload = {"message_ids": student_ids}
+    assert student.post(bulk_archive, {"message_ids": []}, format="json").status_code == 400
+    assert (
+        student.post(
+            bulk_archive, {"message_ids": [*student_ids, parent_message]}, format="json"
+        ).status_code
+        == 404
+    )
+    assert (
+        student.post(
+            bulk_archive, {"message_ids": [*student_ids, str(sent_sms.pk)]}, format="json"
+        ).status_code
+        == 404
+    )
+    assert student.get(archived).json()["results"] == []
+    assert tenant_client(school).post(bulk_archive, payload, format="json").status_code == 401
+    assert same_student_other_school.post(bulk_archive, payload, format="json").status_code == 404
+    assert student.post(bulk_archive, payload, format="json").status_code == 204
+    archived_rows = student.get(archived).json()["results"]
+    assert {item["id"] for item in archived_rows} == set(student_ids)
+    assert student.get(count).json() == {"unread_count": 0}
+    assert (
+        student.post(
+            bulk_archive, {"message_ids": [*student_ids, read_id]}, format="json"
+        ).status_code
+        == 204
+    )
+    assert student.get(archived).json()["results"] == archived_rows
+    assert parent.post(bulk_restore, payload, format="json").status_code == 404
+    assert student.post(bulk_restore, payload, format="json").status_code == 204
+    assert student.get(archived).json()["results"] == []
+    assert student.get(count).json() == {"unread_count": 1}
+    assert student.get(unread).json()["results"][0]["id"] == str(already_read.pk)

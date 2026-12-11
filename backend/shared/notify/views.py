@@ -160,5 +160,23 @@ class InboxArchiveState(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, message_id: UUID) -> Response:
-        set_in_app_archive_state(cast(User, request.user), message_id, archived=self.archived)
+        set_in_app_archive_state(cast(User, request.user), [message_id], archived=self.archived)
+        return Response(status=204)
+
+
+class InboxBulkArchiveInput(InputSerializer):
+    message_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=50)
+
+
+class InboxBulkArchiveState(APIView):
+    permission_classes = [IsAuthenticated]
+    permission_code = "auth.self"
+    archived = True
+
+    @extend_schema(request=InboxBulkArchiveInput, responses={204: None})
+    def post(self, request: Request) -> Response:
+        data = data_for(InboxBulkArchiveInput, request)
+        set_in_app_archive_state(
+            cast(User, request.user), data["message_ids"], archived=self.archived
+        )
         return Response(status=204)

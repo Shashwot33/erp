@@ -23,3 +23,5 @@ School Updates defaults to All. The Unread filter applies to the recipient's del
 Recipients can mark a read notification unread from All. This clears its read timestamp so it returns to Unread and counts again. Repeating the action leaves the notification unread, and reopening an authorized homework review marks it read again.
 
 Archived notifications live under Archived. All, Unread, the unread count, and Mark all as read cover the active inbox. Archive and restore preserve the current read status. Restoring an unread notification returns it to the Unread list and count. Archive and restore are scoped to the current recipient and tenant.
+
+Recipients can select multiple notifications on the current page and archive or restore them together. The server checks ownership and tenant for the entire selection before changing any row. A batch preserves read timestamps, and replaying it preserves archive timestamps for rows already in the requested state.
