@@ -1,8 +1,8 @@
 from collections.abc import Collection
 from datetime import datetime, timedelta
 from string import Template as TextTemplate
-from typing import Literal, TypedDict
-from uuid import UUID
+from typing import Literal, TypedDict, cast
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.core import signing
@@ -39,11 +39,18 @@ class InboxStateChange(TypedDict):
     version: int
 
 
-class InboxUndoPayload(TypedDict):
+class InboxUndoScope(TypedDict):
     user_id: str
     tenant_id: str
+
+
+class InboxUndoPayload(InboxUndoScope):
     field: InboxStateField
     changes: list[InboxStateChange]
+
+
+class InboxReadAllUndoPayload(InboxUndoScope):
+    batch_id: str
 
 
 class InboxUndoConflict(Exception):
@@ -71,6 +78,7 @@ def change_in_app_state(
         previous: datetime | None = getattr(message, field)
         if enabled != (previous is not None):
             setattr(message, field, timestamp)
+            message.read_all_batch = None
             message.save()
             changes.append(
                 {
@@ -95,11 +103,26 @@ def sign_in_app_undo(user: User, field: InboxStateField, changes: list[InboxStat
 @transaction.atomic
 def undo_in_app_change(user: User, token: str) -> None:
     try:
-        payload: InboxUndoPayload = signing.loads(token, salt=UNDO_SALT, max_age=UNDO_MAX_AGE)
+        payload: InboxUndoPayload | InboxReadAllUndoPayload = signing.loads(
+            token, salt=UNDO_SALT, max_age=UNDO_MAX_AGE
+        )
     except signing.BadSignature as exc:
         raise ValidationError(_("This notification change can no longer be undone.")) from exc
     if payload["user_id"] != str(user.pk) or payload["tenant_id"] != str(tenant_id()):
         raise Message.DoesNotExist
+    if "batch_id" in payload:
+        batch_id = UUID(cast(InboxReadAllUndoPayload, payload)["batch_id"])
+        batch_messages = (
+            sent_in_app_for(user)
+            .filter(read_all_batch=batch_id)
+            .select_for_update(of=("self",))
+            .order_by("pk")
+        )
+        for message in batch_messages:
+            message.read_at = None
+            message.read_all_batch = None
+            message.save()
+        return
     field = payload["field"]
     changes = {UUID(change["id"]): change for change in payload["changes"]}
     messages = lock_in_app_messages(user, changes.keys())
@@ -111,16 +134,29 @@ def undo_in_app_change(user: User, token: str) -> None:
         if message.version != change["version"]:
             raise InboxUndoConflict
         setattr(message, field, previous)
+        message.read_all_batch = None
         message.save()
 
 
 @transaction.atomic
-def mark_all_in_app_read(user: User) -> None:
+def mark_all_in_app_read(user: User, *, with_undo: bool = False) -> str | None:
     unread = unread_in_app_for(user).select_for_update(of=("self",)).order_by("pk")
+    if not unread:
+        return None
+    batch = uuid4() if with_undo else None
     read_at = timezone.now()
     for message in unread:
         message.read_at = read_at
+        message.read_all_batch = batch
         message.save()
+    if batch is None:
+        return None
+    payload: InboxReadAllUndoPayload = {
+        "user_id": str(user.pk),
+        "tenant_id": str(tenant_id()),
+        "batch_id": str(batch),
+    }
+    return signing.dumps(payload, salt=UNDO_SALT)
 
 
 def interpolate(text: str, values: dict[str, str]) -> str:

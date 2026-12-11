@@ -69,8 +69,14 @@ export function SchoolUpdates({ account, request, openReview }: {
   const markUnread = useSetNotificationRead(account, request, false);
   const unread = useUnreadNotifications(account, request);
   const markAllRead = useMutation({
-    mutationFn: () => request<void>(`${inboxPath}read-all/`, {}),
-    onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
+    mutationFn: () => request<{ undo_token: string | null }>(`${inboxPath}read-all/`, { with_undo: true }),
+    onSuccess: (result) => {
+      if (filter.value === "unread") setPage(1);
+      setSelection(new Set());
+      setUndoToken(result.undo_token);
+      undo.reset();
+      return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
+    },
   });
   const changeArchive = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "archive" | "restore" }) =>
@@ -126,7 +132,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     <div className="row">
       <h2>{t("schoolUpdates")}</h2>
       {!archived && <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
-        onClick={() => markAllRead.mutate(undefined, { onSuccess: resetUnreadPage })}>{t("markAllNotificationsRead")}</button>}
+        onClick={() => markAllRead.mutate()}>{t("markAllNotificationsRead")}</button>}
     </div>
     {undoToken && <div className="row">
       <span role="status">{t("notificationBulkUpdated")}</span>

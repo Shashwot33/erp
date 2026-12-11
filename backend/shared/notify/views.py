@@ -150,13 +150,24 @@ class InboxMarkUnread(APIView):
         return Response(status=204)
 
 
+class InboxUndoOption(InputSerializer):
+    with_undo = serializers.BooleanField(default=False)
+
+
+class InboxBulkStateOutput(InputSerializer):
+    undo_token = serializers.CharField(allow_null=True)
+
+
 class InboxReadAll(APIView):
     permission_classes = [IsAuthenticated]
     permission_code = "auth.self"
 
-    @extend_schema(request=None, responses={204: None})
+    @extend_schema(request=InboxUndoOption, responses={200: InboxBulkStateOutput, 204: None})
     def post(self, request: Request) -> Response:
-        mark_all_in_app_read(cast(User, request.user))
+        with_undo = data_for(InboxUndoOption, request)["with_undo"]
+        token = mark_all_in_app_read(cast(User, request.user), with_undo=with_undo)
+        if with_undo:
+            return Response({"undo_token": token}, headers={"Cache-Control": "no-store"})
         return Response(status=204)
 
 
@@ -173,17 +184,12 @@ class InboxArchiveState(APIView):
         return Response(status=204)
 
 
-class InboxBulkSelection(InputSerializer):
+class InboxBulkSelection(InboxUndoOption):
     message_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=50)
-    with_undo = serializers.BooleanField(default=False)
 
 
 class InboxUndoToken(InputSerializer):
     undo_token = serializers.CharField(max_length=16000)
-
-
-class InboxBulkStateOutput(InputSerializer):
-    undo_token = serializers.CharField(allow_null=True)
 
 
 class InboxBulkState(APIView):

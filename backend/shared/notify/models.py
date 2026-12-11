@@ -36,6 +36,7 @@ class Message(BaseModel):
     status = models.CharField(max_length=16, default="pending")
     sent_at = models.DateTimeField(null=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    read_all_batch = models.UUIDField(null=True, blank=True, editable=False)
     archived_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
 

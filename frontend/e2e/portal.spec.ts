@@ -418,7 +418,13 @@ for (const role of ["student", "parent"] as const) {
       if (path.endsWith("/read-all/")) {
         expect(route.request().method()).toBe("POST");
         expect(route.request().headers().authorization).toBe(`Bearer ${role}-access`);
+        expect(route.request().postDataJSON()).toEqual({ with_undo: true });
         readAt = "2026-12-10T08:00:00Z";
+        return route.fulfill({ json: { undo_token: "read-all-undo" } });
+      }
+      if (path.endsWith("/bulk-undo/")) {
+        expect(route.request().postDataJSON()).toEqual({ undo_token: "read-all-undo" });
+        readAt = null;
         return route.fulfill({ status: 204 });
       }
       if (path.endsWith("/unread-count/")) return route.fulfill({
@@ -463,6 +469,14 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
     await expect(page.getByText("Earlier school update")).toHaveCount(0);
     await expect(markAll).toBeDisabled();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
+    await expect(page.getByText("Already read announcement")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next updates" }).click();
+    await expect(page.getByText("Earlier school update")).toBeVisible();
+    await markAll.click();
+    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
     await filters.getByRole("button", { name: "All", exact: true }).click();
     await expect(page.getByRole("link", { name: "Homework reviewed" })).toBeVisible();
     await expect(page.getByText("Already read announcement")).toBeVisible();

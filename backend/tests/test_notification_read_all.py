@@ -96,6 +96,20 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert parent.get(unread).json()["count"] == 1
     assert same_student_other_school.get(unread).json()["count"] == 1
     assert student.get(f"{inbox}?filter=invalid").status_code == 400
+    mark_with_undo = {"with_undo": True}
+    marked = student.post(read_all, mark_with_undo, format="json")
+    assert marked.status_code == 200
+    assert student.get(count).json() == {"unread_count": 0}
+    assert student.post(read_all, mark_with_undo, format="json").json() == {"undo_token": None}
+    undo_all = f"{inbox}bulk-undo/"
+    assert parent.post(undo_all, marked.json(), format="json").status_code == 404
+    assert same_student_other_school.post(undo_all, marked.json(), format="json").status_code == 404
+    assert student.post(undo_all, marked.json(), format="json").status_code == 204
+    assert student.post(undo_all, marked.json(), format="json").status_code == 204
+    assert student.get(count).json() == {"unread_count": 51}
+    assert len(student.get(f"{unread}&page=2").json()["results"]) == 1
+    with tenant_scope(school.pk):
+        assert Message.objects.get(pk=already_read.pk).read_at == earlier
     assert student.post(read_all).status_code == 204
     assert student.get(count).json() == {"unread_count": 0}
     assert student.get(unread).json()["results"] == []
@@ -103,6 +117,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert same_student_other_school.get(unread).json()["count"] == 1
     assert all(item["read_at"] for item in student.get(f"{inbox}?page=2").json()["results"])
     assert parent.get(count).json() == {"unread_count": 1}
+
     assert same_student_other_school.get(count).json() == {"unread_count": 1}
     assert parent.post(read_all).status_code == 204
     assert parent.get(count).json() == {"unread_count": 0}
