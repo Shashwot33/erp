@@ -47,6 +47,14 @@ def test_bulk_undo_restores_exact_state_and_rejects_stale_or_foreign_tokens() ->
     inbox = "/api/v1/notify/inbox/"
     payload = {"message_ids": [str(read.pk), str(unread.pk)], "with_undo": True}
     baseline = client.get(inbox).json()["results"]
+    for action, message in (("archive", unread), ("read", unread), ("unread", read)):
+        single = {"message_ids": [str(message.pk)], "with_undo": True}
+        changed = client.post(f"{inbox}bulk-{action}/", single, format="json")
+        assert changed.status_code == 200
+        assert changed.json()["undo_token"]
+        assert client.post(f"{inbox}bulk-undo/", changed.json(), format="json").status_code == 204
+        assert client.get(inbox).json()["results"] == baseline
+
     for action, count in (("archive", 0), ("read", 0), ("unread", 2)):
         response = client.post(f"{inbox}bulk-{action}/", payload, format="json")
         assert response.status_code == 200, response.content

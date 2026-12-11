@@ -353,11 +353,12 @@ for (const role of ["student", "parent"] as const) {
       if (path.endsWith("/notify/inbox/unread-count/")) return route.fulfill({
         json: { unread_count: readAt ? 0 : 1 },
       });
-      if (path.endsWith(`/notify/inbox/${notification}/unread/`)) {
+      if (path.endsWith("/notify/inbox/bulk-unread/")) {
         expect(route.request().method()).toBe("POST");
         expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+        expect(route.request().postDataJSON()).toEqual({ message_ids: [notification], with_undo: true });
         readAt = null;
-        return route.fulfill({ status: 204 });
+        return route.fulfill({ json: { undo_token: "single-unread" } });
       }
       if (path.endsWith(`/notify/inbox/${notification}/read/`)) {
         expect(route.request().method()).toBe("POST");
@@ -486,9 +487,10 @@ for (const role of ["student", "parent"] as const) {
 }
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} can archive and restore a school update`, async ({ page }) => {
+  test(`${role} can undo individual archive, restore, read and unread actions`, async ({ page }) => {
     let archivedAt: string | null = null;
-    const readAt = role === "parent" ? "2026-12-10T07:00:00Z" : null;
+    let readAt: string | null = null;
+    let previous: { archivedAt: string | null; readAt: string | null } = { archivedAt, readAt };
     await page.route("**/api/v1/dev/role-login/", (route) => {
       expect(route.request().postDataJSON()).toEqual({ role });
       return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
@@ -500,9 +502,18 @@ for (const role of ["student", "parent"] as const) {
       if (path.endsWith("/unread-count/")) return route.fulfill({
         json: { unread_count: archivedAt || readAt ? 0 : 1 },
       });
-      if (path.endsWith("/school-update/archive/") || path.endsWith("/school-update/restore/")) {
+      const action = path.match(/\/bulk-(archive|restore|read|unread)\/$/)?.[1];
+      if (action) {
         expect(route.request().method()).toBe("POST");
-        archivedAt = path.endsWith("/archive/") ? "2026-12-10T08:00:00Z" : null;
+        expect(route.request().postDataJSON()).toEqual({ message_ids: ["school-update"], with_undo: true });
+        previous = { archivedAt, readAt };
+        if (action === "archive" || action === "restore") archivedAt = action === "archive" ? "2026-12-10T08:00:00Z" : null;
+        else readAt = action === "read" ? "2026-12-10T07:00:00Z" : null;
+        return route.fulfill({ json: { undo_token: "single-update" } });
+      }
+      if (path.endsWith("/bulk-undo/")) {
+        expect(route.request().postDataJSON()).toEqual({ undo_token: "single-update" });
+        ({ archivedAt, readAt } = previous);
         return route.fulfill({ status: 204 });
       }
       const filter = url.searchParams.get("filter");
@@ -519,10 +530,18 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("button", { name: "Enter demo" }).click();
     const filters = page.getByRole("group", { name: "Filter school updates" });
     const update = page.getByText("School assembly", { exact: true });
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const expectUnread = (count: number) => expect(page.getByText(
+      count === 1 ? "1 unread notification" : "0 unread notifications", { exact: true },
+    )).toBeVisible();
     await expect(update).toBeVisible();
     await page.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(update).toHaveCount(0);
-    await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
+    await expectUnread(0);
+    await undo.click();
+    await expect(update).toBeVisible();
+    await expectUnread(1);
+    await page.getByRole("button", { name: "Archive", exact: true }).click();
     await filters.getByRole("button", { name: "Unread", exact: true }).click();
     await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
     await filters.getByRole("button", { name: "Archived", exact: true }).click();
@@ -530,16 +549,29 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("Assembly starts at 9.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Restore", exact: true }).click();
     await expect(page.getByText("No archived notifications.", { exact: true })).toBeVisible();
-    await filters.getByRole("button", { name: "All", exact: true }).click();
+    await expectUnread(1);
+    await undo.click();
     await expect(update).toBeVisible();
-    if (role === "student") {
-      await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
-      await filters.getByRole("button", { name: "Unread", exact: true }).click();
-      await expect(update).toBeVisible();
-    } else {
-      await expect(page.getByText("0 unread notifications", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Mark as unread", exact: true })).toBeVisible();
-    }
+    await expectUnread(0);
+    await page.getByRole("button", { name: "Restore", exact: true }).click();
+    await expectUnread(1);
+    await filters.getByRole("button", { name: "Unread", exact: true }).click();
+    const markRead = page.getByRole("button", { name: "Mark as read", exact: true });
+    await markRead.click();
+    await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
+    await undo.click();
+    await expect(update).toBeVisible();
+    await expectUnread(1);
+    await markRead.click();
+    await expectUnread(0);
+    await filters.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: "Mark as unread", exact: true }).click();
+    await expectUnread(1);
+    await filters.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(update).toBeVisible();
+    await undo.click();
+    await expect(page.getByText("No unread notifications.", { exact: true })).toBeVisible();
+    await expectUnread(0);
   });
 }
 

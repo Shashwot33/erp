@@ -12,17 +12,17 @@ const inboxFilters = [
   { value: "archived", label: "archivedSchoolUpdates", empty: "noArchivedSchoolUpdates" },
 ] as const;
 type InboxFilter = typeof inboxFilters[number];
-type BulkAction = "archive" | "restore" | "read" | "unread";
+type NotificationAction = "archive" | "restore" | "read" | "unread";
 type InboxPage = {
   next: string | null;
   previous: string | null;
   results: { id: string; subject: string; body: string; template_code?: string; read_at?: string | null }[];
 };
 
-export function useSetNotificationRead(account: Account, request: RequestApi, read = true) {
+export function useSetNotificationRead(account: Account, request: RequestApi) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => request(`${inboxPath}${id}/${read ? "read" : "unread"}/`, {}),
+    mutationFn: (id: string) => request(`${inboxPath}${id}/read/`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
 }
@@ -65,8 +65,6 @@ export function SchoolUpdates({ account, request, openReview }: {
     networkMode: "always",
     retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
   });
-  const markRead = useSetNotificationRead(account, request);
-  const markUnread = useSetNotificationRead(account, request, false);
   const unread = useUnreadNotifications(account, request);
   const markAllRead = useMutation({
     mutationFn: () => request<{ undo_token: string | null }>(`${inboxPath}read-all/`, { with_undo: true }),
@@ -78,17 +76,8 @@ export function SchoolUpdates({ account, request, openReview }: {
       return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
     },
   });
-  const changeArchive = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "archive" | "restore" }) =>
-      request<void>(`${inboxPath}${id}/${action}/`, {}),
-    onSuccess: () => {
-      setPage(1);
-      setSelection(new Set());
-      return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
-    },
-  });
-  const changeSelected = useMutation({
-    mutationFn: ({ ids, action }: { ids: string[]; action: BulkAction }) =>
+  const changeNotifications = useMutation({
+    mutationFn: ({ ids, action }: { ids: string[]; action: NotificationAction }) =>
       request<{ undo_token: string | null } | undefined>(`${inboxPath}bulk-${action}/`, {
         message_ids: ids,
         with_undo: true,
@@ -113,8 +102,7 @@ export function SchoolUpdates({ account, request, openReview }: {
       if (error instanceof ApiError && [400, 404, 409].includes(error.status)) setUndoToken(null);
     },
   });
-  const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending ||
-    changeArchive.isPending || changeSelected.isPending || undo.isPending;
+  const saving = markAllRead.isPending || changeNotifications.isPending || undo.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   const selected = messages.filter((message) => selection.has(message.id));
@@ -125,9 +113,6 @@ export function SchoolUpdates({ account, request, openReview }: {
     setPage(next);
     setSelection(new Set());
   };
-  const resetUnreadPage = () => {
-    if (filter.value === "unread") goToPage(1);
-  };
   return <section className="panel">
     <div className="row">
       <h2>{t("schoolUpdates")}</h2>
@@ -135,7 +120,7 @@ export function SchoolUpdates({ account, request, openReview }: {
         onClick={() => markAllRead.mutate()}>{t("markAllNotificationsRead")}</button>}
     </div>
     {undoToken && <div className="row">
-      <span role="status">{t("notificationBulkUpdated")}</span>
+      <span role="status">{t("notificationUpdated")}</span>
       <button type="button" disabled={saving || inbox.data?.offline} onClick={() => undo.mutate(undoToken)}>
         {t("undoNotificationChange")}
       </button>
@@ -160,16 +145,16 @@ export function SchoolUpdates({ account, request, openReview }: {
         {t("selectAllNotifications")}
       </label>
       <button type="button" disabled={saving || !selectedIds.length || inbox.data?.offline}
-        onClick={() => changeSelected.mutate({ ids: selectedIds, action: archiveAction })}>
+        onClick={() => changeNotifications.mutate({ ids: selectedIds, action: archiveAction })}>
         {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
       </button>
       {!archived && <>
         <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at === null)}
-          onClick={() => changeSelected.mutate({ ids: selectedIds, action: "read" })}>
+          onClick={() => changeNotifications.mutate({ ids: selectedIds, action: "read" })}>
           {t("markSelectedNotificationsRead")}
         </button>
         <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at != null)}
-          onClick={() => changeSelected.mutate({ ids: selectedIds, action: "unread" })}>
+          onClick={() => changeNotifications.mutate({ ids: selectedIds, action: "unread" })}>
           {t("markSelectedNotificationsUnread")}
         </button>
       </>}
@@ -177,15 +162,10 @@ export function SchoolUpdates({ account, request, openReview }: {
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {updates && !messages.length && <p>{t(filter.empty)}</p>}
-    {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {markUnread.isError && <p role="alert" className="error">{t("notificationMarkUnreadFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
-    {changeSelected.isError && <p role="alert" className="error">{t(
-      changeSelected.variables?.action === "restore" ? "notificationRestoreFailed"
-        : changeSelected.variables?.action === "archive" ? "notificationArchiveFailed" : "notificationBulkReadFailed",
-    )}</p>}
-    {changeArchive.isError && <p role="alert" className="error">{t(
-      changeArchive.variables?.action === "restore" ? "notificationRestoreFailed" : "notificationArchiveFailed",
+    {changeNotifications.isError && <p role="alert" className="error">{t(
+      changeNotifications.variables?.action === "restore" ? "notificationRestoreFailed"
+        : changeNotifications.variables?.action === "archive" ? "notificationArchiveFailed" : "notificationReadChangeFailed",
     )}</p>}
     <ul>{messages.map((message) => <li key={message.id}>
       <input type="checkbox" checked={selection.has(message.id)} disabled={saving || inbox.data?.offline}
@@ -207,16 +187,17 @@ export function SchoolUpdates({ account, request, openReview }: {
       {message.read_at === null && <> · <span>{t("notificationUnread")}</span></>}
       <p>{message.body}</p>
       {!archived && message.read_at != null &&
-        <button type="button" disabled={saving || inbox.data?.offline} onClick={() => markUnread.mutate(message.id)}>
+        <button type="button" disabled={saving || inbox.data?.offline}
+          onClick={() => changeNotifications.mutate({ ids: [message.id], action: "unread" })}>
           {t("markNotificationUnread")}
         </button>}
-      {!archived && message.read_at === null && message.template_code !== "homework-review-shared" &&
-        <button type="button" disabled={saving}
-          onClick={() => markRead.mutate(message.id, { onSuccess: resetUnreadPage })}>
+      {!archived && message.read_at === null &&
+        <button type="button" disabled={saving || inbox.data?.offline}
+          onClick={() => changeNotifications.mutate({ ids: [message.id], action: "read" })}>
           {t("markNotificationRead")}
         </button>}
       <button type="button" disabled={saving || inbox.data?.offline}
-        onClick={() => changeArchive.mutate({ id: message.id, action: archiveAction })}>
+        onClick={() => changeNotifications.mutate({ ids: [message.id], action: archiveAction })}>
         {t(archived ? "restoreNotification" : "archiveNotification")}
       </button>
     </li>)}</ul>

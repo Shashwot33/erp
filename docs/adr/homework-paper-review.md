@@ -33,3 +33,5 @@ School Updates supports marking selected notifications read or unread in one req
 Undo restores the exact timestamps changed by the last bulk archive, restore, read, or unread action. The server signs an undo token for the recipient and tenant with a ten-minute lifetime. If a notification changed after the bulk action, the server rejects the undo instead of overwriting the newer state. The portal refreshes the active filters and unread count after undo.
 
 Mark all as read supports Undo across every inbox page. A batch marker tracks only the notifications the action changed. Undo clears the read status for those notifications and leaves previously read notifications and subsequent edits intact.
+
+Individual notification actions in School Updates use the same undo flow as selected actions. Opening a homework review still marks its notification read automatically. Use the explicit Mark as read button in School Updates for a read action that offers Undo.
