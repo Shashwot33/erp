@@ -64,6 +64,18 @@ def test_bulk_undo_restores_exact_state_and_rejects_stale_or_foreign_tokens() ->
         assert client.get(f"{inbox}?filter=archived").json()["results"] == []
         assert client.get(f"{inbox}?filter=unread").json()["results"][0]["id"] == str(unread.pk)
 
+    assert client.post(f"{inbox}bulk-archive/", payload, format="json").status_code == 200
+    archived_results = client.get(f"{inbox}?filter=archived").json()["results"]
+    restore = client.post(f"{inbox}bulk-restore/", payload, format="json")
+    assert restore.status_code == 200
+    assert client.get(inbox).json()["results"] == baseline
+    assert client.get(f"{inbox}unread-count/").json() == {"unread_count": 1}
+    assert client.post(f"{inbox}bulk-undo/", restore.json(), format="json").status_code == 204
+    assert client.get(f"{inbox}?filter=archived").json()["results"] == archived_results
+    assert client.get(f"{inbox}?filter=unread").json()["results"] == []
+    assert client.get(f"{inbox}unread-count/").json() == {"unread_count": 0}
+
+    assert client.post(f"{inbox}bulk-restore/", payload, format="json").status_code == 200
     archived = client.post(f"{inbox}bulk-archive/", payload, format="json").json()
     assert client.post(f"{inbox}{read.pk}/unread/").status_code == 204
     assert client.post(f"{inbox}bulk-undo/", archived, format="json").status_code == 409

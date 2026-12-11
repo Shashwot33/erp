@@ -85,7 +85,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     mutationFn: ({ ids, action }: { ids: string[]; action: BulkAction }) =>
       request<{ undo_token: string | null } | undefined>(`${inboxPath}bulk-${action}/`, {
         message_ids: ids,
-        with_undo: action !== "restore",
+        with_undo: true,
       }),
     onSuccess: (result, { action }) => {
       if (filter.value === "unread" || action === "archive" || action === "restore") setPage(1);
