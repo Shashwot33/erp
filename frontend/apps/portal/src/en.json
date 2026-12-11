@@ -13,6 +13,7 @@
   "notificationLast30Days": "Last 30 days",
   "notificationToDate": "To date",
   "clearNotificationFilters": "Clear search and dates",
+  "clearAllNotificationFilters": "Clear all filters",
   "invalidNotificationDateRange": "To date must be on or after From date.",
   "searchNotifications": "Search",
   "clearNotificationSearch": "Clear search",

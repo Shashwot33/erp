@@ -45,3 +45,5 @@ Quick date filters use Nepal calendar days. Today means the current day, and Las
 School Updates defaults to Newest first by delivery time. Oldest first reverses the delivery order across all matching pages. Switching the order returns to page one and keeps the current search, date settings, and inbox filter.
 
 School Updates defaults to All types. Homework uses the registered homework review template code, including existing notices. General includes other in-app notifications. Type filters apply before pagination alongside search, date, sort, and inbox state.
+
+Clear all filters restores All, All types, and Newest first. It clears search and both date modes, returns to page one, and clears the current selection.

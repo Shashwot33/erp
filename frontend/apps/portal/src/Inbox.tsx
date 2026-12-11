@@ -134,6 +134,21 @@ export function SchoolUpdates({ account, request, openReview }: {
     setPage(next);
     setSelection(new Set());
   };
+  const clearSearchAndDates = () => {
+    setSearchInput("");
+    setSearch("");
+    setDateInput(emptyDateRange);
+    setDateRange(emptyDateRange);
+    setQuickDate(null);
+    setDateError(false);
+    goToPage(1);
+  };
+  const clearAllFilters = () => {
+    clearSearchAndDates();
+    setNotificationType("all");
+    setFilter(inboxFilters[0]);
+    setSort("newest");
+  };
   return <section className="panel">
     <div className="row">
       <h2>{t("schoolUpdates")}</h2>
@@ -176,15 +191,8 @@ export function SchoolUpdates({ account, request, openReview }: {
         }} />
       </label>
       <button type="submit">{t("searchNotifications")}</button>
-      {(searchInput || search || quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to) && <button type="button" onClick={() => {
-        setSearchInput("");
-        setSearch("");
-        setDateInput(emptyDateRange);
-        setDateRange(emptyDateRange);
-        setQuickDate(null);
-        setDateError(false);
-        goToPage(1);
-      }}>{t(quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to ? "clearNotificationFilters" : "clearNotificationSearch")}</button>}
+      {(searchInput || search || quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to) && <button type="button"
+        onClick={clearSearchAndDates}>{t(quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to ? "clearNotificationFilters" : "clearNotificationSearch")}</button>}
       {dateError && <p role="alert" className="error">{t("invalidNotificationDateRange")}</p>}
     </form>
     <div className="row" role="group" aria-label={t("notificationQuickDates")}>
@@ -225,6 +233,7 @@ export function SchoolUpdates({ account, request, openReview }: {
           <option value="general">{t("notificationGeneralType")}</option>
         </select>
       </label>
+      <button type="button" onClick={clearAllFilters}>{t("clearAllNotificationFilters")}</button>
     </div>
     {!!messages.length && <div className="row">
       <label className="row">

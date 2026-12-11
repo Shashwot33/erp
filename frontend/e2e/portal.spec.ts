@@ -870,6 +870,36 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByRole("button", { name: "Last 30 days", exact: true })).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("Assembly schedule")).toBeVisible();
     await expect(page.getByText("School calendar")).toHaveCount(0);
+    await type.selectOption("general");
+    await page.getByRole("checkbox", { name: "Select Assembly schedule" }).check();
+    await search.fill("unsubmitted");
+    await to.fill("2026-12-09");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("To date must be on or after From date.")).toBeVisible();
+    const clearAll = page.getByRole("button", { name: "Clear all filters", exact: true });
+    const all = page.getByRole("button", { name: "All", exact: true });
+    await clearAll.click();
+    await expect(search).toHaveValue("");
+    await expect(from).toHaveValue("");
+    await expect(to).toHaveValue("");
+    await expect(type).toHaveValue("all");
+    await expect(sort).toHaveValue("newest");
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("To date must be on or after From date.")).toHaveCount(0);
+    await expect(assemblyResults).toHaveText(["Friday reminder", "Assembly schedule"]);
+    await expect(page.getByRole("checkbox", { name: "Select Assembly schedule" })).not.toBeChecked();
+
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await type.selectOption("homework");
+    await today.click();
+    await expect(today).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Last term")).toBeVisible();
+    await clearAll.click();
+    await expect(today).toHaveAttribute("aria-pressed", "false");
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    await expect(type).toHaveValue("all");
+    await expect(page.getByText("Last term")).toHaveCount(0);
+    await expect(assemblyResults).toHaveText(["Friday reminder", "Assembly schedule"]);
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
   });
 }
