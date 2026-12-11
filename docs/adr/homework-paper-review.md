@@ -35,3 +35,5 @@ Undo restores the exact timestamps changed by the last bulk archive, restore, re
 Mark all as read supports Undo across every inbox page. A batch marker tracks only the notifications the action changed. Undo clears the read status for those notifications and leaves previously read notifications and subsequent edits intact.
 
 Individual notification actions in School Updates use the same undo flow as selected actions. Opening a homework review still marks its notification read automatically. Use the explicit Mark as read button in School Updates for a read action that offers Undo.
+
+School Updates searches notification titles and message text without requiring matching capitalization. The server applies search and the current inbox filter before pagination. The unread badge still counts all active unread notifications for the account.

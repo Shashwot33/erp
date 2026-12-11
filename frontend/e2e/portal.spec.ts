@@ -759,3 +759,57 @@ for (const role of ["student", "parent"] as const) {
     await expect(undo).toHaveCount(0);
   });
 }
+
+for (const role of ["student", "parent"] as const) {
+  test(`${role} searches titles and messages across school updates filters`, async ({ page }) => {
+    const messages = [
+      { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false },
+      { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false },
+      { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true },
+      { id: "other", subject: "School calendar", body: "No matching term.", read_at: null, archived: false },
+    ];
+    await page.route("**/api/v1/dev/role-login/", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ role });
+      return route.fulfill({ json: { access: role, refresh: "demo-refresh" } });
+    });
+    await page.route("**/api/v1/notify/inbox/**", (route) => {
+      const url = new URL(route.request().url());
+      expect(route.request().headers().authorization).toBe(`Bearer ${role}`);
+      if (url.pathname.endsWith("/unread-count/")) return route.fulfill({ json: { unread_count: 2 } });
+      const search = url.searchParams.get("search")?.toLowerCase() ?? "";
+      const filter = url.searchParams.get("filter");
+      const filtered = messages.filter((item) =>
+        item.archived === (filter === "archived") && (filter !== "unread" || !item.read_at) &&
+        (item.subject.toLowerCase().includes(search) || item.body.toLowerCase().includes(search)),
+      );
+      const secondPage = url.searchParams.get("page") === "2";
+      return route.fulfill({ json: {
+        results: secondPage ? filtered.slice(2) : filtered.slice(0, 2),
+        next: !secondPage && filtered.length > 2 ? "?page=2" : null,
+      } });
+    });
+    await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
+    await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
+    await page.getByRole("button", { name: "Enter demo" }).click();
+    await page.getByRole("button", { name: "Next updates" }).click();
+    await expect(page.getByText("School calendar")).toBeVisible();
+    const search = page.getByRole("searchbox", { name: "Search school updates" });
+    await search.fill("  aSsEmBlY  ");
+    await search.press("Enter");
+    await expect(page.getByText("Assembly schedule")).toBeVisible();
+    await expect(page.getByText("Friday reminder")).toBeVisible();
+    await expect(page.getByText("School calendar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(page.getByText("Assembly schedule")).toBeVisible();
+    await expect(page.getByText("Friday reminder")).toHaveCount(0);
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(page.getByText("Last term")).toBeVisible();
+    await expect(page.getByText("Assembly schedule")).toHaveCount(0);
+    await search.fill("missing");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("No matching notifications.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(page.getByText("Last term")).toBeVisible();
+    await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
+  });
+}

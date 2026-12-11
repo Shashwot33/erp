@@ -1,4 +1,8 @@
 {
+  "searchSchoolUpdates": "विद्यालयका सूचना खोज्नुहोस्",
+  "searchNotifications": "खोज्नुहोस्",
+  "clearNotificationSearch": "खोज हटाउनुहोस्",
+  "noMatchingNotifications": "खोजसँग मिल्ने सूचना भेटिएनन्।",
   "unreadNotifications_one": "{{amount}} नपढिएको सूचना",
   "unreadNotifications_other": "{{amount}} नपढिएका सूचनाहरू",
   "notificationUnread": "नपढिएको",

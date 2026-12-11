@@ -52,15 +52,18 @@ export function SchoolUpdates({ account, request, openReview }: {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [undoToken, setUndoToken] = useState<string | null>(null);
   const archived = filter.value === "archived";
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
+  if (search) params.set("search", search);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
-    queryKey: [account.namespace, "inbox", filter.value, page],
+    queryKey: [account.namespace, "inbox", filter.value, search, page],
     queryFn: () => cachedRead(account.namespace, path, () => request<InboxPage>(path)),
     networkMode: "always",
     retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status === 404),
@@ -126,6 +129,22 @@ export function SchoolUpdates({ account, request, openReview }: {
       </button>
     </div>}
     {undo.isError && <p role="alert" className="error">{t("notificationUndoFailed")}</p>}
+    <form className="row" role="search" aria-label={t("searchSchoolUpdates")} onSubmit={(event) => {
+      event.preventDefault();
+      setSearch(searchInput.trim());
+      goToPage(1);
+    }}>
+      <label>{t("searchSchoolUpdates")}
+        <input type="search" maxLength={200} value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)} />
+      </label>
+      <button type="submit">{t("searchNotifications")}</button>
+      {(searchInput || search) && <button type="button" onClick={() => {
+        setSearchInput("");
+        setSearch("");
+        goToPage(1);
+      }}>{t("clearNotificationSearch")}</button>}
+    </form>
     <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
       {inboxFilters.map((option) => <button key={option.value} type="button"
         aria-pressed={filter.value === option.value} onClick={() => {
@@ -161,7 +180,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {updates && !messages.length && <p>{t(filter.empty)}</p>}
+    {updates && !messages.length && <p>{t(search ? "noMatchingNotifications" : filter.empty)}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     {changeNotifications.isError && <p role="alert" className="error">{t(
       changeNotifications.variables?.action === "restore" ? "notificationRestoreFailed"

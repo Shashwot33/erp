@@ -1,4 +1,8 @@
 {
+  "searchSchoolUpdates": "Search school updates",
+  "searchNotifications": "Search",
+  "clearNotificationSearch": "Clear search",
+  "noMatchingNotifications": "No matching notifications.",
   "unreadNotifications_one": "{{amount}} unread notification",
   "unreadNotifications_other": "{{amount}} unread notifications",
   "notificationUnread": "Unread",

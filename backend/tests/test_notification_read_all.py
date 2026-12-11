@@ -30,7 +30,8 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
                 user_id=student_member.user_id,
                 key=f"student:{sequence}",
                 status="sent",
-                sent_at=earlier,
+                subject="Assembly schedule" if sequence == 0 else "",
+                sent_at=earlier - timedelta(days=1) if sequence == 0 else earlier,
             )
         Message.objects.create(
             template=template,
@@ -38,6 +39,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
             key="parent",
             status="sent",
             sent_at=earlier,
+            body="Private assembly details",
         )
         already_read = Message.objects.create(
             template=template,
@@ -46,6 +48,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
             status="sent",
             sent_at=earlier,
             read_at=earlier,
+            body="Assembly starts at nine",
         )
         pending = Message.objects.create(
             template=template, user_id=student_member.user_id, key="pending"
@@ -68,6 +71,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
             key="other-tenant",
             status="sent",
             sent_at=earlier,
+            subject="Other school assembly",
         )
 
     student, parent, same_student_other_school = (
@@ -86,6 +90,17 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert tenant_client(school).get(unread).status_code == 401
     assert student.get(count).json() == {"unread_count": 51}
     assert len(student.get(inbox).json()["results"]) == 50
+    search = f"{inbox}?search=aSsEmBlY"
+    matches = student.get(search).json()["results"]
+    assert [(item["subject"], item["body"]) for item in matches] == [
+        ("", "Assembly starts at nine"),
+        ("Assembly schedule", ""),
+    ]
+    assert student.get(f"{search}&filter=unread").json()["results"] == [matches[1]]
+    assert parent.get(search).json()["results"][0]["body"] == "Private assembly details"
+    assert same_student_other_school.get(search).json()["results"][0]["subject"] == (
+        "Other school assembly"
+    )
     assert student.get(f"{inbox}?filter=all").json()["count"] == 52
     first_unread_page = student.get(unread).json()
     assert first_unread_page["count"] == 51
@@ -173,6 +188,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     item = student.get(archived).json()["results"][0]
     assert item["id"] == str(already_read.pk)
     assert item["archived_at"] and item["read_at"] is None
+    assert student.get(f"{search}&filter=archived").json()["results"] == [item]
     assert student.post(archive).status_code == 204
     assert student.get(archived).json()["results"] == [item]
     assert student.get(count).json() == {"unread_count": 0}

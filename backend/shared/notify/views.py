@@ -1,7 +1,7 @@
 from typing import cast
 from uuid import UUID
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import User
@@ -83,6 +83,7 @@ class Credit(APIView):
 
 class InboxFilter(InputSerializer):
     filter = serializers.ChoiceField(choices=("all", "unread", "archived"), default="all")
+    search = serializers.CharField(max_length=200, allow_blank=True, default="")
 
 
 @extend_schema(parameters=[InboxFilter])
@@ -104,6 +105,9 @@ class InAppInbox(generics.ListAPIView[Message]):
                 messages = sent_in_app_for(user).filter(archived_at__isnull=False)
             case _:
                 messages = active_in_app_for(user)
+        term = filters.validated_data["search"]
+        if term:
+            messages = messages.filter(Q(subject__icontains=term) | Q(body__icontains=term))
         return messages.select_related("template").order_by("-sent_at", "id")
 
 
