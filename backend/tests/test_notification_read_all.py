@@ -1,4 +1,5 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from kernel.accounts.models import Membership
@@ -96,6 +97,17 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
         ("Assembly schedule", ""),
     ]
     assert student.get(f"{search}&filter=unread").json()["results"] == [matches[1]]
+    with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 11)):
+        assert student.get(f"{search}&period=today").json()["results"] == [matches[0]]
+        assert student.get(f"{search}&filter=unread&period=last_7_days").json()["results"] == [
+            matches[1]
+        ]
+    with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 17)):
+        assert student.get(f"{search}&period=last_7_days").json()["results"] == [matches[0]]
+    with patch("shared.notify.views.timezone.localdate", return_value=date(2027, 1, 9)):
+        assert student.get(f"{search}&period=last_30_days").json()["results"] == [matches[0]]
+    assert student.get(f"{inbox}?period=invalid").status_code == 400
+    assert student.get(f"{inbox}?period=today&from_date=2026-12-11").status_code == 400
     assert student.get(f"{search}&from_date=2026-12-11&to_date=2026-12-11").json()["results"] == [
         matches[0]
     ]
@@ -196,6 +208,8 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert item["id"] == str(already_read.pk)
     assert item["archived_at"] and item["read_at"] is None
     assert student.get(f"{search}&filter=archived").json()["results"] == [item]
+    with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 11)):
+        assert student.get(f"{search}&filter=archived&period=today").json()["results"] == [item]
     assert student.get(f"{search}&filter=archived&from_date=2026-12-11").json()["results"] == [item]
     assert student.post(archive).status_code == 204
     assert student.get(archived).json()["results"] == [item]

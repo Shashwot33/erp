@@ -14,6 +14,12 @@ const inboxFilters = [
 type InboxFilter = typeof inboxFilters[number];
 type NotificationAction = "archive" | "restore" | "read" | "unread";
 const emptyDateRange = { from: "", to: "" };
+const quickDateFilters = [
+  { value: "today", label: "notificationToday" },
+  { value: "last_7_days", label: "notificationLast7Days" },
+  { value: "last_30_days", label: "notificationLast30Days" },
+] as const;
+type QuickDateFilter = typeof quickDateFilters[number]["value"];
 type InboxPage = {
   next: string | null;
   previous: string | null;
@@ -57,6 +63,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const [search, setSearch] = useState("");
   const [dateInput, setDateInput] = useState(emptyDateRange);
   const [dateRange, setDateRange] = useState(emptyDateRange);
+  const [quickDate, setQuickDate] = useState<QuickDateFilter | null>(null);
   const [dateError, setDateError] = useState(false);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [undoToken, setUndoToken] = useState<string | null>(null);
@@ -66,6 +73,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   if (search) params.set("search", search);
   if (dateRange.from) params.set("from_date", dateRange.from);
   if (dateRange.to) params.set("to_date", dateRange.to);
+  if (quickDate) params.set("period", quickDate);
   if (page > 1) params.set("page", String(page));
   const path = params.size ? `${inboxPath}?${params}` : inboxPath;
   const inbox = useQuery({
@@ -144,6 +152,7 @@ export function SchoolUpdates({ account, request, openReview }: {
       setDateError(false);
       setSearch(searchInput.trim());
       setDateRange(dateInput);
+      if (dateInput.from || dateInput.to) setQuickDate(null);
       goToPage(1);
     }}>
       <label>{t("searchSchoolUpdates")}
@@ -163,16 +172,28 @@ export function SchoolUpdates({ account, request, openReview }: {
         }} />
       </label>
       <button type="submit">{t("searchNotifications")}</button>
-      {(searchInput || search || dateInput.from || dateInput.to || dateRange.from || dateRange.to) && <button type="button" onClick={() => {
+      {(searchInput || search || quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to) && <button type="button" onClick={() => {
         setSearchInput("");
         setSearch("");
         setDateInput(emptyDateRange);
         setDateRange(emptyDateRange);
+        setQuickDate(null);
         setDateError(false);
         goToPage(1);
-      }}>{t(dateInput.from || dateInput.to || dateRange.from || dateRange.to ? "clearNotificationFilters" : "clearNotificationSearch")}</button>}
+      }}>{t(quickDate || dateInput.from || dateInput.to || dateRange.from || dateRange.to ? "clearNotificationFilters" : "clearNotificationSearch")}</button>}
       {dateError && <p role="alert" className="error">{t("invalidNotificationDateRange")}</p>}
     </form>
+    <div className="row" role="group" aria-label={t("notificationQuickDates")}>
+      {quickDateFilters.map((option) => <button key={option.value} type="button"
+        aria-pressed={quickDate === option.value} onClick={() => {
+          setQuickDate(quickDate === option.value ? null : option.value);
+          setDateInput(emptyDateRange);
+          setDateRange(emptyDateRange);
+          setDateError(false);
+          setSearch(searchInput.trim());
+          goToPage(1);
+        }}>{t(option.label)}</button>)}
+    </div>
     <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
       {inboxFilters.map((option) => <button key={option.value} type="button"
         aria-pressed={filter.value === option.value} onClick={() => {
@@ -208,7 +229,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {updates && !messages.length && <p>{t(search || dateRange.from || dateRange.to ? "noMatchingNotifications" : filter.empty)}</p>}
+    {updates && !messages.length && <p>{t(search || quickDate || dateRange.from || dateRange.to ? "noMatchingNotifications" : filter.empty)}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     {changeNotifications.isError && <p role="alert" className="error">{t(
       changeNotifications.variables?.action === "restore" ? "notificationRestoreFailed"

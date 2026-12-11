@@ -1,7 +1,9 @@
+from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID
 
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import User
@@ -81,14 +83,22 @@ class Credit(APIView):
         return Response({"balance": credit.balance})
 
 
+INBOX_PERIOD_DAYS = {"today": 1, "last_7_days": 7, "last_30_days": 30}
+
+
 class InboxFilter(InputSerializer):
     filter = serializers.ChoiceField(choices=("all", "unread", "archived"), default="all")
     search = serializers.CharField(max_length=200, allow_blank=True, default="")
     from_date = serializers.DateField(required=False)
     to_date = serializers.DateField(required=False)
+    period = serializers.ChoiceField(choices=tuple(INBOX_PERIOD_DAYS), required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         start, end = attrs.get("from_date"), attrs.get("to_date")
+        if attrs.get("period") and (start or end):
+            raise serializers.ValidationError(
+                {"period": _("Choose a quick filter or a date range.")}
+            )
         if start and end and start > end:
             raise serializers.ValidationError(
                 {"to_date": _("End date must be on or after start date.")}
@@ -118,9 +128,14 @@ class InAppInbox(generics.ListAPIView[Message]):
         term = filters.validated_data["search"]
         if term:
             messages = messages.filter(Q(subject__icontains=term) | Q(body__icontains=term))
-        if start := filters.validated_data.get("from_date"):
+        start = filters.validated_data.get("from_date")
+        end = filters.validated_data.get("to_date")
+        if period := filters.validated_data.get("period"):
+            end = timezone.localdate()
+            start = end - timedelta(days=INBOX_PERIOD_DAYS[period] - 1)
+        if start:
             messages = messages.filter(sent_at__date__gte=start)
-        if end := filters.validated_data.get("to_date"):
+        if end:
             messages = messages.filter(sent_at__date__lte=end)
         return messages.select_related("template").order_by("-sent_at", "id")
 

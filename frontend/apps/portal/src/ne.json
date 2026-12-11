@@ -1,6 +1,10 @@
 {
   "searchSchoolUpdates": "विद्यालयका सूचना खोज्नुहोस्",
   "notificationFromDate": "सुरु मिति",
+  "notificationQuickDates": "छिटो मिति छनोट",
+  "notificationToday": "आज",
+  "notificationLast7Days": "पछिल्ला ७ दिन",
+  "notificationLast30Days": "पछिल्ला ३० दिन",
   "notificationToDate": "अन्तिम मिति",
   "clearNotificationFilters": "खोज र मिति हटाउनुहोस्",
   "invalidNotificationDateRange": "अन्तिम मिति सुरु मितिभन्दा अगाडि हुन मिल्दैन।",

@@ -39,3 +39,5 @@ Individual notification actions in School Updates use the same undo flow as sele
 School Updates searches notification titles and message text without requiring matching capitalization. The server applies search and the current inbox filter before pagination. The unread badge still counts all active unread notifications for the account.
 
 School Updates can filter by the notification's delivery date in Nepal time. The start and end dates are inclusive and can be used independently. Date filters combine with search and the current inbox filter before pagination.
+
+Quick date filters use Nepal calendar days. Today means the current day, and Last 7 days and Last 30 days include today. Selecting a quick filter replaces custom dates and keeps the current inbox filter and search input.

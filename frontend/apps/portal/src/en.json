@@ -1,6 +1,10 @@
 {
   "searchSchoolUpdates": "Search school updates",
   "notificationFromDate": "From date",
+  "notificationQuickDates": "Quick date filters",
+  "notificationToday": "Today",
+  "notificationLast7Days": "Last 7 days",
+  "notificationLast30Days": "Last 30 days",
   "notificationToDate": "To date",
   "clearNotificationFilters": "Clear search and dates",
   "invalidNotificationDateRange": "To date must be on or after From date.",

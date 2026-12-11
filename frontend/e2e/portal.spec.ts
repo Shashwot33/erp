@@ -766,7 +766,7 @@ for (const role of ["student", "parent"] as const) {
       { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false, date: "2026-12-10" },
       { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false, date: "2026-12-11" },
       { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true, date: "2026-12-11" },
-      { id: "other", subject: "School calendar", body: "Earlier assembly details.", read_at: null, archived: false, date: "2026-12-09" },
+      { id: "other", subject: "School calendar", body: "Earlier assembly details.", read_at: null, archived: false, date: "2026-12-01" },
     ];
     await page.route("**/api/v1/dev/role-login/", (route) => {
       expect(route.request().postDataJSON()).toEqual({ role });
@@ -778,8 +778,10 @@ for (const role of ["student", "parent"] as const) {
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({ json: { unread_count: 2 } });
       const search = url.searchParams.get("search")?.toLowerCase() ?? "";
       const filter = url.searchParams.get("filter");
-      const from = url.searchParams.get("from_date");
-      const to = url.searchParams.get("to_date");
+      const period = url.searchParams.get("period");
+      const periodStart = { today: "2026-12-11", last_7_days: "2026-12-05", last_30_days: "2026-11-12" };
+      const from = period ? periodStart[period as keyof typeof periodStart] : url.searchParams.get("from_date");
+      const to = period ? "2026-12-11" : url.searchParams.get("to_date");
       const filtered = messages.filter((item) =>
         item.archived === (filter === "archived") && (filter !== "unread" || !item.read_at) &&
         (!from || item.date >= from) && (!to || item.date <= to) &&
@@ -824,6 +826,27 @@ for (const role of ["student", "parent"] as const) {
     await expect(to).toHaveValue("");
     await expect(search).toHaveValue("");
     await expect(page.getByText("Last term")).toBeVisible();
+    await search.fill("assembly");
+    const today = page.getByRole("button", { name: "Today", exact: true });
+    await today.click();
+    await expect(today).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Last term")).toBeVisible();
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect(page.getByText("Friday reminder")).toBeVisible();
+    await expect(page.getByText("Assembly schedule")).toHaveCount(0);
+    await page.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(page.getByText("No matching notifications.")).toBeVisible();
+    await page.getByRole("button", { name: "Last 7 days", exact: true }).click();
+    await expect(page.getByText("Assembly schedule")).toBeVisible();
+    await expect(page.getByText("School calendar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Last 30 days", exact: true }).click();
+    await expect(page.getByText("School calendar")).toBeVisible();
+    await from.fill("2026-12-10");
+    await to.fill("2026-12-10");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Last 30 days", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Assembly schedule")).toBeVisible();
+    await expect(page.getByText("School calendar")).toHaveCount(0);
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
   });
 }
