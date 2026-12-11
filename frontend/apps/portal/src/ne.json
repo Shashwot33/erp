@@ -10,6 +10,7 @@
   "archiveSelectedNotifications": "छानिएका सूचना सङ्ग्रह गर्नुहोस्",
   "restoreSelectedNotifications": "छानिएका सूचना फिर्ता ल्याउनुहोस्",
   "selectNotification": "{{subject}} छान्नुहोस्",
+  "selectAllNotifications": "सबै छान्नुहोस्",
   "restoreNotification": "फिर्ता ल्याउनुहोस्",
   "notificationArchiveFailed": "यो सूचना सङ्ग्रह गर्न सकिएन।",
   "notificationRestoreFailed": "यो सूचना फिर्ता ल्याउन सकिएन।",

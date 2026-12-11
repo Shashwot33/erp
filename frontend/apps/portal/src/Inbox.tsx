@@ -84,6 +84,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   const selectedIds = messages.filter((message) => selection.has(message.id)).map((message) => message.id);
+  const allSelected = messages.length > 0 && selectedIds.length === messages.length;
   const archiveAction = archived ? "restore" : "archive";
   const goToPage = (next: number) => {
     setPage(next);
@@ -105,10 +106,22 @@ export function SchoolUpdates({ account, request, openReview }: {
           goToPage(1);
         }}>{t(option.label)}</button>)}
     </div>
-    {!!messages.length && <button type="button" disabled={saving || !selectedIds.length || inbox.data?.offline}
-      onClick={() => changeArchive.mutate({ ids: selectedIds, action: archiveAction })}>
-      {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
-    </button>}
+    {!!messages.length && <div className="row">
+      <label className="row">
+        <input type="checkbox" checked={allSelected} disabled={saving || inbox.data?.offline}
+          ref={(input) => {
+            if (input) input.indeterminate = selectedIds.length > 0 && !allSelected;
+          }}
+          onChange={(event) => setSelection(new Set(
+            event.currentTarget.checked ? messages.map((message) => message.id) : [],
+          ))} />
+        {t("selectAllNotifications")}
+      </label>
+      <button type="button" disabled={saving || !selectedIds.length || inbox.data?.offline}
+        onClick={() => changeArchive.mutate({ ids: selectedIds, action: archiveAction })}>
+        {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
+      </button>
+    </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {updates && !messages.length && <p>{t(filter.empty)}</p>}

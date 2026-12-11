@@ -558,26 +558,57 @@ for (const role of ["student", "parent"] as const) {
       }
       if (route.request().method() !== "GET") return route.fulfill({ status: 405 });
       const filter = url.searchParams.get("filter");
-      return route.fulfill({ json: { results: items.filter((item) =>
+      const olderPage = url.searchParams.get("page") === "2";
+      const filtered = items.filter((item) =>
         filter === "archived" ? archived.has(item.id) : !archived.has(item.id) && (filter !== "unread" || !item.read_at),
-      ) } });
+      );
+      return route.fulfill({ json: {
+        results: olderPage ? filtered.slice(2) : filtered.slice(0, 2),
+        next: !olderPage && filtered.length > 2 ? "?page=2" : null,
+        previous: olderPage ? "?page=1" : null,
+      } });
     });
     await page.goto(role === "parent" ? "http://localhost:5193/family" : "/");
     await page.getByRole("combobox", { name: "Demo role", exact: true }).selectOption(role);
     await page.getByRole("button", { name: "Enter demo" }).click();
     const archiveSelected = page.getByRole("button", { name: "Archive selected" });
+    const selectAll = page.getByRole("checkbox", { name: "Select all", exact: true });
+    const assembly = page.getByRole("checkbox", { name: "Select Assembly" });
+    const homework = page.getByRole("checkbox", { name: "Select Homework" });
     await expect(archiveSelected).toBeDisabled();
-    await page.getByRole("checkbox", { name: "Select Assembly" }).check();
-    await page.getByRole("checkbox", { name: "Select Homework" }).check();
+    await assembly.check();
+    await expect(selectAll).toHaveJSProperty("indeterminate", true);
+    await selectAll.click();
+    await expect(assembly).toBeChecked();
+    await expect(homework).toBeChecked();
+    await selectAll.click();
+    await expect(assembly).not.toBeChecked();
+    await expect(homework).not.toBeChecked();
+    await expect(archiveSelected).toBeDisabled();
+    await selectAll.click();
+    await page.getByRole("button", { name: "Next updates" }).click();
+    await expect(page.getByRole("checkbox", { name: "Select School calendar" })).not.toBeChecked();
+    await expect(selectAll).not.toBeChecked();
+    await page.getByRole("button", { name: "Previous updates" }).click();
+    await expect(assembly).not.toBeChecked();
+    await selectAll.click();
     await archiveSelected.click();
     await expect(page.getByRole("checkbox", { name: "Select Assembly" })).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: "Select School calendar" })).toBeVisible();
     await expect(page.getByText("1 unread notification", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Archived", exact: true }).click();
-    await page.getByRole("checkbox", { name: "Select Assembly" }).check();
-    await page.getByRole("checkbox", { name: "Select Homework" }).check();
+    await expect(selectAll).not.toBeChecked();
+    await selectAll.click();
+    await expect(assembly).toBeChecked();
+    await expect(homework).toBeChecked();
+    await selectAll.click();
+    await expect(assembly).not.toBeChecked();
+    await expect(homework).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Restore selected" })).toBeDisabled();
+    await selectAll.click();
     await page.getByRole("button", { name: "Restore selected" }).click();
     await expect(page.getByText("No archived notifications.")).toBeVisible();
+    await expect(selectAll).toHaveCount(0);
     await expect(page.getByText("2 unread notifications", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Unread", exact: true }).click();
     await expect(page.getByRole("checkbox", { name: "Select Assembly" })).toBeVisible();

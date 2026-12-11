@@ -10,6 +10,7 @@
   "archiveSelectedNotifications": "Archive selected",
   "restoreSelectedNotifications": "Restore selected",
   "selectNotification": "Select {{subject}}",
+  "selectAllNotifications": "Select all",
   "restoreNotification": "Restore",
   "notificationArchiveFailed": "Could not archive this notification.",
   "notificationRestoreFailed": "Could not restore this notification.",
