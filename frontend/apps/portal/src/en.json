@@ -1,6 +1,9 @@
 {
   "searchSchoolUpdates": "Search school updates",
   "sortSchoolUpdates": "Sort school updates",
+  "filterNotificationType": "Notification type",
+  "notificationAllTypes": "All types",
+  "notificationGeneralType": "General",
   "notificationNewestFirst": "Newest first",
   "notificationOldestFirst": "Oldest first",
   "notificationFromDate": "From date",

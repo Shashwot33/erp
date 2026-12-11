@@ -761,11 +761,11 @@ for (const role of ["student", "parent"] as const) {
 }
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} sorts school updates with search, date ranges, and inbox filters`, async ({ page }) => {
+  test(`${role} combines notification types with search, dates, sorting, and inbox filters`, async ({ page }) => {
     const messages = [
       { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false, date: "2026-12-10" },
-      { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false, date: "2026-12-11" },
-      { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true, date: "2026-12-11" },
+      { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false, date: "2026-12-11", template_code: "homework-review-shared" },
+      { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true, date: "2026-12-11", template_code: "homework-review-shared" },
       { id: "archived-later", subject: "Archived reminder", body: "An assembly follow-up.", read_at: "2026-12-12", archived: true, date: "2026-12-12" },
       { id: "other", subject: "School calendar", body: "Earlier assembly details.", read_at: null, archived: false, date: "2026-12-01" },
     ];
@@ -779,12 +779,14 @@ for (const role of ["student", "parent"] as const) {
       if (url.pathname.endsWith("/unread-count/")) return route.fulfill({ json: { unread_count: 2 } });
       const search = url.searchParams.get("search")?.toLowerCase() ?? "";
       const filter = url.searchParams.get("filter");
+      const type = url.searchParams.get("type");
       const period = url.searchParams.get("period");
       const periodStart = { today: "2026-12-11", last_7_days: "2026-12-05", last_30_days: "2026-11-12" };
       const from = period ? periodStart[period as keyof typeof periodStart] : url.searchParams.get("from_date");
       const to = period ? "2026-12-11" : url.searchParams.get("to_date");
       const filtered = messages.filter((item) =>
         item.archived === (filter === "archived") && (filter !== "unread" || !item.read_at) &&
+        (!type || (item.template_code === "homework-review-shared") === (type === "homework")) &&
         (!from || item.date >= from) && (!to || item.date <= to) &&
         (item.subject.toLowerCase().includes(search) || item.body.toLowerCase().includes(search)),
       );
@@ -803,6 +805,7 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("School calendar")).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search school updates" });
     const sort = page.getByRole("combobox", { name: "Sort school updates" });
+    const type = page.getByRole("combobox", { name: "Notification type" });
     await expect(sort).toHaveValue("newest");
     const from = page.getByLabel("From date", { exact: true });
     const to = page.getByLabel("To date", { exact: true });
@@ -814,12 +817,18 @@ for (const role of ["student", "parent"] as const) {
     await expect(assemblyResults).toHaveText(["Friday reminder", "Assembly schedule"]);
     await sort.selectOption("oldest");
     await expect(assemblyResults).toHaveText(["Assembly schedule", "Friday reminder"]);
+    await type.selectOption("homework");
+    await expect(assemblyResults).toHaveText(["Friday reminder"]);
     await expect(page.getByText("School calendar")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Next updates" })).toHaveCount(0);
     await page.getByRole("button", { name: "Unread", exact: true }).click();
+    await expect(page.getByText("No matching notifications.")).toBeVisible();
+    await type.selectOption("general");
     await expect(page.getByText("Assembly schedule")).toBeVisible();
     await expect(page.getByText("Friday reminder")).toHaveCount(0);
     await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(page.getByText("No matching notifications.")).toBeVisible();
+    await type.selectOption("homework");
     await expect(page.getByText("Last term")).toBeVisible();
     await expect(page.getByText("Assembly schedule")).toHaveCount(0);
     await to.fill("2026-12-09");
@@ -832,6 +841,7 @@ for (const role of ["student", "parent"] as const) {
     await expect(from).toHaveValue("");
     await expect(to).toHaveValue("");
     await expect(search).toHaveValue("");
+    await type.selectOption("all");
     const archivedResults = page.getByText(/^(Last term|Archived reminder)$/);
     await expect(archivedResults).toHaveText(["Last term", "Archived reminder"]);
     await sort.selectOption("newest");

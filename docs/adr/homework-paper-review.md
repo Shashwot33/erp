@@ -43,3 +43,5 @@ School Updates can filter by the notification's delivery date in Nepal time. The
 Quick date filters use Nepal calendar days. Today means the current day, and Last 7 days and Last 30 days include today. Selecting a quick filter replaces custom dates and keeps the current inbox filter and search input.
 
 School Updates defaults to Newest first by delivery time. Oldest first reverses the delivery order across all matching pages. Switching the order returns to page one and keeps the current search, date settings, and inbox filter.
+
+School Updates defaults to All types. Homework uses the registered homework review template code, including existing notices. General includes other in-app notifications. Type filters apply before pagination alongside search, date, sort, and inbox state.

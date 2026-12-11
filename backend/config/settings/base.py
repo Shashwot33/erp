@@ -136,6 +136,7 @@ CACHES = {
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/1")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/2")
 CELERY_TIMEZONE = TIME_ZONE = "Asia/Kathmandu"
+NOTIFY_INBOX_TYPES = {"homework": ("homework-review-shared",)}
 CELERY_BEAT_SCHEDULE = {
     "wallet-credit-payment-checks": {
         "task": "packs.school.wallet.tasks.schedule_credit_payment_checks",

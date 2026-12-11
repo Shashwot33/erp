@@ -1,6 +1,9 @@
 {
   "searchSchoolUpdates": "विद्यालयका सूचना खोज्नुहोस्",
   "sortSchoolUpdates": "विद्यालयका सूचना क्रमबद्ध गर्नुहोस्",
+  "filterNotificationType": "सूचनाको प्रकार",
+  "notificationAllTypes": "सबै प्रकार",
+  "notificationGeneralType": "सामान्य",
   "notificationNewestFirst": "नयाँ पहिले",
   "notificationOldestFirst": "पुराना पहिले",
   "notificationFromDate": "सुरु मिति",

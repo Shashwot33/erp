@@ -2,6 +2,7 @@ from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID
 
+from django.conf import settings
 from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -93,6 +94,9 @@ class InboxFilter(InputSerializer):
     to_date = serializers.DateField(required=False)
     period = serializers.ChoiceField(choices=tuple(INBOX_PERIOD_DAYS), required=False)
     sort = serializers.ChoiceField(choices=("newest", "oldest"), default="newest")
+    type = serializers.ChoiceField(
+        choices=("all", "general", *settings.NOTIFY_INBOX_TYPES), default="all"
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         start, end = attrs.get("from_date"), attrs.get("to_date")
@@ -126,6 +130,17 @@ class InAppInbox(generics.ListAPIView[Message]):
                 messages = sent_in_app_for(user).filter(archived_at__isnull=False)
             case _:
                 messages = active_in_app_for(user)
+        notification_type = filters.validated_data["type"]
+        if notification_type == "general":
+            messages = messages.exclude(
+                template__code__in=[
+                    code for codes in settings.NOTIFY_INBOX_TYPES.values() for code in codes
+                ]
+            )
+        elif notification_type != "all":
+            messages = messages.filter(
+                template__code__in=settings.NOTIFY_INBOX_TYPES[notification_type]
+            )
         term = filters.validated_data["search"]
         if term:
             messages = messages.filter(Q(subject__icontains=term) | Q(body__icontains=term))

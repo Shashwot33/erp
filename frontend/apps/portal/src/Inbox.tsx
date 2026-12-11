@@ -60,6 +60,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [notificationType, setNotificationType] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [dateInput, setDateInput] = useState(emptyDateRange);
@@ -72,6 +73,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
   if (sort === "oldest") params.set("sort", sort);
+  if (notificationType !== "all") params.set("type", notificationType);
   if (search) params.set("search", search);
   if (dateRange.from) params.set("from_date", dateRange.from);
   if (dateRange.to) params.set("to_date", dateRange.to);
@@ -203,15 +205,27 @@ export function SchoolUpdates({ account, request, openReview }: {
           goToPage(1);
         }}>{t(option.label)}</button>)}
     </div>
-    <label>{t("sortSchoolUpdates")}
-      <select value={sort} onChange={(event) => {
-        setSort(event.target.value === "oldest" ? "oldest" : "newest");
-        goToPage(1);
-      }}>
-        <option value="newest">{t("notificationNewestFirst")}</option>
-        <option value="oldest">{t("notificationOldestFirst")}</option>
-      </select>
-    </label>
+    <div className="row">
+      <label>{t("sortSchoolUpdates")}
+        <select value={sort} onChange={(event) => {
+          setSort(event.target.value === "oldest" ? "oldest" : "newest");
+          goToPage(1);
+        }}>
+          <option value="newest">{t("notificationNewestFirst")}</option>
+          <option value="oldest">{t("notificationOldestFirst")}</option>
+        </select>
+      </label>
+      <label>{t("filterNotificationType")}
+        <select value={notificationType} onChange={(event) => {
+          setNotificationType(event.target.value);
+          goToPage(1);
+        }}>
+          <option value="all">{t("notificationAllTypes")}</option>
+          <option value="homework">{t("homework")}</option>
+          <option value="general">{t("notificationGeneralType")}</option>
+        </select>
+      </label>
+    </div>
     {!!messages.length && <div className="row">
       <label className="row">
         <input type="checkbox" checked={allSelected} disabled={saving || inbox.data?.offline}
@@ -240,7 +254,7 @@ export function SchoolUpdates({ account, request, openReview }: {
     </div>}
     {inbox.isPending && <p role="status">{t("loading")}</p>}
     {inbox.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
-    {updates && !messages.length && <p>{t(search || quickDate || dateRange.from || dateRange.to ? "noMatchingNotifications" : filter.empty)}</p>}
+    {updates && !messages.length && <p>{t(search || quickDate || dateRange.from || dateRange.to || notificationType !== "all" ? "noMatchingNotifications" : filter.empty)}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
     {changeNotifications.isError && <p role="alert" className="error">{t(
       changeNotifications.variables?.action === "restore" ? "notificationRestoreFailed"

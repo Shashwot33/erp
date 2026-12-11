@@ -24,6 +24,9 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
             code="school-update", channel=Channel.IN_APP, language="en"
         )
         sms = Template.objects.create(code="school-update", channel=Channel.SMS, language="en")
+        homework = Template.objects.create(
+            code="homework-review-shared", channel=Channel.IN_APP, language="en"
+        )
         for sequence in range(51):
             Message.objects.create(
                 template=template,
@@ -42,7 +45,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
             body="Private assembly details",
         )
         already_read = Message.objects.create(
-            template=template,
+            template=homework,
             user_id=student_member.user_id,
             key="already-read",
             status="sent",
@@ -97,6 +100,15 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
         ("Assembly schedule", ""),
     ]
     assert student.get(f"{search}&filter=unread").json()["results"] == [matches[1]]
+    assert student.get(f"{search}&type=homework&sort=oldest&from_date=2026-12-11").json()[
+        "results"
+    ] == [matches[0]]
+    assert student.get(f"{search}&type=general&filter=unread&sort=oldest").json()["results"] == [
+        matches[1]
+    ]
+    assert parent.get(f"{search}&type=homework").json()["results"] == []
+    assert same_student_other_school.get(f"{search}&type=homework").json()["results"] == []
+    assert student.get(f"{inbox}?type=invalid").status_code == 400
     assert (
         student.get(f"{search}&sort=oldest&from_date=2026-12-10").json()["results"] == matches[::-1]
     )
@@ -213,6 +225,8 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert item["id"] == str(already_read.pk)
     assert item["archived_at"] and item["read_at"] is None
     assert student.get(f"{search}&filter=archived").json()["results"] == [item]
+    assert student.get(f"{search}&filter=archived&type=homework").json()["results"] == [item]
+    assert student.get(f"{search}&filter=archived&type=general").json()["results"] == []
     assert student.get(f"{search}&filter=archived&sort=oldest").json()["results"] == [item]
     with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 11)):
         assert student.get(f"{search}&filter=archived&period=today").json()["results"] == [item]
