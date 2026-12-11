@@ -12,6 +12,7 @@ const inboxFilters = [
   { value: "archived", label: "archivedSchoolUpdates", empty: "noArchivedSchoolUpdates" },
 ] as const;
 type InboxFilter = typeof inboxFilters[number];
+type BulkAction = "archive" | "restore" | "read" | "unread";
 type InboxPage = {
   next: string | null;
   previous: string | null;
@@ -52,6 +53,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const [undoToken, setUndoToken] = useState<string | null>(null);
   const archived = filter.value === "archived";
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
@@ -71,26 +73,42 @@ export function SchoolUpdates({ account, request, openReview }: {
     onSuccess: () => client.invalidateQueries({ queryKey: [account.namespace, "inbox"] }),
   });
   const changeArchive = useMutation({
-    mutationFn: ({ ids, action }: { ids: string[]; action: "archive" | "restore" }) => ids.length === 1
-      ? request<void>(`${inboxPath}${ids[0]}/${action}/`, {})
-      : request<void>(`${inboxPath}bulk-${action}/`, { message_ids: ids }),
+    mutationFn: ({ id, action }: { id: string; action: "archive" | "restore" }) =>
+      request<void>(`${inboxPath}${id}/${action}/`, {}),
     onSuccess: () => {
       setPage(1);
       setSelection(new Set());
       return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
     },
   });
-  const changeSelectedRead = useMutation({
-    mutationFn: ({ ids, read }: { ids: string[]; read: boolean }) =>
-      request<void>(`${inboxPath}bulk-${read ? "read" : "unread"}/`, { message_ids: ids }),
-    onSuccess: () => {
-      if (filter.value === "unread") setPage(1);
+  const changeSelected = useMutation({
+    mutationFn: ({ ids, action }: { ids: string[]; action: BulkAction }) =>
+      request<{ undo_token: string | null } | undefined>(`${inboxPath}bulk-${action}/`, {
+        message_ids: ids,
+        with_undo: action !== "restore",
+      }),
+    onSuccess: (result, { action }) => {
+      if (filter.value === "unread" || action === "archive" || action === "restore") setPage(1);
       setSelection(new Set());
+      setUndoToken(result?.undo_token ?? null);
+      undo.reset();
       return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
     },
   });
+  const undo = useMutation({
+    mutationFn: (token: string) => request<void>(`${inboxPath}bulk-undo/`, { undo_token: token }),
+    onSuccess: () => {
+      setUndoToken(null);
+      setPage(1);
+      setSelection(new Set());
+      return client.invalidateQueries({ queryKey: [account.namespace, "inbox"] });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && [400, 404, 409].includes(error.status)) setUndoToken(null);
+    },
+  });
   const saving = markRead.isPending || markUnread.isPending || markAllRead.isPending ||
-    changeArchive.isPending || changeSelectedRead.isPending;
+    changeArchive.isPending || changeSelected.isPending || undo.isPending;
   const updates = inbox.data?.data;
   const messages = updates?.results ?? [];
   const selected = messages.filter((message) => selection.has(message.id));
@@ -110,6 +128,13 @@ export function SchoolUpdates({ account, request, openReview }: {
       {!archived && <button type="button" disabled={saving || !unread.data?.unread_count || inbox.data?.offline}
         onClick={() => markAllRead.mutate(undefined, { onSuccess: resetUnreadPage })}>{t("markAllNotificationsRead")}</button>}
     </div>
+    {undoToken && <div className="row">
+      <span role="status">{t("notificationBulkUpdated")}</span>
+      <button type="button" disabled={saving || inbox.data?.offline} onClick={() => undo.mutate(undoToken)}>
+        {t("undoNotificationChange")}
+      </button>
+    </div>}
+    {undo.isError && <p role="alert" className="error">{t("notificationUndoFailed")}</p>}
     <div className="row" role="group" aria-label={t("filterSchoolUpdates")}>
       {inboxFilters.map((option) => <button key={option.value} type="button"
         aria-pressed={filter.value === option.value} onClick={() => {
@@ -129,16 +154,16 @@ export function SchoolUpdates({ account, request, openReview }: {
         {t("selectAllNotifications")}
       </label>
       <button type="button" disabled={saving || !selectedIds.length || inbox.data?.offline}
-        onClick={() => changeArchive.mutate({ ids: selectedIds, action: archiveAction })}>
+        onClick={() => changeSelected.mutate({ ids: selectedIds, action: archiveAction })}>
         {t(archived ? "restoreSelectedNotifications" : "archiveSelectedNotifications")}
       </button>
       {!archived && <>
         <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at === null)}
-          onClick={() => changeSelectedRead.mutate({ ids: selectedIds, read: true })}>
+          onClick={() => changeSelected.mutate({ ids: selectedIds, action: "read" })}>
           {t("markSelectedNotificationsRead")}
         </button>
         <button type="button" disabled={saving || inbox.data?.offline || !selected.some((message) => message.read_at != null)}
-          onClick={() => changeSelectedRead.mutate({ ids: selectedIds, read: false })}>
+          onClick={() => changeSelected.mutate({ ids: selectedIds, action: "unread" })}>
           {t("markSelectedNotificationsUnread")}
         </button>
       </>}
@@ -149,7 +174,10 @@ export function SchoolUpdates({ account, request, openReview }: {
     {markRead.isError && <p role="alert" className="error">{t("requestFailed")}</p>}
     {markUnread.isError && <p role="alert" className="error">{t("notificationMarkUnreadFailed")}</p>}
     {markAllRead.isError && <p role="alert" className="error">{t("notificationReadAllFailed")}</p>}
-    {changeSelectedRead.isError && <p role="alert" className="error">{t("notificationBulkReadFailed")}</p>}
+    {changeSelected.isError && <p role="alert" className="error">{t(
+      changeSelected.variables?.action === "restore" ? "notificationRestoreFailed"
+        : changeSelected.variables?.action === "archive" ? "notificationArchiveFailed" : "notificationBulkReadFailed",
+    )}</p>}
     {changeArchive.isError && <p role="alert" className="error">{t(
       changeArchive.variables?.action === "restore" ? "notificationRestoreFailed" : "notificationArchiveFailed",
     )}</p>}
@@ -182,7 +210,7 @@ export function SchoolUpdates({ account, request, openReview }: {
           {t("markNotificationRead")}
         </button>}
       <button type="button" disabled={saving || inbox.data?.offline}
-        onClick={() => changeArchive.mutate({ ids: [message.id], action: archiveAction })}>
+        onClick={() => changeArchive.mutate({ id: message.id, action: archiveAction })}>
         {t(archived ? "restoreNotification" : "archiveNotification")}
       </button>
     </li>)}</ul>

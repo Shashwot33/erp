@@ -2,12 +2,14 @@ from typing import cast
 from uuid import UUID
 
 from django.db.models import QuerySet
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
 from kernel.accounts.models import User
 from kernel.accounts.serializers import InputSerializer
 from kernel.accounts.views import data_for
 from kernel.rbac.permissions import RequiresPermission
 from rest_framework import generics, serializers
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,11 +18,14 @@ from rest_framework.views import APIView
 from shared.notify.models import Message, Template
 from shared.notify.selectors import active_in_app_for, sent_in_app_for, unread_in_app_for
 from shared.notify.services import (
+    InboxStateField,
+    InboxUndoConflict,
     add_sms_credit,
+    change_in_app_state,
     enqueue,
     mark_all_in_app_read,
-    set_in_app_archive_state,
-    set_in_app_read_state,
+    sign_in_app_undo,
+    undo_in_app_change,
 )
 
 
@@ -126,7 +131,9 @@ class InboxRead(APIView):
 
     @extend_schema(request=None, responses=InboxReadOutput)
     def post(self, request: Request, message_id: UUID) -> Response:
-        (message,) = set_in_app_read_state(cast(User, request.user), [message_id], read=True)
+        (message,), _changes = change_in_app_state(
+            cast(User, request.user), [message_id], field="read_at", enabled=True
+        )
         return Response(
             InboxReadOutput({"read_at": message.read_at}).data,
             headers={"Cache-Control": "no-store"},
@@ -139,7 +146,7 @@ class InboxMarkUnread(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, message_id: UUID) -> Response:
-        set_in_app_read_state(cast(User, request.user), [message_id], read=False)
+        change_in_app_state(cast(User, request.user), [message_id], field="read_at", enabled=False)
         return Response(status=204)
 
 
@@ -160,35 +167,59 @@ class InboxArchiveState(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, message_id: UUID) -> Response:
-        set_in_app_archive_state(cast(User, request.user), [message_id], archived=self.archived)
+        change_in_app_state(
+            cast(User, request.user), [message_id], field="archived_at", enabled=self.archived
+        )
         return Response(status=204)
 
 
 class InboxBulkSelection(InputSerializer):
     message_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=50)
+    with_undo = serializers.BooleanField(default=False)
 
 
-class InboxBulkArchiveState(APIView):
+class InboxUndoToken(InputSerializer):
+    undo_token = serializers.CharField(max_length=16000)
+
+
+class InboxBulkStateOutput(InputSerializer):
+    undo_token = serializers.CharField(allow_null=True)
+
+
+class InboxBulkState(APIView):
     permission_classes = [IsAuthenticated]
     permission_code = "auth.self"
-    archived = True
+    field: InboxStateField = "archived_at"
+    enabled = True
 
-    @extend_schema(request=InboxBulkSelection, responses={204: None})
+    @extend_schema(request=InboxBulkSelection, responses={200: InboxBulkStateOutput, 204: None})
     def post(self, request: Request) -> Response:
         data = data_for(InboxBulkSelection, request)
-        set_in_app_archive_state(
-            cast(User, request.user), data["message_ids"], archived=self.archived
+        user = cast(User, request.user)
+        _messages, changes = change_in_app_state(
+            user, data["message_ids"], field=self.field, enabled=self.enabled
         )
+        if data["with_undo"]:
+            token = sign_in_app_undo(user, self.field, changes) if changes else None
+            return Response({"undo_token": token}, headers={"Cache-Control": "no-store"})
         return Response(status=204)
 
 
-class InboxBulkReadState(APIView):
+class InboxUndoUnavailable(APIException):
+    status_code = 409
+    default_detail = _("These notifications changed after the original action.")
+    default_code = "inbox_undo_conflict"
+
+
+class InboxBulkUndo(APIView):
     permission_classes = [IsAuthenticated]
     permission_code = "auth.self"
-    read = True
 
-    @extend_schema(request=InboxBulkSelection, responses={204: None})
+    @extend_schema(request=InboxUndoToken, responses={204: None, 409: None})
     def post(self, request: Request) -> Response:
-        data = data_for(InboxBulkSelection, request)
-        set_in_app_read_state(cast(User, request.user), data["message_ids"], read=self.read)
+        data = data_for(InboxUndoToken, request)
+        try:
+            undo_in_app_change(cast(User, request.user), data["undo_token"])
+        except InboxUndoConflict as exc:
+            raise InboxUndoUnavailable from exc
         return Response(status=204)

@@ -1,15 +1,18 @@
 from collections.abc import Collection
-from datetime import timedelta
+from datetime import datetime, timedelta
 from string import Template as TextTemplate
+from typing import Literal, TypedDict
 from uuid import UUID
 
 from django.conf import settings
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from kernel.accounts.models import Membership, User
+from kernel.tenancy.context import tenant_id
 
 from shared.finance.services import checked_paisa
 from shared.notify.adapters import sms_adapter
@@ -25,6 +28,26 @@ from shared.notify.models import (
 from shared.notify.selectors import sent_in_app_for, unread_in_app_for
 
 MAX_ATTEMPTS = 5
+UNDO_SALT = "notify.inbox.bulk-undo"
+UNDO_MAX_AGE = 600
+InboxStateField = Literal["read_at", "archived_at"]
+
+
+class InboxStateChange(TypedDict):
+    id: str
+    previous: str | None
+    version: int
+
+
+class InboxUndoPayload(TypedDict):
+    user_id: str
+    tenant_id: str
+    field: InboxStateField
+    changes: list[InboxStateChange]
+
+
+class InboxUndoConflict(Exception):
+    pass
 
 
 def lock_in_app_messages(user: User, message_ids: Collection[UUID]) -> list[Message]:
@@ -38,26 +61,57 @@ def lock_in_app_messages(user: User, message_ids: Collection[UUID]) -> list[Mess
 
 
 @transaction.atomic
-def set_in_app_read_state(
-    user: User, message_ids: Collection[UUID], *, read: bool
-) -> list[Message]:
+def change_in_app_state(
+    user: User, message_ids: Collection[UUID], *, field: InboxStateField, enabled: bool
+) -> tuple[list[Message], list[InboxStateChange]]:
     messages = lock_in_app_messages(user, message_ids)
-    read_at = timezone.now() if read else None
+    timestamp = timezone.now() if enabled else None
+    changes: list[InboxStateChange] = []
     for message in messages:
-        if read != (message.read_at is not None):
-            message.read_at = read_at
+        previous: datetime | None = getattr(message, field)
+        if enabled != (previous is not None):
+            setattr(message, field, timestamp)
             message.save()
-    return messages
+            changes.append(
+                {
+                    "id": str(message.pk),
+                    "previous": previous.isoformat() if previous is not None else None,
+                    "version": message.version,
+                }
+            )
+    return messages, changes
+
+
+def sign_in_app_undo(user: User, field: InboxStateField, changes: list[InboxStateChange]) -> str:
+    payload: InboxUndoPayload = {
+        "user_id": str(user.pk),
+        "tenant_id": str(tenant_id()),
+        "field": field,
+        "changes": changes,
+    }
+    return signing.dumps(payload, salt=UNDO_SALT, compress=True)
 
 
 @transaction.atomic
-def set_in_app_archive_state(user: User, message_ids: Collection[UUID], *, archived: bool) -> None:
-    messages = lock_in_app_messages(user, message_ids)
-    archived_at = timezone.now() if archived else None
+def undo_in_app_change(user: User, token: str) -> None:
+    try:
+        payload: InboxUndoPayload = signing.loads(token, salt=UNDO_SALT, max_age=UNDO_MAX_AGE)
+    except signing.BadSignature as exc:
+        raise ValidationError(_("This notification change can no longer be undone.")) from exc
+    if payload["user_id"] != str(user.pk) or payload["tenant_id"] != str(tenant_id()):
+        raise Message.DoesNotExist
+    field = payload["field"]
+    changes = {UUID(change["id"]): change for change in payload["changes"]}
+    messages = lock_in_app_messages(user, changes.keys())
     for message in messages:
-        if archived != (message.archived_at is not None):
-            message.archived_at = archived_at
-            message.save()
+        change = changes[message.pk]
+        previous = datetime.fromisoformat(change["previous"]) if change["previous"] else None
+        if message.version == change["version"] + 1 and getattr(message, field) == previous:
+            continue
+        if message.version != change["version"]:
+            raise InboxUndoConflict
+        setattr(message, field, previous)
+        message.save()
 
 
 @transaction.atomic
