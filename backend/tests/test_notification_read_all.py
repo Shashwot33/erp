@@ -97,6 +97,10 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
         ("Assembly schedule", ""),
     ]
     assert student.get(f"{search}&filter=unread").json()["results"] == [matches[1]]
+    assert (
+        student.get(f"{search}&sort=oldest&from_date=2026-12-10").json()["results"] == matches[::-1]
+    )
+    assert student.get(f"{inbox}?sort=invalid").status_code == 400
     with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 11)):
         assert student.get(f"{search}&period=today").json()["results"] == [matches[0]]
         assert student.get(f"{search}&filter=unread&period=last_7_days").json()["results"] == [
@@ -125,6 +129,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert first_unread_page["count"] == 51
     assert len(first_unread_page["results"]) == 50
     assert all(item["read_at"] is None for item in first_unread_page["results"])
+    assert student.get(f"{unread}&sort=oldest").json()["results"][0] == matches[1]
     remaining = student.get(f"{unread}&page=2").json()["results"]
     assert len(remaining) == 1 and remaining[0]["read_at"] is None
     assert parent.get(unread).json()["count"] == 1
@@ -208,6 +213,7 @@ def test_mark_all_read_clears_every_page_for_only_the_signed_in_recipient() -> N
     assert item["id"] == str(already_read.pk)
     assert item["archived_at"] and item["read_at"] is None
     assert student.get(f"{search}&filter=archived").json()["results"] == [item]
+    assert student.get(f"{search}&filter=archived&sort=oldest").json()["results"] == [item]
     with patch("shared.notify.views.timezone.localdate", return_value=date(2026, 12, 11)):
         assert student.get(f"{search}&filter=archived&period=today").json()["results"] == [item]
     assert student.get(f"{search}&filter=archived&from_date=2026-12-11").json()["results"] == [item]

@@ -761,11 +761,12 @@ for (const role of ["student", "parent"] as const) {
 }
 
 for (const role of ["student", "parent"] as const) {
-  test(`${role} combines date ranges, title and message search, and school updates filters`, async ({ page }) => {
+  test(`${role} sorts school updates with search, date ranges, and inbox filters`, async ({ page }) => {
     const messages = [
       { id: "title", subject: "Assembly schedule", body: "Starts at nine.", read_at: null, archived: false, date: "2026-12-10" },
       { id: "body", subject: "Friday reminder", body: "Bring your assembly pass.", read_at: "2026-12-10", archived: false, date: "2026-12-11" },
       { id: "archived", subject: "Last term", body: "Previous assembly details.", read_at: null, archived: true, date: "2026-12-11" },
+      { id: "archived-later", subject: "Archived reminder", body: "An assembly follow-up.", read_at: "2026-12-12", archived: true, date: "2026-12-12" },
       { id: "other", subject: "School calendar", body: "Earlier assembly details.", read_at: null, archived: false, date: "2026-12-01" },
     ];
     await page.route("**/api/v1/dev/role-login/", (route) => {
@@ -787,6 +788,8 @@ for (const role of ["student", "parent"] as const) {
         (!from || item.date >= from) && (!to || item.date <= to) &&
         (item.subject.toLowerCase().includes(search) || item.body.toLowerCase().includes(search)),
       );
+      const oldest = url.searchParams.get("sort") === "oldest";
+      filtered.sort((left, right) => oldest ? left.date.localeCompare(right.date) : right.date.localeCompare(left.date));
       const secondPage = url.searchParams.get("page") === "2";
       return route.fulfill({ json: {
         results: secondPage ? filtered.slice(2) : filtered.slice(0, 2),
@@ -799,14 +802,18 @@ for (const role of ["student", "parent"] as const) {
     await page.getByRole("button", { name: "Next updates" }).click();
     await expect(page.getByText("School calendar")).toBeVisible();
     const search = page.getByRole("searchbox", { name: "Search school updates" });
+    const sort = page.getByRole("combobox", { name: "Sort school updates" });
+    await expect(sort).toHaveValue("newest");
     const from = page.getByLabel("From date", { exact: true });
     const to = page.getByLabel("To date", { exact: true });
     await search.fill("  aSsEmBlY  ");
     await from.fill("2026-12-10");
     await to.fill("2026-12-11");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByText("Assembly schedule")).toBeVisible();
-    await expect(page.getByText("Friday reminder")).toBeVisible();
+    const assemblyResults = page.getByText(/^(Assembly schedule|Friday reminder)$/);
+    await expect(assemblyResults).toHaveText(["Friday reminder", "Assembly schedule"]);
+    await sort.selectOption("oldest");
+    await expect(assemblyResults).toHaveText(["Assembly schedule", "Friday reminder"]);
     await expect(page.getByText("School calendar")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Next updates" })).toHaveCount(0);
     await page.getByRole("button", { name: "Unread", exact: true }).click();
@@ -825,7 +832,10 @@ for (const role of ["student", "parent"] as const) {
     await expect(from).toHaveValue("");
     await expect(to).toHaveValue("");
     await expect(search).toHaveValue("");
-    await expect(page.getByText("Last term")).toBeVisible();
+    const archivedResults = page.getByText(/^(Last term|Archived reminder)$/);
+    await expect(archivedResults).toHaveText(["Last term", "Archived reminder"]);
+    await sort.selectOption("newest");
+    await expect(archivedResults).toHaveText(["Archived reminder", "Last term"]);
     await search.fill("assembly");
     const today = page.getByRole("button", { name: "Today", exact: true });
     await today.click();
@@ -840,7 +850,10 @@ for (const role of ["student", "parent"] as const) {
     await expect(page.getByText("Assembly schedule")).toBeVisible();
     await expect(page.getByText("School calendar")).toHaveCount(0);
     await page.getByRole("button", { name: "Last 30 days", exact: true }).click();
-    await expect(page.getByText("School calendar")).toBeVisible();
+    const unreadResults = page.getByText(/^(Assembly schedule|School calendar)$/);
+    await expect(unreadResults).toHaveText(["Assembly schedule", "School calendar"]);
+    await sort.selectOption("oldest");
+    await expect(unreadResults).toHaveText(["School calendar", "Assembly schedule"]);
     await from.fill("2026-12-10");
     await to.fill("2026-12-10");
     await page.getByRole("button", { name: "Search", exact: true }).click();

@@ -41,3 +41,5 @@ School Updates searches notification titles and message text without requiring m
 School Updates can filter by the notification's delivery date in Nepal time. The start and end dates are inclusive and can be used independently. Date filters combine with search and the current inbox filter before pagination.
 
 Quick date filters use Nepal calendar days. Today means the current day, and Last 7 days and Last 30 days include today. Selecting a quick filter replaces custom dates and keeps the current inbox filter and search input.
+
+School Updates defaults to Newest first by delivery time. Oldest first reverses the delivery order across all matching pages. Switching the order returns to page one and keeps the current search, date settings, and inbox filter.

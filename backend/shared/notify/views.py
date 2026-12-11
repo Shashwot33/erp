@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
@@ -92,6 +92,7 @@ class InboxFilter(InputSerializer):
     from_date = serializers.DateField(required=False)
     to_date = serializers.DateField(required=False)
     period = serializers.ChoiceField(choices=tuple(INBOX_PERIOD_DAYS), required=False)
+    sort = serializers.ChoiceField(choices=("newest", "oldest"), default="newest")
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         start, end = attrs.get("from_date"), attrs.get("to_date")
@@ -137,7 +138,13 @@ class InAppInbox(generics.ListAPIView[Message]):
             messages = messages.filter(sent_at__date__gte=start)
         if end:
             messages = messages.filter(sent_at__date__lte=end)
-        return messages.select_related("template").order_by("-sent_at", "id")
+        delivery = F("sent_at")
+        ordering = (
+            delivery.asc(nulls_last=True)
+            if filters.validated_data["sort"] == "oldest"
+            else delivery.desc(nulls_last=True)
+        )
+        return messages.select_related("template").order_by(ordering, "id")
 
 
 class InboxUnreadCountOutput(InputSerializer):

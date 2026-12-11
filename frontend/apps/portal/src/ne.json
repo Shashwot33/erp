@@ -1,5 +1,8 @@
 {
   "searchSchoolUpdates": "विद्यालयका सूचना खोज्नुहोस्",
+  "sortSchoolUpdates": "विद्यालयका सूचना क्रमबद्ध गर्नुहोस्",
+  "notificationNewestFirst": "नयाँ पहिले",
+  "notificationOldestFirst": "पुराना पहिले",
   "notificationFromDate": "सुरु मिति",
   "notificationQuickDates": "छिटो मिति छनोट",
   "notificationToday": "आज",

@@ -1,5 +1,8 @@
 {
   "searchSchoolUpdates": "Search school updates",
+  "sortSchoolUpdates": "Sort school updates",
+  "notificationNewestFirst": "Newest first",
+  "notificationOldestFirst": "Oldest first",
   "notificationFromDate": "From date",
   "notificationQuickDates": "Quick date filters",
   "notificationToday": "Today",

@@ -59,6 +59,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<InboxFilter>(inboxFilters[0]);
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [dateInput, setDateInput] = useState(emptyDateRange);
@@ -70,6 +71,7 @@ export function SchoolUpdates({ account, request, openReview }: {
   const archived = filter.value === "archived";
   const params = new URLSearchParams();
   if (filter.value !== "all") params.set("filter", filter.value);
+  if (sort === "oldest") params.set("sort", sort);
   if (search) params.set("search", search);
   if (dateRange.from) params.set("from_date", dateRange.from);
   if (dateRange.to) params.set("to_date", dateRange.to);
@@ -201,6 +203,15 @@ export function SchoolUpdates({ account, request, openReview }: {
           goToPage(1);
         }}>{t(option.label)}</button>)}
     </div>
+    <label>{t("sortSchoolUpdates")}
+      <select value={sort} onChange={(event) => {
+        setSort(event.target.value === "oldest" ? "oldest" : "newest");
+        goToPage(1);
+      }}>
+        <option value="newest">{t("notificationNewestFirst")}</option>
+        <option value="oldest">{t("notificationOldestFirst")}</option>
+      </select>
+    </label>
     {!!messages.length && <div className="row">
       <label className="row">
         <input type="checkbox" checked={allSelected} disabled={saving || inbox.data?.offline}
